@@ -3,6 +3,7 @@
 
 #ifdef NOTSA_SCMTRACE
 #include "scmtrace.h"
+#include "standalone/Fixups.h"
 #include "Scripts/RunningScript.h"
 #include "Scripts/TheScripts.h"
 #ifdef NOTSA_MDRIVER
@@ -173,6 +174,15 @@ void OnStart(CRunningScript* s) {
     g_threads.emplace(s, std::move(info));
 }
 
+void Adopt(CRunningScript* s) {
+    if (!Enabled() || !g_haveFrame0 || g_threads.find(s) != g_threads.end()) return;
+    Info info; info.id = g_nextId++; info.loc.assign(1024, 0);
+    const char* base; uint32_t ip; Locate(s, base, ip);
+    char b[200]; std::snprintf(b, sizeof b, "S\t%u\t%u\t%s\t%s\t%x\t-\n", Frame(), info.id, Name(s).c_str(), base, ip);
+    Line(b);
+    g_threads.emplace(s, std::move(info));
+}
+
 void OnEnd(CRunningScript* s) {
     if (!g_f) return;
     auto it = g_threads.find(s);
@@ -180,10 +190,16 @@ void OnEnd(CRunningScript* s) {
     if (s == g_cur) { g_endPending = true; return; }
     char b[96]; std::snprintf(b, sizeof b, "E\t%u\t%u\t%s\n", Frame(), it->second.id, Name(s).c_str());
     Line(b);
+#ifdef NOTSA_MDRIVER
+    notsa::mdriver::AuxForget(s);
+#endif
     g_threads.erase(it);
 }
 
-void OnCond(bool state) { if (g_cur) g_cond = state ? 1 : 0; }
+static int g_auxCond = -1;
+int AuxCond() { return g_auxCond; }
+void AuxReset() { g_auxCond = -1; }
+void OnCond(bool state) { g_auxCond = state ? 1 : 0; if (g_cur) g_cond = state ? 1 : 0; }
 
 void Begin(CRunningScript* s) {
     g_cur = s; g_curInfo = &g_threads.find(s)->second;
@@ -197,8 +213,33 @@ void Begin(CRunningScript* s) {
     }
 }
 
+// CR59: NOTSA_ARITYCHECK=1: after every traced command compare where the interpreter left the IP with the end of the instruction decoded from the SCM operand count
+// (argcounts.tsv): a handler that takes fewer operands than the command has desyncs the script (CAN_CHAR_SEE_DEAD_CHAR took 1 of 2: 103 read the second operand as an opcode).
+// Jumps / calls / terminators are skipped; every other mismatch is logged once per opcode.
+static void ArityCheck(CRunningScript* s) {
+    static const bool on = std::getenv("NOTSA_ARITYCHECK") != nullptr;
+    if (!on) return;
+    static std::unordered_map<unsigned, int> tab; static std::unordered_map<unsigned, bool> seen; static bool loaded = false;
+    if (!loaded) { loaded = true; const char* p = std::getenv("NOTSA_MDRIVER_ARGCOUNTS"); FILE* f = std::fopen(p ? p : "tools/standalone/scmscan/argcounts.tsv", "r"); char line[256]; while (f && std::fgets(line, sizeof line, f)) { unsigned op; int n; if (std::sscanf(line, "0x%x	%d", &op, &n) == 2) tab[op] = n; } if (f) std::fclose(f); }
+    const unsigned op = g_curRaw & 0x7FFF;
+    switch (op) { case 0x0002: case 0x004C: case 0x004D: case 0x004E: case 0x0050: case 0x0051: case 0x0871: case 0x0872: case 0x0873: return; default: break; }
+    const auto it = tab.find(op); if (it == tab.end() || seen.count(op)) return;
+    static const int kSz[0x14] = { 0, 4, 2, 2, 1, 2, 4, 6, 6, 8, 2, 2, 6, 6, 0, 16, 2, 2, 6, 6 };
+    const uint8_t* q = g_curPtr + 2; int n = it->second;
+    for (int i = 0; n < 0 || i < n; i++) {
+        const uint8_t t = *q;
+        if (n < 0 && t == 0) { q++; break; }
+        if (t == 0 || t > 0x13) return; // not a plain operand: give up on this opcode
+        q += (t == 0xE) ? 2 + q[1] : 1 + kSz[t];
+    }
+    if (s->m_IP == q) return;
+    seen[op] = true;
+    notsa::standalone::Fixups::Log("[arity] op %04x %s at %s ip %x: the handler left the IP %d byte(s) %s the end of the instruction", op, std::string{ notsa::script::GetScriptCommandName((eScriptCommands)op) }.c_str(), g_curBase, g_curIp, (int)std::abs((long long)(s->m_IP - q)), s->m_IP < q ? "before" : "after");
+}
+
 void End(CRunningScript* s) {
     const uint32_t id = g_curInfo->id, fr = Frame();
+    ArityCheck(s);
 #ifdef NOTSA_MDRIVER
     notsa::mdriver::OnCommand(s, g_curPtr, g_curRaw, g_cond);
 #endif
@@ -210,7 +251,11 @@ void End(CRunningScript* s) {
     if (std::memcmp(now, g_gsnap.data(), g_gsize) != 0) {
         for (size_t o = 0; o + 4 <= g_gsize; o += 4) {
             uint32_t a, c; std::memcpy(&a, g_gsnap.data() + o, 4); std::memcpy(&c, now + o, 4);
-            if (a != c) { std::snprintf(b, sizeof b, "G\t%u\t%u\t%zu\t", fr, id, o); Line(b); Line(Val(c)); Line("\n"); }
+            if (a != c) { std::snprintf(b, sizeof b, "G\t%u\t%u\t%zu\t", fr, id, o); Line(b); Line(Val(c)); Line("\n");
+#ifdef NOTSA_MDRIVER
+                notsa::mdriver::AuxGlobalWrite(s, (uint32_t)o);
+#endif
+            }
         }
     }
     {
@@ -223,6 +268,9 @@ void End(CRunningScript* s) {
     Line(g_pending); g_pending.clear();
     if (g_endPending) {
         std::snprintf(b, sizeof b, "E\t%u\t%u\t%s\n", fr, id, name.c_str()); Line(b);
+#ifdef NOTSA_MDRIVER
+        notsa::mdriver::AuxForget(s);
+#endif
         g_threads.erase(s);
     }
     g_cur = nullptr; g_curInfo = nullptr; g_endPending = false;

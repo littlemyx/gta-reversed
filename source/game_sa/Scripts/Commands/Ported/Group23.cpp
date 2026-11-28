@@ -18,6 +18,9 @@
 #include "MenuSystem.h"
 #include "Streaming.h"
 #include "StreamedScripts.h"
+#ifdef NOTSA_STATEHASH
+#include "standalone/Fixups.h"
+#endif
 #include "ScriptsForBrains.h"
 #include "Weather.h"
 #include "WaterLevel.h"
@@ -298,6 +301,13 @@ void SetMessageFormatting(int32 flag, int32 centre, int32 width) {
 void StartNewStreamedScript(CRunningScript& S, int32 scmIndex) {
     const int16 proper = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript((int16)(uint16)scmIndex);
     CRunningScript* const newScript = CTheScripts::StreamedScripts.StartNewStreamedScript((int32)proper);
+#ifdef NOTSA_STATEHASH
+    if (std::getenv("NOTSA_STREAMLOG")) { // CR26 debug log (off by default, no control flow): which streamed scripts are started
+        static bool dumped = false; if (!dumped) { dumped = true; for (int i = 0; i < CTheScripts::StreamedScripts.m_nCountOfScripts; i++) notsa::standalone::Fixups::Log("[streamlog] table slot %d scmIdx %d name %s", i, (int)CTheScripts::StreamedScripts.m_aScripts[i].m_IndexUsedByScriptFile, CTheScripts::StreamedScripts.m_aScripts[i].m_Filename); }
+        const auto* si = (proper >= 0 && proper < (int)CTheScripts::StreamedScripts.m_aScripts.size()) ? &CTheScripts::StreamedScripts.m_aScripts[proper] : nullptr;
+        notsa::standalone::Fixups::Log("[streamlog] START_NEW_STREAMED_SCRIPT scmIdx %d proper %d name %s users %d loaded %d by %.8s ip %x -> %p gf %u", (int)scmIndex, (int)proper, si ? si->m_Filename : "?", si ? (int)si->m_NumberOfUsers : -1, si ? (int)(si->m_StreamedScriptMemory != nullptr) : -1, S.m_szName, (unsigned)(S.m_IP - S.m_BaseIP), (void*)newScript, (unsigned)CTimer::GetFrameCounter());
+    }
+#endif
     S.ReadParametersForNewlyStartedScript(newScript);
 }
 
@@ -381,6 +391,12 @@ void SetDarknessEffect(int32 flag, int32 alpha) {
 //! No bounds check on the index (a "not found" index of -1 reads the memory in front of the array, like the exe).
 int32 GetNumberOfInstancesOfStreamedScript(int32 scmIndex) {
     const int16 proper = CTheScripts::StreamedScripts.GetProperIndexFromIndexUsedByScript((int16)(uint16)scmIndex);
+#ifdef NOTSA_STATEHASH
+    if (std::getenv("NOTSA_STREAMLOG")) { // CR26 debug log (off by default, no control flow)
+        static bool dumped = false; if (!dumped) { dumped = true; for (int i = 0; i < CTheScripts::StreamedScripts.m_nCountOfScripts; i++) notsa::standalone::Fixups::Log("[streamlog] table slot %d scmIdx %d name %s", i, (int)CTheScripts::StreamedScripts.m_aScripts[i].m_IndexUsedByScriptFile, CTheScripts::StreamedScripts.m_aScripts[i].m_Filename); }
+        notsa::standalone::Fixups::Log("[streamlog] GET_NUMBER_OF_INSTANCES scmIdx %d proper %d name %s users %d gf %u", (int)scmIndex, (int)proper, proper >= 0 ? CTheScripts::StreamedScripts.m_aScripts[proper].m_Filename : "?", (proper >= 0 && proper < (int)CTheScripts::StreamedScripts.m_aScripts.size()) ? (int)CTheScripts::StreamedScripts.m_aScripts[proper].m_NumberOfUsers : -1, (unsigned)CTimer::GetFrameCounter());
+    }
+#endif
     return (int32)CTheScripts::StreamedScripts.m_aScripts.data()[proper].m_NumberOfUsers;
 }
 
@@ -543,7 +559,7 @@ OpcodeResult GetPositionOfEntryExitCharUsed(CRunningScript& S) {
 
 //! 2381 IS_CHAR_TALKING (case @0x4776C3): char => compare flag `CPed::GetPedTalking()` (0x5EFF50)
 bool IsCharTalking(CPed& ped) {
-    return ped.GetPedTalking();
+    return ped.GetPedTalkingForScript();
 }
 
 //! 2384 SET_UP_SKIP (case @0x47776C): x, y, z, angle => `CGameLogic::SetUpSkip(pos, angle, false, nullptr, false)` (0x4423C0)

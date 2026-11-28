@@ -4,7 +4,7 @@
 # build: tools/standalone/statehash/shbuild.sh -> build/PortableWin64RR/bin/gta_reversed.exe (64-bit SSE RR reference build: STATEHASH + SCMTRACE + MDRIVER + portable math)
 # AD4: the dispatch mirrors the TS driver (README in the output dir); env NOTSA_MDRIVER_AD3=1 re-enables the AD3-only warp area / crate pickup.
 # RR_STEP_MS (default 33 = the TS autodrive 30 fps step, so the driver stall of 600 frames is the same 20 s of game time as in TS; 20 = the old step)
-# env: TABLE (driver-classes.tsv path; default the private TS worktree, read only, never copied into this repo), EXE, DATA (short path with the game data), GAME_SRC, RR_SEED (12345),
+# env: UD (user dir, default C:/gta-scratch/statehash/ud3; par_allmissions.sh gives each slot its own), TABLE (driver-classes.tsv path; default the private TS worktree, read only, never copied into this repo), EXE, DATA (short path with the game data), GAME_SRC, RR_SEED (12345),
 #      MAXF (driver frame limit per mission, default 30000), WALL (wall seconds per mission, default 3000), TAG_SUFFIX (appended to the output file names, e.g. "_b" for a determinism rerun)
 # outputs in <outdir> (default C:/gta-scratch/scmtrace/out/allmissions): summary.tsv (idx name result frame thread ip opcode reason; PASSED | FAILED (reason = the last text label before M_FAIL) | STOP),
 #   <idx>_<thread>.scmtrace.gz  <idx>_<thread>.sh.gz (statehash per-frame file)  <idx>_<thread>.rand.gz (rand log, NOTSA_RR_GAMEPLAY_RAND=1)  <idx>_<thread>.driver (the actions as injector route lines)  <idx>_<thread>.log
@@ -18,7 +18,7 @@ LIST="${*:-}"
 EXE="$(hp "${EXE:-$REPO/build/PortableWin64RR/bin/gta_reversed.exe}")"
 DATA="$(hp "${DATA:-C:/gta-scratch/statehash/d3}")"; GAME_SRC="$(hp "${GAME_SRC:-$DEF_GAME_SRC}")"
 TABLE="$(cygpath -w "${TABLE:-C:/Users/littl/github/gta-reversed/.claude/worktrees/web-ts-port-51e1e0/web/docs/driver-classes.tsv}")"
-UD="$(hp C:/gta-scratch/statehash/ud3)"; SFX="${TAG_SUFFIX:-}"; WALL="${WALL:-3000}"; MAXF="${MAXF:-30000}"
+UD="$(hp "${UD:-C:/gta-scratch/statehash/ud3}")"; SFX="${TAG_SUFFIX:-}"; WALL="${WALL:-3000}"; MAXF_SET="${MAXF:-}"; MAXF="${MAXF:-30000}"
 mkdir -p "$OUT" "$DATA" "$UD"
 [ -f "$TABLE" ] || { echo "no table $TABLE"; exit 2; }
 if [ -z "$LIST" ]; then
@@ -41,11 +41,47 @@ done
 [ -f "$OUT/summary.tsv" ] || printf 'idx\tname\tresult\tframe\tthread\tip\topcode\treason\n' > "$OUT/summary.tsv"
 cd "$DATA" || exit 2
 for IDX in $LIST; do
+  # CR60: 122 PARAMEDIC needs 12 levels of 3-9k frames each (PASSED at 52701 frames): its frame budget is 90000 unless MAXF is set CR67: 102 A HOME IN THE HILLS needs ~33000 frames (Triad waves in the mansion, PASSED at 32722): its budget is 90000 too.
+  MAXF_M="$MAXF"; { [ "$IDX" = 122 ] || [ "$IDX" = 102 ]; } && [ -z "${MAXF_SET:-}" ] && MAXF_M=90000
   awk -F'\t' -v i="$IDX" '$1==i{f=1} END{exit !f}' "$OUT/summary.tsv" && { echo "skip $IDX (done)"; continue; }
   MN="$(mname "$IDX")"; W="$OUT/w$IDX"; mkdir -p "$W"
   # AD4 launch context (TS launch.ts): 36/48 CESAR1 in a car (492), 132 MTBIKER (510), 133 STUNT (481): CJ at the wheel; 71 DSKOOL: area 4
-  LAUNCH="# no launch context"; case "$IDX" in 36|48) LAUNCH=$'cmd:mdlaunch:492\nwait:400';; 132) LAUNCH=$'cmd:mdlaunch:510\nwait:400';; 133) LAUNCH=$'cmd:mdlaunch:481\nwait:400';; 71) LAUNCH=$'cmd:mdarea:4\nwait:100';; esac
-  printf '%s\n%s\nmission:%s\nwait:3600000\ncmd:quit\n' "$HEAD" "$LAUNCH" "$IDX" > "$W/route.in"; expand "$W/route.in" > "$W/route.txt"
+  LAUNCHPOST=""; LAUNCH="# no launch context"; case "$IDX" in 36|48) [ -z "${NOLAUNCH:-}" ] && LAUNCH=$'cmd:mdlaunch:492\nwait:400';; 132) LAUNCH=$'cmd:mdlaunch:510\nwait:400';; 133) LAUNCH=$'cmd:mdlaunch:481\nwait:400';; 71) LAUNCH=$'cmd:mdarea:4\nwait:100';;
+    # CR58: side missions whose script exits when CJ is not in its interior / vehicle (launch contexts)
+    121) LAUNCH=$'cmd:mdlaunch:420
+wait:400
+cmd:mdpop:6
+wait:100'; [ -n "${NOMDPOP:-}" ] && LAUNCH=$'cmd:mdlaunch:420
+wait:400';; # CR59: the harness has no pedestrians (1-3 peds, none on foot): the taxi never finds a fare
+    122) LAUNCH=$'cmd:mdlaunch:416
+wait:400';; 123) LAUNCH=$'cmd:mdlaunch:407
+wait:400';; 124) LAUNCH=$'cmd:mdlaunch:596
+wait:400';; 127) LAUNCH=$'cmd:mdlaunch:575
+wait:400';;
+    125) LAUNCH=$'cmd:time:23:0
+cmd:mdlaunch:498
+wait:400';; # burglary: night only (the script ends at once by day), CJ in the burglary van (Boxville 498)
+    126) LAUNCH=$'cmd:mdtrain:11:1725.55:-1953.28:12.5:0
+wait:400';; # freight train: CJ drives a mission train (CREATE_MISSION_TRAIN 11 at the Unity line, as the main script does)
+    130) [ -z "${NOLAUNCHSETS:-}" ] && LAUNCH=$'cmd:mdwped:2135.43:-67.96:-100
+wait:100
+cmd:mdsetg:7248:2
+wait:20';; # CR62: what main.scm does before LOAD_AND_LAUNCH_MISSION 130 (0x13e7b..0x13eb9): G7248 = 2 with CJ in the (2135.43,-67.96,20.8) box; REGISTER_ODDJOB_MISSION_PASSED needs G7248 == 2 (NOLAUNCHSETS=1: off)
+    131) LAUNCH=$'cmd:mdlaunch:586
+wait:400';; # courier: on a bike (the pickup model)
+    114) LAUNCHPOST=$'cmd:mdarea:5'; [ -z "${NOGYMPRE:-}" ] && LAUNCH=$'cmd:mdwped:760.86:11.06:1000.16
+wait:60
+cmd:mdarea:5
+wait:200';; # CR65: the gym fight schools: CJ stands inside the gym (area 5/6/7) BEFORE the mission starts; from the street the interior collision is not loaded when the script creates the trainer and the two fighters, and they fall through the floor to z 52 and die (NOGYMPRE=1: off)
+    115) LAUNCHPOST=$'cmd:mdarea:6'; [ -z "${NOGYMPRE:-}" ] && LAUNCH=$'cmd:mdwped:769.79:-42.11:999.69
+wait:60
+cmd:mdarea:6
+wait:200';; 116) LAUNCHPOST=$'cmd:mdarea:7'; [ -z "${NOGYMPRE:-}" ] && LAUNCH=$'cmd:mdwped:763.36:-76.76:999.66
+wait:60
+cmd:mdarea:7
+wait:200';; esac
+  [ -n "${XPRE:-}" ] && LAUNCH=$(printf '%b' "$XPRE"); [ -n "${XPOST:-}" ] && LAUNCHPOST=$(printf '%b' "$XPOST") # CR58: experiments: XPRE / XPOST = route lines before / after the mission start (\n separated)
+  printf '%s\n%s\nmission:%s\n%s\nwait:3600000\ncmd:quit\n' "$HEAD" "$LAUNCH" "$IDX" "${LAUNCHPOST:-# no post-start launch context}" > "$W/route.in"; expand "$W/route.in" > "$W/route.txt"
   own_kill_in_dir gta_reversed "$DATA"
   rm -rf "$UD"/* logs standalone*.log; rm -f gta_reversed.exe; cp "$EXE" gta_reversed.exe
   rm -f "$W"/res "$W"/*.rc
@@ -56,8 +92,9 @@ for IDX in $LIST; do
     export NOTSA_RR=1 NOTSA_RR_NOAUDIO=1 NOTSA_RR_AUDIOSTUBS=1 NOTSA_RR_SEED="${RR_SEED:-12345}" NOTSA_RR_STEP_MS="${RR_STEP_MS:-33}" NOTSA_RR_SCREEN=1280x720 NOTSA_AUDIO=null NOTSA_RR_GAMEPLAY_RAND=1
     export NOTSA_RR_TRACE="$(cygpath -w "$W/m.rr.trace")" NOTSA_SH_FILE="$(cygpath -w "$W/m.sh")" NOTSA_SH_RANDLOG="$(cygpath -w "$W/m.rand")"
     export NOTSA_SCMTRACE="$(cygpath -w "$W/m.scmtrace")" NOTSA_SCMTRACE_COMMIT="$(git -C "$REPO" rev-parse --short HEAD)"
-    export NOTSA_MDRIVER_ARGCOUNTS="$(cygpath -w "$REPO/tools/standalone/scmscan/argcounts.tsv")" NOTSA_MDRIVER_TABLE="$TABLE" NOTSA_MDRIVER_OUT="$(cygpath -w "$W/m.driver")" NOTSA_MDRIVER_RESULT="$(cygpath -w "$W/res")" NOTSA_MDRIVER_MAXFRAMES="$MAXF"
+    export NOTSA_MDRIVER_ARGCOUNTS="$(cygpath -w "$REPO/tools/standalone/scmscan/argcounts.tsv")" NOTSA_MDRIVER_TABLE="$TABLE" NOTSA_MDRIVER_OUT="$(cygpath -w "$W/m.driver")" NOTSA_MDRIVER_RESULT="$(cygpath -w "$W/res")" NOTSA_MDRIVER_MAXFRAMES="$MAXF_M"
     [ -n "${HC_OUT:-}" ] && export NOTSA_HITCOUNT_FILE="$(cygpath -w "$W/hc.txt")"
+    case "$IDX" in 121) [ -z "${NOMDPOP:-}" ] && [ -z "${NOTSA_MDRIVER_POP:-}" ] && export NOTSA_MDRIVER_POP=200;; esac # CR59: the taxi looks for a fare around the drop-off every fare: keep pedestrians around CJ
     ./gta_reversed.exe > "$W/m.out" 2>&1 &
     echo $! > "$W/pid"
     wait $! ; echo $? > "$W/rc"

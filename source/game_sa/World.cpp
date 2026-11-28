@@ -1009,6 +1009,9 @@ void CWorld::FindObjectsKindaCollidingSectorList(PtrListType& ptrList, const CVe
         entity->SetCurrentScanCode();
 
         const float fRadiusToCheck = CModelInfo::GetModelInfo(entity->m_nModelIndex)->GetColModel()->GetBoundRadius() + radius;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9KcEnt(entity, point.x, point.y, point.z, radius, fRadiusToCheck, b2D, (int)*outCount, (int)maxCount); // BOOTLOG9 (log only)
+#endif
         if (b2D) {
             if (!(DistanceBetweenPoints2D(entity->GetBoundCentre(), point) < fRadiusToCheck)) { // exe: fcompp + `test ah, 5` -> only dist < radius stores; a NaN skips
                 continue;
@@ -2459,9 +2462,15 @@ bool CWorld::GetIsLineOfSightSectorClear(CSector& sector, CRepeatSector& repeatS
 void CWorld::FindObjectsKindaColliding(const CVector& point, float radius, bool b2D, int16* outCount, int16 maxCount, CEntity** outEntities, bool buildings, bool vehicles, bool peds, bool objects, bool dummies) {
     AdvanceCurrentScanCode();
     *outCount = 0;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9KcBegin(point.x, point.y, point.z, radius, b2D, (int)maxCount, (int)ms_nCurrentScanCode, GetSectorX(point.x - radius), GetSectorY(point.y - radius), GetSectorX(point.x + radius), GetSectorY(point.y + radius), buildings, vehicles, peds, objects, dummies); // BOOTLOG9 (log only)
+#endif
     IterateSectorsOverlappedByRect(
         { point, radius },
         [&](int32 x, int32 y) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog9KcSector(x, y);
+#endif
             const auto ProcessSector = [&]<typename PtrListType>(PtrListType& list) {
                 FindObjectsKindaCollidingSectorList(list, point, radius, b2D, outCount, maxCount, outEntities);
             };
@@ -2488,6 +2497,9 @@ void CWorld::FindObjectsKindaColliding(const CVector& point, float radius, bool 
             return true;
         }
     );
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9KcEnd((int)*outCount);
+#endif
 }
 
 // 0x568DD0

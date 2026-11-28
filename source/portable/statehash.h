@@ -96,6 +96,14 @@ void BootLogSmokeFrame();
 void BootLog8Frame();
 void BootLogStaticLeave(const void* entity);
 void BootLogStaticPC(const void* entity);
+//! BOOTLOG9 (NOTSA_BOOTLOG_F177=<file>, rows only in recorded frames NOTSA_BOOTLOG_F177_FRAMES=lo-hi, default 176-177): GenerateOneRandomCar / ChooseModel / FindObjectsKindaColliding rows, pool and streaming listings. Log only.
+bool BootLog9On();
+void BootLog9Printf(const char* fmt, ...);
+void BootLog9Frame();
+void BootLog9KcBegin(float x, float y, float z, float radius, bool b2D, int maxCount, int scanCode, int sx0, int sy0, int sx1, int sy1, bool bld, bool veh, bool ped, bool obj, bool dum);
+void BootLog9KcSector(int x, int y);
+void BootLog9KcEnt(const void* entity, float px, float py, float pz, float radius, float thr, bool b2D, int count, int maxCount);
+void BootLog9KcEnd(int count);
 //! BOOTLOG7 (NOTSA_BOOTLOG_BUSY=<file>, boot fc 290-800): one row per CStreaming::Update that reaches the vehicle/ped streaming gate. Log only.
 void BootBusyCounter(int framesBefore, int loadedCars, int desiredCars, bool haveZone); //!< StreamVehiclesAndPeds: the 350-frame counter before this frame's decrement / fire
 void BootBusyFire350();

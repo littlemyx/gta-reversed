@@ -11,6 +11,9 @@
 #include "CarCtrl.h"
 #include "portable/cargenlog.h"
 #include "portable/statehash.h"
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool result); } // statehash.cpp (BOOTLOG9, log only)
+#endif
 #include "PopCycle.h"
 #include "Streaming.h"
 #include "TrafficLights.h"
@@ -417,10 +420,18 @@ int32 CCarCtrl::ChooseModel(int32* carType) {
     const auto numCops       = (x87d)CPopCycle::m_NumCops_Cars;
     const auto numGangs      = (x87d)CPopCycle::m_NumGangs_Cars;
     const auto numDealers    = (x87d)CPopCycle::m_NumDealers_Cars;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9Printf("C ChooseModel counts other/cops/gangs/dealers=%.9g/%.9g/%.9g/%.9g total=%d rnd=%.9g (x%.9g) gangsControl=%d | dealers needs rnd < %.9g, gangs rnd < %.9g, cops rnd < %.9g, else appropriate-loaded-cars",
+        (double)CPopCycle::m_NumOther_Cars, (double)CPopCycle::m_NumCops_Cars, (double)CPopCycle::m_NumGangs_Cars, (double)CPopCycle::m_NumDealers_Cars, (int)total, (double)rnd, (double)totalF, (int)gangsControl,
+        (double)(numDealers / totalF), (double)((numGangs + numDealers) / totalF), (double)(((numCops + numGangs) + numDealers) / totalF));
+#endif
 
     // The chance of each type is its share of the total (dealers, then gangs, cops, anything else)
     if (numDealers / totalF > rnd && !gangsControl) {
         // Dealers
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9Printf("C branch=dealers");
+#endif
         *carType = 25;
         const auto model = (uint16)CPopulation::m_CarGroups[POPCYCLE_CARGROUP_DEALERS][0];
         return CStreaming::IsModelLoaded(model) ? (int32)model : -1;
@@ -428,6 +439,9 @@ int32 CCarCtrl::ChooseModel(int32* carType) {
 
     if ((numGangs + numDealers) / totalF > rnd || gangsControl) {
         // Gangs
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9Printf("C branch=gangs (PickGangCar path) dontCreateRandomGangMembers=%d", (int)CPopulation::m_bDontCreateRandomGangMembers);
+#endif
         if (CPopulation::m_bDontCreateRandomGangMembers) {
             return -1;
         }
@@ -478,6 +492,9 @@ int32 CCarCtrl::ChooseModel(int32* carType) {
 
     if ((((numCops + numGangs) + numDealers) / totalF) > rnd) {
         // Cops
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9Printf("C branch=cops gangWar=%d dontCreateRandomCops=%d", (int)CGangWars::GangWarFightingGoingOn(), (int)CPopulation::m_bDontCreateRandomCops);
+#endif
         if (CGangWars::GangWarFightingGoingOn()) { // 0x443AC0
             return -1;
         }
@@ -490,10 +507,17 @@ int32 CCarCtrl::ChooseModel(int32* carType) {
 
     // Anything else
     *carType = 0;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9Printf("C branch=other (popcycle car group: m_AppropriateLoadedCars.PickRandomCar) forceRandomCarModel=%d numMembers=%u", (int)CTheScripts::ForceRandomCarModel, (unsigned)CPopulation::m_AppropriateLoadedCars.CountMembers());
+#endif
     if (CTheScripts::ForceRandomCarModel != -1) {
         return CTheScripts::ForceRandomCarModel;
     }
-    return CPopulation::m_AppropriateLoadedCars.PickRandomCar(true, false); // 0x611C50
+    const auto picked = CPopulation::m_AppropriateLoadedCars.PickRandomCar(true, false); // 0x611C50
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9Printf("C PickRandomCar(notTooMany=1, onlyNormal=0) = %d", (int)picked);
+#endif
+    return picked;
 }
 
 int32 CCarCtrl::ChoosePoliceCarModel(uint32 ignoreLvpd1Model) {
@@ -2629,6 +2653,9 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector posn, float radius, float arg3,
                         pOrigin->z = (float)(pz * inv);
                         const bool vis1 = TheCamera.IsSphereVisible(*pOrigin, 5.0f); // 0x420D40
                         WALK_L("  p1=%.9g,%.9g,%.9g visible=%d", pOrigin->x, pOrigin->y, pOrigin->z, (int)vis1);
+#ifdef NOTSA_STATEHASH
+                        if (walkLog.f) notsa::rr::BootLog9Vis(walkLog.f, "p1", *pOrigin, 5.0f, vis1);
+#endif
                         if (vis1) {
                             *arg11     = (float)((x87d)(float)inv * absB);
                             foundPlace = true;
@@ -2665,6 +2692,9 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector posn, float radius, float arg3,
                         pOrigin->z = (float)(pz * inv);
                         const bool vis2 = TheCamera.IsSphereVisible(*pOrigin, 5.0f); // 0x420D40
                         WALK_L("  p2=%.9g,%.9g,%.9g visible=%d", pOrigin->x, pOrigin->y, pOrigin->z, (int)vis2);
+#ifdef NOTSA_STATEHASH
+                        if (walkLog.f) notsa::rr::BootLog9Vis(walkLog.f, "p2", *pOrigin, 5.0f, vis2);
+#endif
                         if (!vis2) {
                             *arg11     = (float)((x87d)(float)inv * absB);
                             foundPlace = true;
@@ -8556,7 +8586,8 @@ struct CgAttempt {
     }
 };
 CgAttempt* g_cg = nullptr;
-#define CGR(x) do { if (g_cg) g_cg->why = (x); } while (0)
+int g_bl9fr = -999, g_bl9n = 0; const char* g_bl9why = "created"; int g_bl9line = 0; // BOOTLOG9: return reason / source line of the current GenerateOneRandomCar
+#define CGR(x) do { if (g_cg) g_cg->why = (x); g_bl9why = (x); g_bl9line = __LINE__; } while (0)
 #else
 #define CGR(x) ((void)0)
 #endif
@@ -8586,6 +8617,9 @@ bool ChooseRandomCarModel(int32& modelId, int32& carType) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9Printf("C pursuit bPolice=%d wantedLevel=%d numLawEnforcerCars=%d", (int)bPolice, (int)Wanted()->GetWantedLevel(), (int)CCarCtrl::NumLawEnforcerCars);
+#endif
     if (bPolice) {
         modelId = CCarCtrl::ChoosePoliceCarModel(0); // 0x43020E
         carType = 13;
@@ -8595,6 +8629,7 @@ bool ChooseRandomCarModel(int32& modelId, int32& carType) {
     } else {
         modelId = CCarCtrl::ChooseModel(&carType); // 0x424CE0
 #ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9Printf("C result model=%d carType=%d (ChooseRandomCarModel, after CCarCtrl::ChooseModel)", (int)modelId, (int)carType);
         if (g_cg) { g_cg->chosen = modelId; g_cg->carType = carType; g_cg->by = carType == 25 ? "dealers" : carType >= 14 && carType < 24 ? "gang" : carType == 13 ? "cops" : "appropriate_loaded_cars"; }
 #endif
         if (modelId == -1) {
@@ -8988,6 +9023,24 @@ void CCarCtrl::GenerateOneRandomCar() {
 #endif
     RandomCarState s{};
     s.nodeA = s.nodeB = CNodeAddress{ 0xFFFF, 0xFFFF };
+#ifdef NOTSA_STATEHASH
+    struct Bl9Attempt { // BOOTLOG9 (NOTSA_BOOTLOG_F177): entry / exit rows, pure reads only
+        RandomCarState& s; int n = 0; uint64_t r0 = 0; const bool on;
+        explicit Bl9Attempt(RandomCarState& st) : s(st), on(notsa::rr::BootLog9On()) {
+            if (!on) return;
+            const int fr = notsa::rr::LoadLogRecFrame(); if (fr != g_bl9fr) { g_bl9fr = fr; g_bl9n = 0; } n = g_bl9n++; r0 = notsa::rr::RandCountNow(); g_bl9why = "created"; g_bl9line = 0;
+            const auto pc = FindPlayerCentreOfWorld(CWorld::PlayerInFocus);
+            notsa::rr::BootLog9Printf("A begin attempt=%d playerCentre=%.9g,%.9g,%.9g numRandomCars=%d numLawEnforcerCars=%u numMissionCars=%d numParkedCars=%u maxCarsInUse=%d carDensity=%.9g popcycle(other/cops/gangs/dealers)=%.9g/%.9g/%.9g/%.9g",
+                n, pc.x, pc.y, pc.z, (int)CCarCtrl::NumRandomCars, (unsigned)CCarCtrl::NumLawEnforcerCars, (int)CCarCtrl::NumMissionCars, (unsigned)CCarCtrl::NumParkedCars, (int)CCarCtrl::MaxNumberOfCarsInUse, (double)CCarCtrl::CarDensityMultiplier,
+                (double)CPopCycle::m_NumOther_Cars, (double)CPopCycle::m_NumCops_Cars, (double)CPopCycle::m_NumGangs_Cars, (double)CPopCycle::m_NumDealers_Cars);
+        }
+        ~Bl9Attempt() {
+            if (!on) return;
+            notsa::rr::BootLog9Printf("A end attempt=%d reason=%s retLine=CarCtrl.cpp:%d (0 = no early return, car created and added) model=%d carType=%d origin=%.9g,%.9g,%.9g nodeA=%d.%d nodeB=%d.%d fraction=%.9g bBoat=%d randStart=%llu",
+                n, g_bl9why, g_bl9line, (int)s.modelId, (int)s.carType, s.origin.x, s.origin.y, s.origin.z, (int)s.nodeA.m_wAreaId, (int)s.nodeA.m_wNodeId, (int)s.nodeB.m_wAreaId, (int)s.nodeB.m_wNodeId, (double)s.fraction, (int)s.bBoat, (unsigned long long)r0);
+        }
+    } bl9(s);
+#endif
 
     s.playerPos = FindPlayerCentreOfWorld(CWorld::PlayerInFocus); // 0x430080
     const CVector playerSpeed = FindPlayerSpeed(-1); // 0x4300A4 (copied to the stack, used for the 'moving towards the player' check at 0x4318B2)
@@ -9042,6 +9095,7 @@ void CCarCtrl::GenerateOneRandomCar() {
         )) {
             CGR("no_coors");
 #ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog9Printf("A GenerateCarCreationCoors2 = false");
             cg.coors = "fail"; cg.model = s.modelId; cg.carType = s.carType;
 #endif
             return;
@@ -9049,6 +9103,7 @@ void CCarCtrl::GenerateOneRandomCar() {
     }
 
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog9Printf("A GenerateCarCreationCoors2 = true origin=%.9g,%.9g,%.9g nodeA=%d.%d nodeB=%d.%d fraction=%.9g", s.origin.x, s.origin.y, s.origin.z, (int)s.nodeA.m_wAreaId, (int)s.nodeA.m_wNodeId, (int)s.nodeB.m_wAreaId, (int)s.nodeB.m_wNodeId, (double)s.fraction);
     cg.coors = "ok"; cg.origin = s.origin; cg.a = s.nodeA; cg.b = s.nodeB; cg.frac = s.fraction; cg.model = s.modelId; cg.carType = s.carType;
 #endif
     // 0x430465
@@ -9091,6 +9146,9 @@ void CCarCtrl::GenerateOneRandomCar() {
     {
         int16 numColliding{};
         CWorld::FindObjectsKindaColliding(s.origin, searchRadius, true, &numColliding, 2, nullptr, false, true, true, false, false); // 0x430577
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9Printf("A origin test (searchRadius %.9g, vehicles+peds, 2D) numColliding=%d -> %s", (double)searchRadius, (int)numColliding, numColliding != 0 ? "reject (colliding_at_origin)" : "pass");
+#endif
         if (numColliding != 0) {
             CGR("colliding_at_origin");
             return;
@@ -9220,6 +9278,9 @@ void CCarCtrl::GenerateOneRandomCar() {
         int16 numColliding{};
         const auto radius = CModelInfo::GetModelInfo(veh->m_nModelIndex)->GetColModel()->GetBoundRadius();
         CWorld::FindObjectsKindaColliding(veh->GetPosition(), radius, true, &numColliding, 2, nullptr, false, true, true, false, false); // 0x431B7A
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog9Printf("A after-create test (veh radius %.9g) numColliding=%d", (double)radius, (int)numColliding);
+#endif
         if (numColliding != 0) {
             AbortRandomCar(veh);
             CGR("colliding_after_create");

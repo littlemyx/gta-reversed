@@ -24,6 +24,7 @@
 #include <set>
 #include <bit>
 #include <cmath>
+#include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -1320,6 +1321,112 @@ void BootLog8Frame() { // OnFrame
         if (auto* vp = GetVehiclePool()) for (int i = 0; i < (int)vp->GetSize(); i++) if (auto* e = vp->GetAt(i)) Boot8Ent(h, "S", e);
     }
 }
+// BOOTLOG9 (log only, off by default). NOTSA_BOOTLOG_F177=<file>; rows are written only in recorded frames NOTSA_BOOTLOG_F177_FRAMES=lo-hi (default 176-177) except the streaming / slot-13 rows (fixed frame lists, see Boot9Frame).
+// Row kinds: A = GenerateOneRandomCar entry / exit (exit row: return reason + source line of the return site), C = CCarCtrl::ChooseModel branch values, K = FindObjectsKindaColliding (begin / sector / entity / end),
+// PD / VH = ped / vehicle pool listing at the end of the frame, M = CStreaming memory + counters, L = loaded (or otherwise non-idle) models with CdSize, Q = request list, R = ped slot 13 rotation bits.
+static FILE* Boot9File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_F177", f, init); }
+static bool Boot9Win() {
+    static int lo = 176, hi = 177; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_F177_FRAMES")) { int a = lo, b = hi; std::sscanf(e, "%d-%d", &a, &b); lo = a; hi = b; } }
+    const int fr = LoadLogRecFrame();
+    return g_recording && fr >= lo && fr <= hi;
+}
+static FILE* Boot9Row() { FILE* h = Boot9File(); return h && Boot9Win() ? h : nullptr; }
+bool BootLog9On() { return Boot9Row() != nullptr; }
+void BootLog9Printf(const char* fmt, ...) {
+    FILE* h = Boot9Row(); if (!h) return;
+    std::fprintf(h, "rf=%d fc=%u rand=%llu ", LoadLogRecFrame(), CTimer::GetFrameCounter(), (unsigned long long)RandCount());
+    va_list ap; va_start(ap, fmt); std::vfprintf(h, fmt, ap); va_end(ap);
+    std::fputc(10, h); std::fflush(h);
+}
+static const char* Boot9Kind(const CEntity* e) { return e->GetIsTypePed() ? "ped" : e->GetIsTypeVehicle() ? "veh" : e->GetIsTypeObject() ? "obj" : e->GetIsTypeBuilding() ? "bld" : "other"; }
+static int Boot9Slot(const CEntity* e) {
+    return e->GetIsTypePed() ? (int)GetPedPool()->GetIndex(const_cast<CPed*>(e->AsPed())) : e->GetIsTypeVehicle() ? (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(e->AsVehicle())) : -1;
+}
+void BootLog9KcBegin(float x, float y, float z, float radius, bool b2D, int maxCount, int scanCode, int sx0, int sy0, int sx1, int sy1, bool bld, bool veh, bool ped, bool obj, bool dum) {
+    BootLog9Printf("K begin point=%.9g,%.9g,%.9g radius=%.9g b2D=%d maxCount=%d scanCode=%d sectors=x%d..%d,y%d..%d lists(bld,veh,ped,obj,dum)=%d%d%d%d%d", x, y, z, radius, (int)b2D, maxCount, scanCode, sx0, sx1, sy0, sy1, (int)bld, (int)veh, (int)ped, (int)obj, (int)dum);
+}
+void BootLog9KcSector(int x, int y) { BootLog9Printf("K sector %d,%d", x, y); }
+void BootLog9KcEnt(const void* entity, float px, float py, float, float radius, float thr, bool b2D, int count, int maxCount) {
+    if (!Boot9Row()) return;
+    const auto* e = static_cast<const CEntity*>(entity);
+    const auto bc = e->GetBoundCentre(); const auto pos = e->GetPosition();
+    const float dx = bc.x - px, dy = bc.y - py;
+    const float d2 = std::sqrt(dx * dx + dy * dy);
+    BootLog9Printf("K ent %s slot=%d model=%d pos=%.9g,%.9g,%.9g boundCentre=%.9g,%.9g,%.9g entRadius=%.9g dist2d=%.9g threshold=%.9g (radius %.9g + entRadius) within2d=%d stored=%d (count %d max %d)",
+        Boot9Kind(e), Boot9Slot(e), (int)e->m_nModelIndex, pos.x, pos.y, pos.z, bc.x, bc.y, bc.z, thr - radius, d2, thr, radius, (int)(b2D && d2 < thr), (int)(b2D && d2 < thr && count < maxCount), count, maxCount);
+}
+void BootLog9KcEnd(int count) { BootLog9Printf("K end count=%d", count); }
+
+static void Boot9Streaming(FILE* h, int rf, bool lists) {
+    std::fprintf(h, "M rf=%d fc=%u memoryUsedBytes=0x%x (%u) memoryAvailable=%zu numModelsRequested=%d numPriorityRequests=%u\n", rf, CTimer::GetFrameCounter(), (unsigned)CStreaming::ms_memoryUsedBytes, (unsigned)CStreaming::ms_memoryUsedBytes,
+        (size_t)CStreaming::ms_memoryAvailable, (int)CStreaming::ms_numModelsRequested, (unsigned)CStreaming::ms_numPriorityRequests);
+    if (!lists) { std::fflush(h); return; }
+    int nLoaded = 0; unsigned long long sumLoaded = 0;
+    for (int id = 0; id < (int)CStreaming::ms_aInfoForModel.size(); id++) {
+        const auto& i = CStreaming::ms_aInfoForModel[id];
+        if (i.m_LoadState == LOADSTATE_NOT_LOADED) continue;
+        std::fprintf(h, "L rf=%d id=%d state=%d flags=0x%x cdSize=%u img=%d cdOffset=%u inList=%d\n", rf, id, (int)i.m_LoadState, (unsigned)i.m_Flags, (unsigned)i.m_CDSize, (int)i.m_ImgID, (unsigned)i.m_CDOffset, (int)(i.m_NextIndex != -1));
+        if (i.m_LoadState == LOADSTATE_LOADED) { nLoaded++; sumLoaded += i.m_CDSize; }
+    }
+    std::fprintf(h, "M2 rf=%d loadedModels=%d sumCdSizeSectors=%llu\n", rf, nLoaded, sumLoaded);
+    int nq = 0;
+    for (auto* q = CStreaming::ms_pStartRequestedList->GetNext(); q && q != CStreaming::ms_pEndRequestedList && nq < 30000; q = q->GetNext(), nq++) {
+        std::fprintf(h, "Q rf=%d pos=%d id=%d state=%d flags=0x%x cdSize=%u\n", rf, nq, (int)CStreaming::GetModelFromInfo(q), (int)q->m_LoadState, (unsigned)q->m_Flags, (unsigned)q->m_CDSize);
+    }
+    std::fprintf(h, "M3 rf=%d requestListLength=%d\n", rf, nq);
+    std::fflush(h);
+}
+void BootLog9Frame() { // OnFrame (end of the frame, same moment as the hash / dump of frame rf)
+    FILE* h = Boot9File(); if (!h || !g_recording) return;
+    const int rf = LoadLogRecFrame();
+    if (rf == 0 || rf == 104 || rf == 105 || rf == 111 || rf == 177) Boot9Streaming(h, rf, true);
+    else if (rf == 112 || rf == 176) Boot9Streaming(h, rf, false);
+    if (rf >= 112 && rf <= 144) {
+        if (auto* p = GetPedPool()->GetAt(13)) {
+            const auto B = [](float f) { return std::bit_cast<uint32_t>(f); };
+            std::fprintf(h, "R rf=%d slot=13 model=%d curRot=%08x (%.9g) aimRot=%08x (%.9g) pos=%08x,%08x,%08x\n", rf, (int)p->m_nModelIndex, B(p->m_fCurrentRotation), (double)p->m_fCurrentRotation, B(p->m_fAimingRotation), (double)p->m_fAimingRotation,
+                B(p->GetPosition().x), B(p->GetPosition().y), B(p->GetPosition().z));
+            std::fflush(h);
+        } else { std::fprintf(h, "R rf=%d slot=13 empty\n", rf); std::fflush(h); }
+    }
+    if (!Boot9Win()) return;
+    auto* pp = GetPedPool(); auto* vp = GetVehiclePool();
+    std::fprintf(h, "P rf=%d pedPoolUsed=%d vehPoolUsed=%d\n", rf, pp ? (int)pp->GetNoOfUsedSpaces() : -1, vp ? (int)vp->GetNoOfUsedSpaces() : -1);
+    for (int i = 0; pp && i < (int)pp->GetSize(); i++) {
+        auto* e = pp->GetAt(i); if (!e) continue;
+        const auto pos = e->GetPosition();
+        std::fprintf(h, "PD rf=%d slot=%d model=%d pos=%.9g,%.9g,%.9g ptype=%d pstate=%d veh=%d invh=%d isDriverOfThatVeh=%d hp=%.9g\n", rf, i, (int)e->m_nModelIndex, pos.x, pos.y, pos.z, (int)e->m_nPedType, (int)e->m_nPedState,
+            e->m_pVehicle ? (int)vp->GetIndex(e->m_pVehicle) : -1, (int)e->bInVehicle, (int)(e->m_pVehicle && e->m_pVehicle->m_pDriver == e), (double)e->m_fHealth);
+    }
+    for (int i = 0; vp && i < (int)vp->GetSize(); i++) {
+        auto* v = vp->GetAt(i); if (!v) continue;
+        const auto pos = v->GetPosition();
+        std::fprintf(h, "VH rf=%d slot=%d model=%d pos=%.9g,%.9g,%.9g status=%d driver=%d driverModel=%d mission=%d tempact=%d hp=%.9g\n", rf, i, (int)v->m_nModelIndex, pos.x, pos.y, pos.z, (int)v->GetStatus(),
+            v->m_pDriver ? (int)pp->GetIndex(v->m_pDriver) : -1, v->m_pDriver ? (int)v->m_pDriver->m_nModelIndex : -1, (int)v->m_autoPilot.m_nCarMission, (int)v->m_autoPilot.m_nTempAction, (double)v->m_fHealth);
+    }
+    std::fflush(h);
+}
+// BOOTLOG9: the inputs of one CCamera::IsSphereVisible(point, radius) call inside GenerateCarCreationCoors2 (V rows in the walk log file): sphere centre and radius, the camera matrix / frustum values the test reads (float + hex bits),
+// the transformed point and every term of the test (pure re-evaluation of the same arithmetic; the real call's result is `result`).
+void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool result) {
+    const auto B = [](float v) { return std::bit_cast<uint32_t>(v); };
+    auto& c = TheCamera;
+    std::fprintf(f, "%d %llu V %s result=%d mirror=%d sphere=%.9g,%.9g,%.9g (%08x,%08x,%08x) radius=%.9g (%08x) near=%.9g (%08x) far=%.9g (%08x)\n", LoadLogRecFrame(), (unsigned long long)RandCount(), tag, (int)result, (int)c.m_bMirrorActive,
+        p.x, p.y, p.z, B(p.x), B(p.y), B(p.z), radius, B(radius), CDraw::ms_fNearClipZ, B(CDraw::ms_fNearClipZ), CDraw::ms_fFarClipZ, B(CDraw::ms_fFarClipZ));
+    const float* m = reinterpret_cast<const float*>(&c.m_mMatInverse);
+    std::fprintf(f, "%d %llu V %s matInverse(16 floats: right,flags,up,pad,at,pad,pos,pad)=", LoadLogRecFrame(), (unsigned long long)RandCount(), tag);
+    for (int i = 0; i < 16; i++) std::fprintf(f, "%s%.9g(%08x)", i ? "," : "", m[i], B(m[i]));
+    std::fprintf(f, "\n%d %llu V %s frustumNormals(x,y,z per plane)=", LoadLogRecFrame(), (unsigned long long)RandCount(), tag);
+    for (int i = 0; i < 4; i++) { const auto& n = c.m_avecFrustumNormals[i]; std::fprintf(f, "%s%.9g(%08x),%.9g(%08x),%.9g(%08x)", i ? ";" : "", n.x, B(n.x), n.y, B(n.y), n.z, B(n.z)); }
+    CVector pos = p; RwV3dTransformPoints(&pos, &pos, 1, (RwMatrix*)&c.m_mMatInverse);
+    const double r = radius, n0 = (double)pos.x * c.m_avecFrustumNormals[0].x + (double)pos.y * c.m_avecFrustumNormals[0].y, n1 = (double)pos.x * c.m_avecFrustumNormals[1].x + (double)pos.y * c.m_avecFrustumNormals[1].y,
+        n2 = (double)pos.z * c.m_avecFrustumNormals[2].z + (double)pos.y * c.m_avecFrustumNormals[2].y, n3 = (double)pos.z * c.m_avecFrustumNormals[3].z + (double)pos.y * c.m_avecFrustumNormals[3].y;
+    std::fprintf(f, "\n%d %llu V %s camSpace=%.9g,%.9g,%.9g (%08x,%08x,%08x) terms: y+r=%.9g (reject if < near %.9g) y-r=%.9g (reject if > far %.9g) plane0=%.9g plane1=%.9g plane2=%.9g plane3=%.9g (each rejects if > r=%.9g) => main-matrix result %d\n",
+        LoadLogRecFrame(), (unsigned long long)RandCount(), tag, pos.x, pos.y, pos.z, B(pos.x), B(pos.y), B(pos.z), pos.y + r, (double)CDraw::ms_fNearClipZ, pos.y - r, (double)CDraw::ms_fFarClipZ, n0, n1, n2, n3, r,
+        (int)(!(pos.y + r < CDraw::ms_fNearClipZ) && !(pos.y - r > CDraw::ms_fFarClipZ) && !(n0 > r) && !(n1 > r) && !(n2 > r) && !(n3 > r)));
+    std::fflush(f);
+}
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
     static bool s_latched = false;
@@ -1516,6 +1623,7 @@ void OnFrame() {
     BootLogModFrame(); // BOOTLOG4
     BootLogSmokeFrame(); // BOOTLOG7
     BootLog8Frame(); // BOOTLOG8
+    BootLog9Frame(); // BOOTLOG9
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

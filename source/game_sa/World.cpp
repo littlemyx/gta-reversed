@@ -2186,6 +2186,9 @@ void CWorld::TriggerExplosionSectorList(PtrListType& ptrList, const CVector& poi
 // 0x5684A0
 void CWorld::Process() {
     ZoneScoped;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMain("WorldProcessEntry");
+#endif
 
     constexpr float WORLD_PLAYER_SHIFT_DAMPING = 0.707f; // 0x8CDEEC (the float 0.707, not sqrt(2) / 2)
 
@@ -2216,6 +2219,9 @@ void CWorld::Process() {
         CReferences::PruneAllReferencesInWorld();
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogWorld();
+#endif
     if (bProcessCutsceneOnly && CCutsceneMgr::ms_running) {
         for (auto* obj : CCutsceneMgr::ms_pCutsceneObjects) {
             if (obj && !obj->m_pCollisionList.IsEmpty()) {
@@ -2253,6 +2259,9 @@ void CWorld::Process() {
                 }
             } else {
                 {
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLogProc(entity);
+#endif
                     SH_VMX("pre_processcontrol", "post_processcontrol", entity);
                     entity->ProcessControl();
                 }

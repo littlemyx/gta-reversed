@@ -1037,6 +1037,131 @@ void Sh13PopPoll(const char* where, bool stack) {
 }
 
 void Sh13PopPollMark(const char* w) { if (Sh13PopCntLog()) Sh13PopPoll(w, false); }
+// BOOTLOG (NOTSA_BOOTLOG_CAM=<file>, NOTSA_BOOTLOG_GCCC2=<file>, NOTSA_BOOTLOG_RAND=lo-hi): boot-time (before rr_start) camera and car-creation rows, log only
+static void BootCamRow(FILE* f, const char* tag) {
+    const auto& c = TheCamera; const auto pos = c.GetPosition(); const auto fwd = c.GetForward();
+    float m[16]; std::memcpy(m, &c.m_mMatInverse, sizeof m); // CMatrix: right,pad,forward,pad,up,pad,pos,pad (16 floats at offset 0)
+    std::fprintf(f, "%s fc=%u rand=%llu pos=%.9g,%.9g,%.9g front=%.9g,%.9g,%.9g inv=", tag, CTimer::GetFrameCounter(), (unsigned long long)RandCount(), pos.x, pos.y, pos.z, fwd.x, fwd.y, fwd.z);
+    for (int i = 0; i < 16; i++) std::fprintf(f, "%s%.9g", i ? "," : "", m[i]);
+    std::fprintf(f, " near=%.9g far=%.9g fov=%.9g aspect=%.9g mirror=%d norms=", CDraw::GetNearClipZ(), CDraw::GetFarClipZ(), CDraw::GetFOV(), CDraw::GetAspectRatio(), (int)c.m_bMirrorActive);
+    for (int i = 0; i < 4; i++) std::fprintf(f, "%s%.9g,%.9g,%.9g", i ? ";" : "", c.m_avecFrustumNormals[i].x, c.m_avecFrustumNormals[i].y, c.m_avecFrustumNormals[i].z);
+    std::fputc(10, f); std::fflush(f);
+}
+static FILE* BootLogFile(const char* env, FILE*& f, bool& init) {
+    if (!init) { init = true; const char* p = std::getenv(env); if (p && p[0]) f = std::fopen(p, "w"); }
+    return (f && !g_recording && std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) ? f : nullptr;
+}
+void BootLogFrame() { // OnFrame: one row per boot frame (end of the simulation part)
+    static FILE* f = nullptr; static bool init = false;
+    if (FILE* h = BootLogFile("NOTSA_BOOTLOG_CAM", f, init)) BootCamRow(h, "F");
+}
+// BOOTLOG2 (NOTSA_BOOTLOG_CUT=<file> fc 380-400, NOTSA_BOOTLOG_CAM2=<file> fc 380-480): cutscene flags, pool counts, ProcessControl list, camera + area, SF LOD streaming requests. Log only.
+static bool BootWin(uint32_t lo, uint32_t hi) { const uint32_t fc = CTimer::GetFrameCounter(); return fc >= lo && fc <= hi; }
+static FILE* BootLog2File(const char* env, FILE*& f, bool& init, uint32_t lo, uint32_t hi) { FILE* h = BootLogFile(env, f, init); return h && BootWin(lo, hi) ? h : nullptr; }
+void BootLogWorld() { // CWorld::Process entry
+    static FILE* f = nullptr; static bool init = false;
+    if (FILE* h = BootLog2File("NOTSA_BOOTLOG_CUT", f, init, 380, 400)) {
+        std::fprintf(h, "W fc=%u rand=%llu csOnly=%d csRunning=%d csProcessing=%d peds=%d vehs=%d cutObjs=%d\n", CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)CWorld::bProcessCutsceneOnly, (int)CCutsceneMgr::ms_running, (int)CCutsceneMgr::ms_cutsceneProcessing, (int)GetPedPool()->GetNoOfUsedSpaces(), (int)GetVehiclePool()->GetNoOfUsedSpaces(), (int)std::count_if(CCutsceneMgr::ms_pCutsceneObjects.begin(), CCutsceneMgr::ms_pCutsceneObjects.end(), [](auto* o) { return o != nullptr; }));
+        std::fflush(h);
+    }
+}
+void BootLogProc(const void* e) { // CWorld::Process: before ProcessControl of a moving entity
+    static FILE* f = nullptr; static bool init = false;
+    if (FILE* h = BootLog2File("NOTSA_BOOTLOG_CUT", f, init, 380, 400)) {
+        const auto* en = static_cast<const CEntity*>(e);
+        const int slot = en->GetIsTypePed() ? (int)GetPedPool()->GetIndex(const_cast<CPed*>(en->AsPed())) : en->GetIsTypeVehicle() ? (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(en->AsVehicle())) : -1;
+        std::fprintf(h, "P fc=%u rand=%llu %s slot=%d model=%d\n", CTimer::GetFrameCounter(), (unsigned long long)RandCount(), en->GetIsTypePed() ? "ped" : en->GetIsTypeVehicle() ? "veh" : "other", slot, (int)en->m_nModelIndex);
+    }
+}
+void BootLogCam2() { // OnFrame
+    static FILE* f = nullptr; static bool init = false;
+    if (FILE* h = BootLog2File("NOTSA_BOOTLOG_CAM2", f, init, 380, 480)) {
+        const auto pos = TheCamera.GetPosition(); const auto fwd = TheCamera.GetForward();
+        std::fprintf(h, "C fc=%u rand=%llu pos=%.9g,%.9g,%.9g front=%.9g,%.9g,%.9g currArea=%d\n", CTimer::GetFrameCounter(), (unsigned long long)RandCount(), pos.x, pos.y, pos.z, fwd.x, fwd.y, fwd.z, (int)CGame::currArea);
+        std::fflush(h);
+    }
+}
+void BootLogStream(int modelId, int flags) { // CStreaming::RequestModel of a SF LOD id
+    static FILE* f = nullptr; static bool init = false;
+    if (FILE* h = BootLog2File("NOTSA_BOOTLOG_CAM2", f, init, 380, 480)) {
+        char stk[200]; Sh12Stack(stk, sizeof stk, 0);
+        std::fprintf(h, "R fc=%u rand=%llu id=%d flags=%#x area=%d caller=%s\n", CTimer::GetFrameCounter(), (unsigned long long)RandCount(), modelId, flags, (int)CGame::currArea, stk);
+        std::fflush(h);
+    }
+}
+// BOOTLOG3 (NOTSA_BOOTLOG_LS2=<file>, fc 475-480): every CPhysical construction (Y rows) and every RequestModel / ConvertBufferToObject of an id < 11339 (Q / V rows), with a caller chain (RVAs relative to StableId) and the rand callidx. Log only.
+void BootLogLs2(char kind, int id, int flags) {
+    static FILE* f = nullptr; static bool init = false;
+    if (FILE* h = BootLog2File("NOTSA_BOOTLOG_LS2", f, init, 475, 480)) {
+        char stk[300]; Sh12Stack(stk, sizeof stk, 1); // skip this function: chain starts at the hooked function's caller
+        std::fprintf(h, "%c fc=%u rand=%llu id=%d flags=%#x caller=%s\n", kind, CTimer::GetFrameCounter(), (unsigned long long)RandCount(), id, flags, stk);
+        std::fflush(h);
+    }
+}
+// BOOTLOG4 (NOTSA_BOOTLOG_MOD=<file>): X/Q/V rows = RemoveModel / RequestModel / ConvertBufferToObject of ids 1315 20645 21237 in fc 289-477 (load state, ms_memoryUsedBytes, ms_numModelsRequested, caller chain); T rows = their load state at each OnFrame;
+// E rows = timed-enex srand seed + pool slots (fc 470-480); L rows = building pool state at CStreaming::LoadScene entry (fc 470-480); M rows = main-loop marks (fade alpha / fade status / pauses, fc 384-390). Log only.
+static void BootStack(char* buf, size_t n, int skip) { // like Sh12Stack, but up to 14 frames
+    static const uintptr_t base = (uintptr_t)&StableId;
+    buf[0] = 0; size_t o = 0;
+#ifdef _WIN32
+    void* bt[20] = {}; const USHORT c = RtlCaptureStackBackTrace((DWORD)skip + 1, 14, bt, nullptr);
+    for (USHORT i = 0; i < c && o + 20 < n; i++) o += (size_t)std::snprintf(buf + o, n - o, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+}
+static FILE* BootModFile(uint32_t lo, uint32_t hi) { static FILE* f = nullptr; static bool init = false; FILE* h = BootLogFile("NOTSA_BOOTLOG_MOD", f, init); return h && BootWin(lo, hi) ? h : nullptr; }
+static bool BootModId(int id) { return id == 1315 || id == 20645 || id == 21237; }
+void BootLogMod(char kind, int id, int flags) {
+    if (!BootModId(id)) return;
+    if (FILE* h = BootModFile(289, 477)) {
+        char stk[400]; BootStack(stk, sizeof stk, 1);
+        std::fprintf(h, "%c fc=%u rand=%llu id=%d state=%d flags=%#x memUsedBytes=%u numModelsRequested=%d caller=%s\n", kind, CTimer::GetFrameCounter(), (unsigned long long)RandCount(), id, (int)CStreaming::GetInfo(id).m_LoadState, flags, (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested, stk);
+        std::fflush(h);
+    }
+}
+void BootLogLsPool(const char* tag) {
+    if (FILE* h = BootModFile(470, 480)) {
+        auto* bp = GetBuildingPool(); int first = -1; for (int i = 0; i < (int)bp->GetSize(); i++) if (bp->IsFreeSlotAtIndex(i)) { first = i; break; }
+        std::fprintf(h, "L %s fc=%u rand=%llu bldSize=%d bldUsed=%d bldFirstFree=%d dummyUsed=%d objUsed=%d loadingScene=%d\n", tag, CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)bp->GetSize(), (int)bp->GetNoOfUsedSpaces(), first, (int)GetDummyPool()->GetNoOfUsedSpaces(), (int)GetObjectPool()->GetNoOfUsedSpaces(), (int)CStreaming::ms_bLoadingScene);
+        std::fflush(h);
+    }
+}
+void BootLogEnex(const void* entity, uint32_t seed) { // CEntity::CreateEffects, just before srand of a timed enex
+    if (FILE* h = BootModFile(470, 480)) {
+        auto* e = static_cast<const CEntity*>(entity);
+        auto* bp = GetBuildingPool(); auto* dp = GetDummyPool(); auto* op = GetObjectPool();
+        const int bs = bp->IsPtrFromPool(static_cast<const CBuilding*>(e)) ? (int)bp->GetIndex(static_cast<const CBuilding*>(e)) : -1;
+        const int ds = dp->IsPtrFromPool(static_cast<const CDummy*>(e)) ? (int)dp->GetIndex(static_cast<const CDummy*>(e)) : -1;
+        const int os = op->IsPtrFromPool(static_cast<const CObject*>(e)) ? (int)op->GetIndex(static_cast<const CObject*>(e)) : -1;
+        std::fprintf(h, "E fc=%u rand=%llu seed=%u type=%d model=%d bldSlot=%d dummySlot=%d objSlot=%d loadingScene=%d\n", CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (unsigned)seed, (int)e->GetType(), (int)e->m_nModelIndex, bs, ds, os, (int)CStreaming::ms_bLoadingScene);
+        std::fflush(h);
+    }
+}
+void BootLogModFrame() { // OnFrame: load state of the three ids
+    if (FILE* h = BootModFile(289, 477)) {
+        std::fprintf(h, "T fc=%u rand=%llu", CTimer::GetFrameCounter(), (unsigned long long)RandCount());
+        for (int id : { 1315, 20645, 21237 }) std::fprintf(h, " %d:state=%d", id, (int)CStreaming::GetInfo(id).m_LoadState);
+        std::fprintf(h, " memUsedBytes=%u numModelsRequested=%d\n", (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested);
+        std::fflush(h);
+    }
+}
+void BootLogMain(const char* tag) { // main-loop marks (Idle / CGame::Process / CWorld::Process), fc 384-390
+    if (FILE* h = BootModFile(384, 390)) {
+        std::fprintf(h, "M %s fc=%u rand=%llu fadeAlpha=%.9g fadeFlag=%d fadeStatus=%d userPause=%d codePause=%d menuActive=%d skipProcess=%d csRunning=%d csProcessing=%d\n", tag, CTimer::GetFrameCounter(), (unsigned long long)RandCount(), TheCamera.m_fFadeAlpha, (int)TheCamera.m_nFadeInOutFlag, (int)TheCamera.GetScreenFadeStatus(), (int)CTimer::GetIsUserPaused(), (int)CTimer::GetIsCodePaused(), (int)FrontEndMenuManager.m_bMenuActive, (int)CTimer::bSkipProcessThisFrame, (int)CCutsceneMgr::ms_running, (int)CCutsceneMgr::ms_cutsceneProcessing);
+        std::fflush(h);
+    }
+}
+void BootLogTimer() { // CTimer::Update after the frame counter increment: who advances the counter (fc 384-390)
+    if (FILE* h = BootModFile(384, 390)) { char stk[400]; BootStack(stk, sizeof stk, 1); std::fprintf(h, "M TimerUpdate fc=%u rand=%llu caller=%s\n", CTimer::GetFrameCounter(), (unsigned long long)RandCount(), stk); std::fflush(h); }
+}
+static FILE* BootLogCar() { // CCarCtrl::GenerateCarCreationCoors2 entry: the file when the rand count is inside the window (a C row = frame counter + camera is written first)
+    static FILE* f = nullptr; static bool init = false; static uint64_t lo = 118000, hi = 121000;
+    const bool first = !init; FILE* h = BootLogFile("NOTSA_BOOTLOG_GCCC2", f, init);
+    if (first) { if (const char* e = std::getenv("NOTSA_BOOTLOG_RAND")) { unsigned long long a = lo, b = hi; std::sscanf(e, "%llu-%llu", &a, &b); lo = a; hi = b; } }
+    if (!h) return nullptr;
+    const uint64_t rc = RandCount(); if (rc < lo || rc > hi) return nullptr;
+    BootCamRow(h, "C");
+    return h;
+}
 FILE* WalkLogFile() {
     static FILE* f = nullptr; static std::set<int> frames; static bool init = false;
     if (!init) {
@@ -1052,6 +1177,7 @@ FILE* WalkLogFile() {
             while (i < str.size()) { size_t j = str.find(',', i); if (j == std::string::npos) j = str.size(); const std::string t = str.substr(i, j - i); i = j + 1; const size_t d = t.find('-'); const int a = std::atoi(t.c_str()), b = d == std::string::npos ? a : std::atoi(t.c_str() + d + 1); for (int k = a; k <= b && k - a < 100000; k++) frames.insert(k); }
         }
     }
+    if (!g_recording) { if (FILE* b = BootLogCar()) return b; } // BOOTLOG: boot-time calls (before rr_start), only when NOTSA_BOOTLOG_GCCC2 is set
     return (f && g_recording && frames.count((int)g_frame) && std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) ? f : nullptr;
 }
 
@@ -1246,6 +1372,9 @@ void AdvanceClock() {
 
 void OnFrame() {
     BootLogRow('F'); // SH5 NOTSA_SH_BOOTLOG
+    BootLogFrame(); // BOOTLOG camera row of the boot frames
+    BootLogCam2(); // BOOTLOG2
+    BootLogModFrame(); // BOOTLOG4
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

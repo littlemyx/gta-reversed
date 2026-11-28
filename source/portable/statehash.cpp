@@ -1270,6 +1270,56 @@ FILE* WalkLogFile() {
     return (f && g_recording && frames.count((int)g_frame) && std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) ? f : nullptr;
 }
 
+// BOOTLOG8 (log only, off by default). NOTSA_BOOTLOG_BMX=<file>: one B row per CBmx (model 481) per OnFrame in boot fc 478-520 and recorded frames 0-2 (pos, fwd.z, speeds, wheel/suspension arrays, mass, COM, bike handling, static flags).
+// NOTSA_BOOTLOG_STATIC=<file>: recorded frames 100-170: S = every ped/vehicle per OnFrame with its m_bIsStaticWaitingForCollision, L = CheckIfCollisionHasLoadedForMissionObjects cleared the flag, P = every ProcessControl of a ped/vehicle.
+static FILE* Boot8File(const char* env, FILE*& f, bool& init) {
+    if (!init) { init = true; const char* p = std::getenv(env); if (p && p[0]) f = std::fopen(p, "w"); }
+    return (f && std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) ? f : nullptr;
+}
+static FILE* Boot8Static() { static FILE* f = nullptr; static bool init = false; FILE* h = Boot8File("NOTSA_BOOTLOG_STATIC", f, init); const int fr = LoadLogRecFrame(); return h && g_recording && fr >= 100 && fr <= 170 ? h : nullptr; }
+static void Boot8Ent(FILE* h, const char* tag, const CEntity* e) {
+    const bool ped = e->GetIsTypePed();
+    const int slot = ped ? (int)GetPedPool()->GetIndex(const_cast<CPed*>(e->AsPed())) : e->GetIsTypeVehicle() ? (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(e->AsVehicle())) : -1;
+    const auto p = e->GetPosition();
+    std::fprintf(h, "%s rf=%d fc=%u rand=%llu %s slot=%d model=%d wait=%d static=%d status=%d pos=%.9g,%.9g,%.9g\n", tag, LoadLogRecFrame(), CTimer::GetFrameCounter(), (unsigned long long)RandCount(),
+        ped ? "ped" : e->GetIsTypeVehicle() ? "veh" : "other", slot, (int)e->m_nModelIndex, (int)e->m_bIsStaticWaitingForCollision, (int)e->m_bIsStatic, (int)e->GetStatus(), p.x, p.y, p.z);
+    std::fflush(h);
+}
+void BootLogStaticLeave(const void* e) { if (FILE* h = Boot8Static()) Boot8Ent(h, "L", static_cast<const CEntity*>(e)); } // flag already cleared
+void BootLogStaticPC(const void* e) { if (FILE* h = Boot8Static()) { const auto* en = static_cast<const CEntity*>(e); if (en->GetIsTypePed() || en->GetIsTypeVehicle()) Boot8Ent(h, "P", en); } }
+void BootLog8Frame() { // OnFrame
+    static FILE* bf = nullptr; static bool binit = false;
+    if (FILE* h = Boot8File("NOTSA_BOOTLOG_BMX", bf, binit)) {
+        const int rf = LoadLogRecFrame(); const uint32_t fc = CTimer::GetFrameCounter();
+        if ((!g_recording && fc >= 478 && fc <= 520) || (g_recording && rf >= 0 && rf <= 2)) {
+            auto* vp = GetVehiclePool();
+            for (int i = 0; vp && i < (int)vp->GetSize(); i++) {
+                auto* v = vp->GetAt(i);
+                if (!v || v->m_nModelIndex != 481 || !v->IsBike()) continue;
+                auto* b = static_cast<CBike*>(v);
+                const auto pos = b->GetPosition(); const auto fw = b->GetForward();
+                std::fprintf(h, "B rf=%d fc=%u rand=%llu slot=%d model=%d pos=%.9g,%.9g,%.9g fwd=%.9g,%.9g,%.9g fwdz=%.9g move=%.9g,%.9g,%.9g turn=%.9g,%.9g,%.9g", rf, fc, (unsigned long long)RandCount(), i, (int)b->m_nModelIndex,
+                    pos.x, pos.y, pos.z, fw.x, fw.y, fw.z, fw.z, b->m_vecMoveSpeed.x, b->m_vecMoveSpeed.y, b->m_vecMoveSpeed.z, b->m_vecTurnSpeed.x, b->m_vecTurnSpeed.y, b->m_vecTurnSpeed.z);
+                const auto Arr = [&](const char* n, const auto& a) { std::fprintf(h, " %s=", n); for (size_t k = 0; k < a.size(); k++) std::fprintf(h, "%s%.9g", k ? "," : "", (double)a[k]); };
+                Arr("wheelRatios", b->m_aWheelRatios); Arr("ratioHist", b->m_aRatioHistory); Arr("suspLen", b->m_fSuspensionLength); Arr("lineLen", b->m_fLineLength);
+                Arr("suspHeights", b->m_aWheelSuspensionHeights); Arr("origHeights", b->m_aWheelOrigHeights);
+                std::fprintf(h, " heightAboveRoad=%.9g mass=%.9g turnMass=%.9g com=%.9g,%.9g,%.9g", b->m_fHeightAboveRoad, b->m_fMass, b->m_fTurnMass, b->m_vecCentreOfMass.x, b->m_vecCentreOfMass.y, b->m_vecCentreOfMass.z);
+                if (const auto* bh = b->m_BikeHandling) {
+                    std::fprintf(h, " bh=%d,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g,%.9g", bh->m_nVehicleId, bh->m_fLeanFwdCOM, bh->m_fLeanFwdForce, bh->m_fLeanBakCOM, bh->m_fLeanBakForce, bh->m_fMaxLean, bh->m_fFullAnimLean, bh->m_fDesLean,
+                        bh->m_fSpeedSteer, bh->m_fSlipSteer, bh->m_fNoPlayerCOMz, bh->m_fWheelieAng, bh->m_fStoppieAng, bh->m_fWheelieSteer, bh->m_fWheelieStabMult, bh->m_fStoppieStabMult);
+                }
+                std::fprintf(h, " hMass=%.9g hTurnMass=%.9g hCom=%.9g,%.9g,%.9g waitColl=%d isStatic=%d status=%d GetIsStatic=%d extraTrac=%.9g swingArm=%.9g\n", b->m_pHandlingData->m_fMass, b->m_pHandlingData->m_fTurnMass,
+                    b->m_pHandlingData->m_vecCentreOfMass.x, b->m_pHandlingData->m_vecCentreOfMass.y, b->m_pHandlingData->m_vecCentreOfMass.z,
+                    (int)b->m_bIsStaticWaitingForCollision, (int)b->m_bIsStatic, (int)b->GetStatus(), (int)b->GetIsStatic(), b->m_fExtraTractionMult, b->m_fSwingArmLength);
+                std::fflush(h);
+            }
+        }
+    }
+    if (FILE* h = Boot8Static()) {
+        if (auto* pp = GetPedPool()) for (int i = 0; i < (int)pp->GetSize(); i++) if (auto* e = pp->GetAt(i)) Boot8Ent(h, "S", e);
+        if (auto* vp = GetVehiclePool()) for (int i = 0; i < (int)vp->GetSize(); i++) if (auto* e = vp->GetAt(i)) Boot8Ent(h, "S", e);
+    }
+}
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
     static bool s_latched = false;
@@ -1465,6 +1515,7 @@ void OnFrame() {
     BootLogCam2(); // BOOTLOG2
     BootLogModFrame(); // BOOTLOG4
     BootLogSmokeFrame(); // BOOTLOG7
+    BootLog8Frame(); // BOOTLOG8
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

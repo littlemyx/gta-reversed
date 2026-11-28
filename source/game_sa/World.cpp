@@ -2261,6 +2261,7 @@ void CWorld::Process() {
                 {
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLogProc(entity);
+                    notsa::rr::BootLogStaticPC(entity);
 #endif
                     SH_VMX("pre_processcontrol", "post_processcontrol", entity);
                     entity->ProcessControl();

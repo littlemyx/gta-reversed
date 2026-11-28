@@ -92,6 +92,10 @@ struct SmokeScope {
     bool m_on = false, m_block = false; const void* m_ped; const void* m_task; uint64_t m_rc0 = 0; const void* m_held = nullptr; int m_heldModel = -1; bool m_looking = false, m_smoke = false;
 };
 void BootLogSmokeFrame();
+//! BOOTLOG8 (NOTSA_BOOTLOG_BMX / NOTSA_BOOTLOG_STATIC): BMX rows, static-waiting-for-collision rows. Log only.
+void BootLog8Frame();
+void BootLogStaticLeave(const void* entity);
+void BootLogStaticPC(const void* entity);
 //! BOOTLOG7 (NOTSA_BOOTLOG_BUSY=<file>, boot fc 290-800): one row per CStreaming::Update that reaches the vehicle/ped streaming gate. Log only.
 void BootBusyCounter(int framesBefore, int loadedCars, int desiredCars, bool haveZone); //!< StreamVehiclesAndPeds: the 350-frame counter before this frame's decrement / fire
 void BootBusyFire350();

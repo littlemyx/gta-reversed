@@ -7,6 +7,9 @@
 #include "StdInc.h"
 
 #include "MissionCleanup.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "Garages.h"
 #include "FireManager.h"
@@ -437,6 +440,9 @@ void CMissionCleanup::CheckIfCollisionHasLoadedForMissionObjects() {
             return false;
         }
         entity->m_bIsStaticWaitingForCollision = false;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogStaticLeave(entity);
+#endif
         if (!entity->GetIsStatic()) { // 0x4633E0
             entity->AddToMovingList(); // 0x542800
         }

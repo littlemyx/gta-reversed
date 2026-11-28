@@ -104,6 +104,16 @@ void BootLog9KcBegin(float x, float y, float z, float radius, bool b2D, int maxC
 void BootLog9KcSector(int x, int y);
 void BootLog9KcEnt(const void* entity, float px, float py, float pz, float radius, float thr, bool b2D, int count, int maxCount);
 void BootLog9KcEnd(int count);
+//! BOOTLOG10 (NOTSA_BOOTLOG_LS10=<file>): CStreaming::LoadScene entry / exit, phases, sector-list scan counters, RequestModel rows, watched ids. Log only.
+void BootLog10LoadScene(bool entry, float x, float y, float z);
+void BootLog10Phase(const char* name);
+void BootLog10Sector(int x, int y);
+void BootLog10List(int kind); //!< 0 buildings, 1 objects, 2 dummies
+void BootLog10AM(float px, float py, float radius, float minx, float miny, float maxx, float maxy, int inner, int outer, int psx, int psy, int sx0, int sy0, int sx1, int sy1, bool begin);
+void BootLog10Rej(int reason, const void* entity); //!< 0..7 reject reason of ProcessEntitiesInSectorList, 8 = requested
+void BootLog10Ctx(const void* entity, const char* site);
+void BootLog10Big(const void* entity, float px, float py, float pz, float farClip, bool result, bool end);
+void BootLog10Req(int modelId, int flags);
 //! BOOTLOG7 (NOTSA_BOOTLOG_BUSY=<file>, boot fc 290-800): one row per CStreaming::Update that reaches the vehicle/ped streaming gate. Log only.
 void BootBusyCounter(int framesBefore, int loadedCars, int desiredCars, bool haveZone); //!< StreamVehiclesAndPeds: the 350-frame counter before this frame's decrement / fire
 void BootBusyFire350();

@@ -215,6 +215,9 @@ void CStreaming::AddModelsToRequestList(const CVector& point, int32 streamingFla
     const int32 endSectorX = std::min(CWorld::GetSectorX(max.x), MAX_SECTORS_X - 1);
     const int32 endSectorY = std::min(CWorld::GetSectorY(max.y), MAX_SECTORS_Y - 1);
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10AM(point.x, point.y, fRadius, min.x, min.y, max.x, max.y, radiusInnerSq, radiusOuterSq, pointSectorX, pointSectorY, startSectorX, startSectorY, endSectorX, endSectorY, true);
+#endif
     CWorld::AdvanceCurrentScanCode();
 
     for (int32 sectorY = startSectorY; sectorY <= endSectorY; ++sectorY) {
@@ -225,20 +228,44 @@ void CStreaming::AddModelsToRequestList(const CVector& point, int32 streamingFla
             const int32 distanceY = sectorY - pointSectorY;
             const int32 distanceX = sectorX - pointSectorX;
             const int32 pointSectorDistSq = distanceX * distanceX + distanceY * distanceY;
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Sector(sectorX, sectorY);
+#endif
 
             if (pointSectorDistSq <= radiusInnerSq) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10List(0);
+#endif
                 ProcessEntitiesInSectorList(sector.Buildings, streamingFlags);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10List(1);
+#endif
                 ProcessEntitiesInSectorList(repeatSector.Objects, streamingFlags);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10List(2);
+#endif
                 ProcessEntitiesInSectorList(sector.Dummies, streamingFlags);
             } else {
                 if (pointSectorDistSq <= radiusOuterSq) {
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog10List(0);
+#endif
                     ProcessEntitiesInSectorList(sector.Buildings, point.x, point.y, min.x, min.y, max.x, max.y, fRadius, streamingFlags);
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog10List(1);
+#endif
                     ProcessEntitiesInSectorList(repeatSector.Objects, point.x, point.y, min.x, min.y, max.x, max.y, fRadius, streamingFlags);
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog10List(2);
+#endif
                     ProcessEntitiesInSectorList(sector.Dummies, point.x, point.y, min.x, min.y, max.x, max.y, fRadius, streamingFlags);
                 }
             }
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10AM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+#endif
 }
 
 // 0x407AD0
@@ -1274,6 +1301,7 @@ void CStreaming::LoadInitialWeapons() {
 void CStreaming::LoadScene(const CVector& point) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogLsPool("entry");
+    notsa::rr::BootLog10LoadScene(true, point.x, point.y, point.z);
 #endif
     ms_bLoadingScene = true;
 
@@ -1295,31 +1323,58 @@ void CStreaming::LoadScene(const CVector& point) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("RequestBigBuildings");
+#endif
     CRenderer::SetLoadingPriority(0);
     DeleteAllRwObjects();
     RequestBigBuildings(point);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("LoadIpls");
+#endif
     CIplStore::LoadIpls(point, true);
     LoadAllRequestedModels(false);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("AddModelsToRequestList");
+#endif
     AddModelsToRequestList(point, STREAMING_LOADING_SCENE);
     CRadar::StreamRadarSections(point);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("LoadSceneForPathNodes");
+#endif
     ThePaths.LoadSceneForPathNodes(point);
     if (CGame::CanSeeOutSideFromCurrArea()) {
         if (ms_bLoadVehiclesInLoadScene) {
             if (CTheZones::GetZoneInfo(point, nullptr) != CTheZones::GetZoneInfo(playerPosition, nullptr)) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10Phase("LoadZoneVehicle");
+#endif
                 for (int32 i = 0; i < 5; i++) { // todo: magic number
                     LoadZoneVehicle(point);
                 }
             }
         }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("StreamCopModels");
+#endif
         StreamCopModels(CTheZones::GetLevelFromPosition(point));
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("LoadAllRequestedModels2");
+#endif
     LoadAllRequestedModels(false);
     InstanceLoadedModels(point);
     ClearFlagForAll(STREAMING_LOADING_SCENE);
     ms_bLoadingScene = false;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Phase("ManageAllPopulation");
+#endif
     if (FindPlayerPed(0)) {
         CPopulation::ManageAllPopulation();
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10LoadScene(false, point.x, point.y, point.z);
+#endif
 }
 
 // 0x40ED80
@@ -1360,14 +1415,30 @@ void CStreaming::RenderEntity(CLink<CEntity*>* streamingLink) {
 // 0x409430
 // Load big buildings around `point`
 void CStreaming::RequestBigBuildings(const CVector& point) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Big(nullptr, 0, 0, 0, 0, false, false);
+#endif
     for (auto i = GetBuildingPool()->GetSize(); i --> 0;) {
         CBuilding* building = GetBuildingPool()->GetAt(i);
         if (building && building->m_bIsBIGBuilding) {
+#ifdef NOTSA_STATEHASH
+            const bool shouldStream = CRenderer::ShouldModelBeStreamed(building, point, TheCamera.m_pRwCamera->farPlane);
+            notsa::rr::BootLog10Big(building, point.x, point.y, point.z, TheCamera.m_pRwCamera->farPlane, shouldStream, false);
+            if (shouldStream) {
+                notsa::rr::BootLog10Ctx(building, "RequestBigBuildings");
+                RequestModel(building->m_nModelIndex, 0);
+                notsa::rr::BootLog10Ctx(nullptr, nullptr);
+            }
+#else
             if (CRenderer::ShouldModelBeStreamed(building, point, TheCamera.m_pRwCamera->farPlane)) {
                 RequestModel(building->m_nModelIndex, 0);
             }
+#endif
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Big(reinterpret_cast<const void*>(1), 0, 0, 0, TheCamera.m_pRwCamera->farPlane, false, true);
+#endif
 }
 
 // 0x40A080
@@ -1406,6 +1477,7 @@ void CStreaming::RequestFilesInChannel(int32 chIdx) {
 // Can be called on an already requested model to add `PRIORITY_REQUEST` flag
 void CStreaming::RequestModel(int32 modelId, int32 streamingFlags) {
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Req(modelId, streamingFlags);
     if (modelId >= 11339) notsa::rr::BootLogStream(modelId, streamingFlags);
     if (modelId < 11339) notsa::rr::BootLogLs2('Q', modelId, streamingFlags);
     notsa::rr::BootLogMod('Q', modelId, streamingFlags);
@@ -2558,43 +2630,81 @@ void CStreaming::MakeSpaceFor(size_t memoryToCleanInBytes) {
 template<typename PtrListType>
 void CStreaming::ProcessEntitiesInSectorList(PtrListType& list, float posX, float posY, float minX, float minY, float maxX, float maxY, float radius, int32 streamingflags) {
     for (auto* const entity : list) {
-        if (entity->IsScanCodeCurrent())
+        if (entity->IsScanCodeCurrent()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(0, entity);
+#endif
             continue;
+        }
         entity->SetCurrentScanCode() ;
 
         const uint16 modelId = entity->m_nModelIndex;
-        if (GetInfo(modelId).IsLoaded())
+        if (GetInfo(modelId).IsLoaded()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(1, entity);
+#endif
             continue;
-        if (entity->m_bStreamingDontDelete)
+        }
+        if (entity->m_bStreamingDontDelete) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(2, entity);
+#endif
             continue;
-        if (!entity->IsInCurrentArea())
+        }
+        if (!entity->IsInCurrentArea()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(3, entity);
+#endif
             continue;
-        if (entity->m_bDontStream || !entity->m_bIsVisible)
+        }
+        if (entity->m_bDontStream || !entity->m_bIsVisible) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(4, entity);
+#endif
             continue;
+        }
 
         // Check time for models visible only in specific time intervals
         CBaseModelInfo* modelInfo = CModelInfo::GetModelInfo(modelId);
         CTimeInfo* timeInfo = modelInfo->GetTimeInfo();
-        if (timeInfo && !timeInfo->IsVisibleNow())
+        if (timeInfo && !timeInfo->IsVisibleNow()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(5, entity);
+#endif
             continue;
+        }
 
         // 0x40C2F8-0x40C405: the exe compares STRICTLY (x > minX, x < maxX, y > minY, y < maxY and dist^2 < limit),
         // limit = min(drawDist^2, radius^2) (radius^2 is the loser only when it is strictly smaller) and dist^2 is summed y, then x
         const CVector& entityPos = entity->GetPosition();
-        if (!(entityPos.x > minX && entityPos.x < maxX && entityPos.y > minY && entityPos.y < maxY))
+        if (!(entityPos.x > minX && entityPos.x < maxX && entityPos.y > minY && entityPos.y < maxY)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(6, entity);
+#endif
             continue;
+        }
 
         const float drawDistanceRadius = TheCamera.m_fLODDistMultiplier * modelInfo->m_fDrawDistance;
         const float drawDistanceRadiusSq = drawDistanceRadius * drawDistanceRadius;
         const float radiusSq = radius * radius;
         const float limitSq = radiusSq < drawDistanceRadiusSq ? radiusSq : drawDistanceRadiusSq;
-        if (!((posY - entityPos.y) * (posY - entityPos.y) + (posX - entityPos.x) * (posX - entityPos.x) < limitSq))
+        if (!((posY - entityPos.y) * (posY - entityPos.y) + (posX - entityPos.x) * (posX - entityPos.x) < limitSq)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(7, entity);
+#endif
             continue;
+        }
 
         if (modelInfo->GetRwObject() && !entity->GetRwObject())
             entity->CreateRwObject();
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog10Rej(8, entity);
+#endif
         RequestModel(entity->m_nModelIndex, streamingflags);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog10Ctx(nullptr, nullptr);
+#endif
     }
 }
 
@@ -2605,30 +2715,60 @@ void CStreaming::ProcessEntitiesInSectorList(PtrListType& list, float posX, floa
 template<typename PtrListType>
 void CStreaming::ProcessEntitiesInSectorList(PtrListType& list, int32 streamingFlags) {
     for (auto* const entity : list) {
-        if (entity->IsScanCodeCurrent())
+        if (entity->IsScanCodeCurrent()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(0, entity);
+#endif
             continue;
+        }
         entity->SetCurrentScanCode() ;
 
         const uint16 modelId = entity->m_nModelIndex;
-        if (GetInfo(modelId).IsLoaded())
+        if (GetInfo(modelId).IsLoaded()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(1, entity);
+#endif
             continue;
-        if (entity->m_bStreamingDontDelete)
+        }
+        if (entity->m_bStreamingDontDelete) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(2, entity);
+#endif
             continue;
-        if (!entity->IsInCurrentArea())
+        }
+        if (!entity->IsInCurrentArea()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(3, entity);
+#endif
             continue;
-        if (entity->m_bDontStream || !entity->m_bIsVisible)
+        }
+        if (entity->m_bDontStream || !entity->m_bIsVisible) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(4, entity);
+#endif
             continue;
+        }
 
         // Check time for models visible only in specific time intervals
         CBaseModelInfo* modelInfo = CModelInfo::GetModelInfo(modelId);
         CTimeInfo* timeInfo = modelInfo->GetTimeInfo();
-        if (timeInfo && !CClock::GetIsTimeInRange(timeInfo->GetTimeOn(), timeInfo->GetTimeOff()))
+        if (timeInfo && !CClock::GetIsTimeInRange(timeInfo->GetTimeOn(), timeInfo->GetTimeOff())) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Rej(5, entity);
+#endif
             continue;
+        }
 
         if (modelInfo->GetRwObject() && !entity->GetRwObject())
             entity->CreateRwObject();
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog10Rej(8, entity);
+#endif
         RequestModel(entity->m_nModelIndex, streamingFlags);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog10Ctx(nullptr, nullptr);
+#endif
     }
 }
 

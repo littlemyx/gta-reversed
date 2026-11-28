@@ -11,6 +11,7 @@
 #include "Fx/FxFtol.h"
 #include <numbers>
 #include "Occlusion.h"
+#include "portable/statehash.h"
 #include "PostEffects.h"
 #include "Shadows.h"
 #include "portable/sh7log.h"
@@ -1253,8 +1254,15 @@ void CRenderer::ScanPtrList_RequestModels(PtrListType& list) {
     for (auto* const entity : list) {
         if (!entity->IsScanCodeCurrent()) {
             entity->SetCurrentScanCode() ;
-            if (ShouldModelBeStreamed(entity, ms_vecCameraPosition, ms_fFarClipPlane))
+            if (ShouldModelBeStreamed(entity, ms_vecCameraPosition, ms_fFarClipPlane)) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10Ctx(entity, "ScanPtrList_RequestModels");
+#endif
                 CStreaming::RequestModel(entity->m_nModelIndex, gnRendererModelRequestFlags);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10Ctx(nullptr, nullptr);
+#endif
+            }
         }
     }
 }
@@ -1315,6 +1323,9 @@ void CRenderer::ConstructRenderList() {
 void CRenderer::ScanSectorList_RequestModels(int32 sectorX, int32 sectorY) {
     if (sectorX >= 0 && sectorY >= 0 && sectorX < MAX_SECTORS_X && sectorY < MAX_SECTORS_Y) {
         auto& sector = CWorld::GetSector(sectorX, sectorY);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog10Sector(sectorX, sectorY);
+#endif
         ScanPtrList_RequestModels(sector.Buildings);
         ScanPtrList_RequestModels(sector.Dummies);
         ScanPtrList_RequestModels(CWorld::GetRepeatSector(sectorX, sectorY).Objects);

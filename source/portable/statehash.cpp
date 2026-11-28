@@ -1427,6 +1427,118 @@ void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool 
         (int)(!(pos.y + r < CDraw::ms_fNearClipZ) && !(pos.y - r > CDraw::ms_fFarClipZ) && !(n0 > r) && !(n1 > r) && !(n2 > r) && !(n3 > r)));
     std::fflush(f);
 }
+// BOOTLOG10 (log only, off by default). NOTSA_BOOTLOG_LS10=<file>: every CStreaming::LoadScene call (LS entry / exit rows with the caller chain, point as %.9g + hex bits), detail rows only while recording or in boot fc 360-370:
+// P = phase mark, Q = every RequestModel inside the call (phase, id, flags, load state, scanned entity when there is one, caller chain when there is none), AM = AddModelsToRequestList parameters / counters, E = entity that got requested by a sector-list scan
+// (type, pool slot, model, position, IPL, area code, sector, flags), X = a "lod*" entity rejected by a sector-list test, B = big building test of RequestBigBuildings, W = watched RequestModel ids (IFP 25638 fight_e, model 3083 md_poster, its TXD and the billboX TXD)
+// at boot fc 280-500 with the full caller chain and the scanning context. Pure queries only.
+struct Ls10Cnt { int rej[8] = {}; int req = 0; int big = 0; };
+static struct {
+    bool active = false, detail = false; int call = 0; const char* phase = "-"; int kind = 0; int sx = -1, sy = -1; const CEntity* ent = nullptr; const char* site = ""; Ls10Cnt c[3]; int xrows = 0, brows = 0, wrows = 0;
+    float px = 0, py = 0, radius = 0; int bigTotal = 0, bigArea = 0, bigOk = 0;
+} g_l10;
+static FILE* L10File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LS10", f, init); }
+static const char* L10Type(const CEntity* e) { switch (e->GetType()) { case ENTITY_TYPE_BUILDING: return "bld"; case ENTITY_TYPE_VEHICLE: return "veh"; case ENTITY_TYPE_PED: return "ped"; case ENTITY_TYPE_OBJECT: return "obj"; case ENTITY_TYPE_DUMMY: return "dum"; default: return "?"; } }
+static int L10Slot(const CEntity* e) {
+    CEntity* m = const_cast<CEntity*>(e);
+    switch (e->GetType()) {
+    case ENTITY_TYPE_BUILDING: return (int)GetBuildingPool()->GetIndex(static_cast<CBuilding*>(m));
+    case ENTITY_TYPE_OBJECT: return (int)GetObjectPool()->GetIndex(static_cast<CObject*>(m));
+    case ENTITY_TYPE_DUMMY: return (int)GetDummyPool()->GetIndex(static_cast<CDummy*>(m));
+    default: return -1;
+    }
+}
+static std::string L10ModelName(int id) { auto* mi = CModelInfo::GetModelInfo(id); return mi ? mi->GetModelNameAsString() : std::string("-"); }
+static void L10Ent(char* b, size_t n, const CEntity* e) {
+    const auto p = e->GetPosition(); auto* ipl = CIplStore::GetInSlot((int)const_cast<CEntity*>(e)->GetIplIndex());
+    std::snprintf(b, n, "type=%s pool=%d model=%d name=%s pos=%.9g,%.9g,%.9g ipl=%d(%s) area=%d big=%d dontStream=%d visible=%d sector=%d,%d",
+        L10Type(e), L10Slot(e), (int)e->m_nModelIndex, L10ModelName(e->m_nModelIndex).c_str(), p.x, p.y, p.z, (int)const_cast<CEntity*>(e)->GetIplIndex(), ipl ? ipl->name : "-", (int)(uint8)e->GetAreaCode(),
+        (int)(e->GetType() == ENTITY_TYPE_BUILDING && static_cast<const CBuilding*>(e)->m_bIsBIGBuilding), (int)e->m_bDontStream, (int)e->m_bIsVisible, g_l10.sx, g_l10.sy);
+}
+static void L10Pre(FILE* h, const char* kind) { std::fprintf(h, "%s call=%d rf=%d fc=%u rand=%llu ", kind, g_l10.call, LoadLogRecFrame(), CTimer::GetFrameCounter(), (unsigned long long)RandCount()); }
+void BootLog10LoadScene(bool entry, float x, float y, float z) {
+    FILE* h = L10File(); if (!h) return;
+    if (entry) {
+        const unsigned fc = CTimer::GetFrameCounter();
+        g_l10.call++; g_l10.active = true; g_l10.detail = g_recording || (fc >= 360 && fc <= 370); g_l10.phase = "entry"; g_l10.xrows = g_l10.brows = 0; for (auto& c : g_l10.c) c = {}; g_l10.ent = nullptr; g_l10.sx = g_l10.sy = -1;
+    }
+    char stk[400]; BootStack(stk, sizeof stk, 1);
+    const auto B = [](float v) { return std::bit_cast<uint32_t>(v); };
+    L10Pre(h, "LS"); std::fprintf(h, "%s point=%.9g,%.9g,%.9g bits=%08x,%08x,%08x detail=%d numModelsRequested=%d memUsed=0x%x currArea=%d canSeeOutside=%d caller=%s\n", entry ? "entry" : "exit", x, y, z, B(x), B(y), B(z), (int)g_l10.detail,
+        (int)CStreaming::ms_numModelsRequested, (unsigned)CStreaming::ms_memoryUsedBytes, (int)CGame::currArea, (int)CGame::CanSeeOutSideFromCurrArea(), stk);
+    if (!entry) { g_l10.active = false; g_l10.detail = false; }
+    std::fflush(h);
+}
+void BootLog10Phase(const char* name) {
+    FILE* h = L10File(); if (!h || !g_l10.active) return;
+    g_l10.phase = name; if (!g_l10.detail) return;
+    L10Pre(h, "P"); std::fprintf(h, "%s numModelsRequested=%d memUsed=0x%x\n", name, (int)CStreaming::ms_numModelsRequested, (unsigned)CStreaming::ms_memoryUsedBytes); std::fflush(h);
+}
+void BootLog10Sector(int x, int y) { if (L10File()) { g_l10.sx = x; g_l10.sy = y; } }
+void BootLog10List(int kind) { if (L10File()) g_l10.kind = kind; }
+void BootLog10AM(float px, float py, float radius, float minx, float miny, float maxx, float maxy, int inner, int outer, int psx, int psy, int sx0, int sy0, int sx1, int sy1, bool begin) {
+    FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
+    if (begin) {
+        g_l10.px = px; g_l10.py = py; g_l10.radius = radius; for (auto& c : g_l10.c) c = {};
+        L10Pre(h, "AM"); std::fprintf(h, "begin point=%.9g,%.9g radius=%.9g rect=(%.9g,%.9g)-(%.9g,%.9g) innerSq=%d outerSq=%d pointSector=%d,%d sectors=x%d..%d,y%d..%d farClipPlane=%.9g lodMult=%.9g\n", px, py, radius, minx, miny, maxx, maxy, inner, outer, psx, psy, sx0, sx1, sy0, sy1,
+            (double)CRenderer::ms_fFarClipPlane, (double)TheCamera.m_fLODDistMultiplier);
+    } else {
+        static const char* K[3] = { "buildings", "objects", "dummies" }; static const char* R[8] = { "scanCodeCurrent", "loaded", "dontDelete", "notInArea", "dontStreamOrInvisible", "time", "rect", "dist" };
+        for (int k = 0; k < 3; k++) { L10Pre(h, "AM"); std::fprintf(h, "end list=%s requested=%d bigBuildingsRequested=%d", K[k], g_l10.c[k].req, g_l10.c[k].big); for (int r = 0; r < 8; r++) std::fprintf(h, " %s=%d", R[r], g_l10.c[k].rej[r]); std::fputc(10, h); }
+    }
+    std::fflush(h);
+}
+static void L10Scan(const CEntity* e, int r, FILE* h) { // X row for a "lod*" entity near the point
+    if (r < 1 || g_l10.xrows >= 800) return;
+    const auto name = L10ModelName(e->m_nModelIndex); if (name.size() < 3 || (std::strncmp(name.c_str(), "lod", 3) != 0 && std::strncmp(name.c_str(), "LOD", 3) != 0)) return;
+    const auto p = e->GetPosition(); const double dx = p.x - g_l10.px, dy = p.y - g_l10.py, d = std::sqrt(dx * dx + dy * dy); if (d > 700.0) return;
+    g_l10.xrows++; static const char* R[8] = { "scanCodeCurrent", "loaded", "dontDelete", "notInArea", "dontStreamOrInvisible", "time", "rect", "dist" };
+    auto* mi = CModelInfo::GetModelInfo(e->m_nModelIndex); char eb[400]; L10Ent(eb, sizeof eb, e);
+    L10Pre(h, "X"); std::fprintf(h, "list=%d reject=%s dist2d=%.9g drawDist=%.9g lodMult=%.9g radius=%.9g state=%d %s\n", g_l10.kind, R[r], d, mi ? (double)mi->m_fDrawDistance : -1.0, (double)TheCamera.m_fLODDistMultiplier, (double)g_l10.radius, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, eb);
+}
+void BootLog10Rej(int r, const void* entity) { // r 0..7 = reject reason, 8 = requested (E row)
+    FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
+    const auto* e = static_cast<const CEntity*>(entity); auto& c = g_l10.c[g_l10.kind];
+    if (r < 8) { c.rej[r]++; L10Scan(e, r, h); return; }
+    c.req++; if (e->GetType() == ENTITY_TYPE_BUILDING && static_cast<const CBuilding*>(e)->m_bIsBIGBuilding) c.big++;
+    char eb[400]; L10Ent(eb, sizeof eb, e); L10Pre(h, "E"); std::fprintf(h, "list=%d state=%d %s\n", g_l10.kind, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, eb);
+    g_l10.ent = e; g_l10.site = "AddModelsToRequestList";
+}
+void BootLog10Ctx(const void* entity, const char* site) { if (L10File()) { g_l10.ent = static_cast<const CEntity*>(entity); g_l10.site = site ? site : ""; } }
+void BootLog10Big(const void* entity, float px, float py, float pz, float farClip, bool result, bool end) {
+    FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
+    if (end) { L10Pre(h, "B"); std::fprintf(h, "end bigTotal=%d inCurrentArea=%d requested=%d farPlane=%.9g lodMult=%.9g\n", g_l10.bigTotal, g_l10.bigArea, g_l10.bigOk, (double)farClip, (double)TheCamera.m_fLODDistMultiplier); std::fflush(h); return; }
+    auto* e = const_cast<CEntity*>(static_cast<const CEntity*>(entity)); if (!e) { g_l10.bigTotal = g_l10.bigArea = g_l10.bigOk = 0; return; }
+    g_l10.bigTotal++; const bool area = e->IsInCurrentArea(); if (area) g_l10.bigArea++; if (result) g_l10.bigOk++;
+    const auto p = e->GetPosition(); const double dx = p.x - px, dy = p.y - py, d2 = std::sqrt(dx * dx + dy * dy);
+    if (!result && d2 > 2500.0) return;
+    if (g_l10.brows >= 6000) return;
+    g_l10.brows++;
+    auto* mi = CModelInfo::GetModelInfo(e->m_nModelIndex); const char* why = result ? "requested" : !area ? "notInArea" : "?";
+    double mag = -1, dd = -1, br = -1;
+    if (area) {
+        auto* ti = mi->GetTimeInfo();
+        if (ti && !CClock::GetIsTimeInRange(ti->GetTimeOn(), ti->GetTimeOff())) why = "time";
+        else { const CVector dl = p - CVector{ px, py, pz }; mag = std::sqrt((dl.z * dl.z + dl.y * dl.y) + dl.x * dl.x); dd = TheCamera.m_fLODDistMultiplier * mi->m_fDrawDistance; br = mi->GetColModel()->GetBoundRadius(); if (!result) why = (mag > br + farClip) ? "farther_than_boundRadius+farClip" : "drawDist<=dist"; }
+    }
+    char eb[400]; L10Ent(eb, sizeof eb, e); L10Pre(h, "B"); std::fprintf(h, "result=%d why=%s dist3d=%.9g drawDist*lodMult=%.9g boundRadius=%.9g farClip=%.9g dist2d=%.9g state=%d %s\n", (int)result, why, mag, dd, br, (double)farClip, d2, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, eb);
+}
+void BootLog10Req(int id, int flags) {
+    FILE* h = L10File(); if (!h) return;
+    const unsigned fc = CTimer::GetFrameCounter();
+    bool watch = false; const char* wn = ""; int t3083 = -1, tbid = -2;
+    if (fc >= 280 && fc <= 500 && g_l10.wrows < 400) {
+        auto* m3083 = CModelInfo::GetModelInfo(3083); t3083 = m3083 ? TXDToModelId((int)m3083->m_nTxdIndex) : -1; const int tb = CTxdStore::FindTxdSlot("billbox"); tbid = tb >= 0 ? TXDToModelId(tb) : -2;
+        if (id == 25638) { watch = true; wn = "ifp_fight_e"; } else if (id == 3083) { watch = true; wn = "md_poster"; } else if (id == t3083) { watch = true; wn = "txd_of_3083"; } else if (id == tbid) { watch = true; wn = "txd_billbox"; }
+        else if (IsModelIFP(id) && fc >= 285 && fc <= 295) { watch = true; wn = "ifp_other"; }
+    }
+    const bool det = g_l10.active && g_l10.detail;
+    if (!watch && !det) return;
+    char nm[96]; Sh12Name(id, nm, sizeof nm); char eb[400] = "-"; if (g_l10.ent) L10Ent(eb, sizeof eb, g_l10.ent);
+    char stk[400]; stk[0] = 0; if (watch || !g_l10.ent) BootStack(stk, sizeof stk, 1);
+    if (watch) { g_l10.wrows++; L10Pre(h, "W"); std::fprintf(h, "%s id=%d %s flags=%#x state=%d txdModelOf3083=%d billboxTxdModel=%d site=%s ent[%s] loadScene=%d caller=%s\n", wn, id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, t3083, tbid, g_l10.ent ? g_l10.site : "-", eb, (int)g_l10.active, stk); }
+    if (det) { L10Pre(h, "Q"); std::fprintf(h, "phase=%s id=%d %s flags=%#x state=%d%s%s%s\n", g_l10.phase, id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, g_l10.ent ? " ent[" : "", g_l10.ent ? eb : "", g_l10.ent ? "]" : ""); if (stk[0]) std::fprintf(h, "  chain=%s\n", stk); }
+    std::fflush(h);
+}
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
     static bool s_latched = false;

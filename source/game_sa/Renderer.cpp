@@ -1152,8 +1152,8 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
                         break;
                     } else if (!entity->IsEntityOccluded()) {
 #ifdef NOTSA_STATEHASH
+                        notsa::rr::BootLog10Ctx(entity, "ScanSectorList(STREAMME,priority)"); // BOOTLOG13: the Ctx first, so that the P row names the entity
                         notsa::rr::BootLog11Prio("ScanSectorList:STREAMME SetLoadingPriority(1)", (int)m_loadingPriority, 1);
-                        notsa::rr::BootLog10Ctx(entity, "ScanSectorList(STREAMME,priority)");
 #endif
                         SetLoadingPriority(1);
                         CStreaming::RequestModel(entity->m_nModelIndex, 0);

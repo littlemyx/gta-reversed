@@ -18,6 +18,9 @@
 #include "PostEffects.h"
 #include "Fx/FxFtol.h"
 #include "portable/sh20log.h" // SH22 debug logs (NOTSA_STATEHASH only)
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 using namespace ModelIndices;
 
@@ -356,6 +359,9 @@ NOTSA_GLOBAL_VERIFY(0x8A5FB0, kPickupColours);
 void CPickups::DoPickUpEffects(CEntity* entity) {
     auto* const obj    = entity->AsObject();
     auto* const pickup = FindPickUpForThisObject(obj);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog13Pick(obj, "DoPickUpEffects:entry", nullptr);
+#endif
 
     if (obj->m_nModelIndex == MI_PICKUP_CAMERA) {
         if (TheCamera.GetActiveCam().m_nMode == MODE_CAMERA) {
@@ -396,6 +402,9 @@ void CPickups::DoPickUpEffects(CEntity* entity) {
     }
 
     if (obj->objectFlags.bDoNotRender) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog13Pick(obj, "DoPickUpEffects:invisible_return", nullptr);
+#endif
         return;
     }
 
@@ -500,6 +509,9 @@ void CPickups::DoPickUpEffects(CEntity* entity) {
     mat.GetRight() = CVector{ cs, sn, 0.0f };
     mat.GetForward() = CVector{ -sn, cs, 0.0f }; // exe 0x455D72-0x455E0E: +0x10 = (-sin, cos, 0) is the forward axis, +0x20 = (0, 0, scale) the up axis (port had them swapped)
     mat.GetUp()      = CVector{ 0.0f, 0.0f, scale };
+#ifdef NOTSA_STATEHASH
+    { char ex[160]; std::snprintf(ex, sizeof ex, "| scale=%08x angle=%08x cs=%08x sn=%08x timeMsAnd7FF=%u", std::bit_cast<uint32_t>(scale), std::bit_cast<uint32_t>(angle), std::bit_cast<uint32_t>(cs), std::bit_cast<uint32_t>(sn), (unsigned)(CTimer::GetTimeInMS() & 0x7FF)); notsa::rr::BootLog13Pick(obj, "DoPickUpEffects:exit", ex); }
+#endif
 }
 
 // 0x4551C0

@@ -472,6 +472,7 @@ bool CStreaming::ConvertBufferToObject(uint8* fileBuffer, int32 modelId) {
 #ifdef NOTSA_STATEHASH
     if (modelId < 11339) notsa::rr::BootLogLs2('V', modelId, 0);
     notsa::rr::BootLogMod('V', modelId, 0);
+    notsa::rr::BootLog11Conv(modelId, "ConvertBufferToObject"); // BOOTLOG13
 #endif
     NOTSA_LOADLOG("CONVERT id=%d size=%u", modelId, (unsigned)GetInfo(modelId).GetCdSize());
     CStreamingInfo* pStartLoadedListStreamingInfo = ms_startLoadedList; // todo: useless var?

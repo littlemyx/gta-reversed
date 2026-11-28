@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <string>
 
+class CBike; class CObject; // BOOTLOG13
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
 bool Active();
@@ -122,6 +123,15 @@ void BootLog11Prio(const char* site, int oldv, int newv);
 void BootLog11Busy(bool result);
 void BootLog11Req(int modelId, int flags);
 void BootLog11Remove(int modelId);
+void BootLog11Conv(int modelId, const char* via); //!< BOOTLOG13: a model converted (CStreaming::ConvertBufferToObject)
+//! BOOTLOG13 (NOTSA_BOOTLOG_BIKE13=<file>: vehicle pool slot 15, rec frames 363-366; NOTSA_BOOTLOG_PICK13=<file>: pickup slot 133, rec frames 0-2). Log only.
+bool BootLog13BikeOn(const void* bike);
+const char* BootLog13F(float v); //!< "%08x/%.9g" in a ring of static buffers (at most 32 live per printf)
+void BootLog13Bike(const void* bike, const char* point, const char* fmt, ...);
+void BootLog13BikeState(const CBike* bike, const char* point);
+struct BootLog13BikeScope { const CBike* m_b; explicit BootLog13BikeScope(const CBike* b) : m_b(b) { BootLog13BikeState(m_b, "entry"); } ~BootLog13BikeScope() { BootLog13BikeState(m_b, "exit"); } BootLog13BikeScope(const BootLog13BikeScope&) = delete; BootLog13BikeScope& operator=(const BootLog13BikeScope&) = delete; };
+void BootLog13Pick(const CObject* obj, const char* point, const char* extra);
+void BootLog13PickFrame();
 //! BOOTLOG12 (NOTSA_BOOTLOG_ANIM12=<file>, s1 frames 103-106): anim block refcount changes and the CPlayerPed::ProcessAnimGroups melee block. Log only.
 void BootLog12Anim(const char* what, int idx, int before, int after);
 void BootLog12Melee(const char* point, unsigned ref, unsigned refExtra, int weaponType, int baseCombo, int fightStyle, int inVehicle, int relW, int relS);

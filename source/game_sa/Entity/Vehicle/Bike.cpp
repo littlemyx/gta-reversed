@@ -10,6 +10,14 @@
 
 #include "Bike.h"
 #include "portable/sh20log.h" // SH21 debug logs (NOTSA_STATEHASH only)
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+// BOOTLOG13 (NOTSA_BOOTLOG_BIKE13, pool slot 15, rec 363-366): log only, arguments are not evaluated unless the row is on
+#define BL13(pt, ...) do { if (notsa::rr::BootLog13BikeOn(this)) notsa::rr::BootLog13Bike(this, pt, __VA_ARGS__); } while (0)
+#define BL13F(v) notsa::rr::BootLog13F((float)(v))
+#else
+#define BL13(pt, ...) ((void)0)
+#endif
 
 #include "Buoyancy.h"
 #include "CarCtrl.h"
@@ -1303,6 +1311,9 @@ int32 CBike::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoints) {
 // 0x6B9250
 void CBike::ProcessControl() {
     SH21_SCOPE(this, "CBike::ProcessControl");
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog13BikeScope bl13Scope_(this); // BOOTLOG13: entry / exit state rows
+#endif
     SH22_AVGN(this, "PC:entry");
     CCollisionData* const colData = GetColModel()->m_pColData;
     const auto            mi      = GetVehicleModelInfo();
@@ -1344,6 +1355,7 @@ void CBike::ProcessControl() {
         bikeFlags.bOnSideStand = false;
     }
 
+    BL13("afterAI+sideStandCheck", "extraHandlingFlags=%u playerControlledBit=%d status=%d pickedUp=%d side=%d driver=%s attachedTo=%d recordingId=%d", (unsigned)extraHandlingFlags, (int)((extraHandlingFlags & BIKE_EXTRA_PLAYER_CONTROLLED) != 0), (int)GetStatus(), (int)bikeFlags.bGettingPickedUp, (int)bikeFlags.bOnSideStand, m_pDriver ? "yes" : "no", m_pAttachedTo ? 1 : 0, (int)m_autoPilot.m_vehicleRecordingId);
     if (!(extraHandlingFlags & BIKE_EXTRA_PLAYER_CONTROLLED) && !bikeFlags.bGettingPickedUp && !bikeFlags.bOnSideStand) {
         m_vecCentreOfMass.x = m_pHandlingData->m_vecCentreOfMass.x;
         m_vecCentreOfMass.y = m_pHandlingData->m_vecCentreOfMass.y;
@@ -1470,6 +1482,8 @@ void CBike::ProcessControl() {
     }
 
     SH21_Z(this, bSkipPhysics ? "PC:afterIdleBlock skip=1" : "PC:afterIdleBlock skip=0", 0);
+    BL13("idleBlock", "bSkipPhysics=%d fakePhysics=%d stuck=%d status=%d colProcessed=%d ratioHist3=%s movingSpeed=%s force=%s,%s,%s torque=%s,%s,%s bGettingPickedUp=%d", (int)bSkipPhysics, (int)m_nFakePhysics, (int)GetIsStuck(), (int)GetStatus(), (int)vehicleFlags.bVehicleColProcessed,
+        BL13F(m_aRatioHistory[3]), BL13F(m_fMovingSpeed), BL13F(m_vecForce.x), BL13F(m_vecForce.y), BL13F(m_vecForce.z), BL13F(m_vecTorque.x), BL13F(m_vecTorque.y), BL13F(m_vecTorque.z), (int)bikeFlags.bGettingPickedUp);
     for (const auto physical : m_aGroundPhysicalPtrs) {
         if (physical) {
             vehicleFlags.bRestingOnPhysical = true;
@@ -1503,6 +1517,7 @@ void CBike::ProcessControl() {
     }
 
     SH21_Z(this, bSkipPhysics ? "PC:branch skipPhysics" : "PC:branch fullPhysics", 0);
+    BL13("branch", "bSkipPhysics=%d restingOnPhysical=%d bFallenOver=%d damageIntensity=%s side=%d", (int)bSkipPhysics, (int)vehicleFlags.bRestingOnPhysical, (int)bFallenOver, BL13F(m_fDamageIntensity), (int)bikeFlags.bOnSideStand);
     if (bSkipPhysics) {
         SkipPhysics();
         vehicleFlags.bVehicleColProcessed = false;
@@ -1522,6 +1537,7 @@ void CBike::ProcessControl() {
                 rollSin = -1.0f;
             }
             const auto lean = decay * m_RideAnimData.DesiredLeanAngle - (1.0f - decay) * (X87R(x87::asin(rollSin) + 0.2617994f));
+            BL13("skipPhysics sideStand lean", "decay=%s rightZ=%s rollSin=%s desiredLeanBefore=%s timeStep=%s => lean=%s", BL13F(decay), BL13F(rightZ), BL13F(rollSin), BL13F(m_RideAnimData.DesiredLeanAngle), BL13F(CTimer::GetTimeStep()), BL13F(lean));
             m_RideAnimData.DesiredLeanAngle = lean;
             m_RideAnimData.LeanAngle        = lean;
         }
@@ -1814,6 +1830,10 @@ void CBike::ProcessControl() {
         }
 
         const CVector moveSpeedBeforeWheels = m_vecMoveSpeed;
+        BL13("wheelsIn", "moveSpeedBeforeWheels=%s,%s,%s groundRight(stale)=%s,%s,%s avgN=%s,%s,%s BarSteer=%s steer=%s noOfContactWheels=%d wheelCounts=%s,%s,%s,%s wheelStatus=%d,%d wheelStates=%d,%d procRearFirst=%d extraHandlingFlags=%u timeStep=%s",
+            BL13F(m_vecMoveSpeed.x), BL13F(m_vecMoveSpeed.y), BL13F(m_vecMoveSpeed.z), BL13F(m_vecGroundRight.x), BL13F(m_vecGroundRight.y), BL13F(m_vecGroundRight.z), BL13F(m_vecAveGroundNormal.x), BL13F(m_vecAveGroundNormal.y), BL13F(m_vecAveGroundNormal.z),
+            BL13F(m_RideAnimData.BarSteerAngle), BL13F(m_fSteerAngle), (int)m_nNoOfContactWheels, BL13F(m_WheelCounts[0]), BL13F(m_WheelCounts[1]), BL13F(m_WheelCounts[2]), BL13F(m_WheelCounts[3]), (int)m_nWheelStatus[0], (int)m_nWheelStatus[1], (int)m_WheelStates[0], (int)m_WheelStates[1],
+            (int)m_pHandlingData->m_bProcRearwheelFirst, (unsigned)extraHandlingFlags, BL13F(CTimer::GetTimeStep()));
         const bool    bProcessRearWheelFirst = m_pHandlingData->m_bProcRearwheelFirst;
 
         const auto ProcessFrontWheel = [&](bool isSecondPass) {
@@ -2045,7 +2065,12 @@ void CBike::ProcessControl() {
         if (m_pDriver) {
             if (const auto stillAnim = RpAnimBlendClumpGetAssociation(m_pDriver->GetRpClump(), ANIM_ID_BIKE_STILL)) {
                 stillAnimLean = stillAnim->m_BlendAmount * 0.17453293f;
+                BL13("stillAnim", "found blendAmount=%s => stillAnimLean=%s", BL13F(stillAnim->m_BlendAmount), BL13F(stillAnimLean));
+            } else {
+                BL13("stillAnim", "driver present, ANIM_ID_BIKE_STILL association not found => stillAnimLean=%s", BL13F(stillAnimLean));
             }
+        } else {
+            BL13("stillAnim", "no driver => stillAnimLean=%s", BL13F(stillAnimLean));
         }
 
         if (bFallenOver) {
@@ -2057,17 +2082,24 @@ void CBike::ProcessControl() {
             SH22_AVGN(this, "PC:bFallenOverWrite");
         }
 
+        BL13("leanIn", "extraHandlingFlags=%u playerControlledBit=%d pickedUp=%d side=%d bFallenOver=%d stillAnimLean=%s timeStep=%s desiredLeanBefore=%s leanBefore=%s right=%s,%s,%s fwd=%s,%s,%s avgN=%s,%s,%s", (unsigned)extraHandlingFlags, (int)((extraHandlingFlags & BIKE_EXTRA_PLAYER_CONTROLLED) != 0), (int)bikeFlags.bGettingPickedUp, (int)bikeFlags.bOnSideStand, (int)bFallenOver,
+            BL13F(stillAnimLean), BL13F(CTimer::GetTimeStep()), BL13F(m_RideAnimData.DesiredLeanAngle), BL13F(m_RideAnimData.LeanAngle), BL13F(GetRight().x), BL13F(GetRight().y), BL13F(GetRight().z), BL13F(GetForward().x), BL13F(GetForward().y), BL13F(GetForward().z), BL13F(m_vecAveGroundNormal.x), BL13F(m_vecAveGroundNormal.y), BL13F(m_vecAveGroundNormal.z));
         float lean;
         if (!(extraHandlingFlags & BIKE_EXTRA_PLAYER_CONTROLLED) && !bikeFlags.bGettingPickedUp) {
             if (bikeFlags.bOnSideStand) {
                 const auto decay = static_cast<float>(x87::pow(static_cast<double>(0.97f), static_cast<double>(CTimer::GetTimeStep()))); // 0x866FD0 (double)
                 lean = decay * m_RideAnimData.DesiredLeanAngle - (1.0f - decay) * ((X87R(x87::asin(GetRight().z) + stillAnimLean)) + 0.2617994f);
+                BL13("leanBranch A1 (AI, side stand)", "decay=%s rightZ=%s stillAnimLean=%s desiredLeanBefore=%s => lean=%s", BL13F(decay), BL13F(GetRight().z), BL13F(stillAnimLean), BL13F(m_RideAnimData.DesiredLeanAngle), BL13F(lean));
             } else {
                 lean = static_cast<float>(X87R(x87::pow(static_cast<double>(0.95f), static_cast<double>(CTimer::GetTimeStep())) * m_RideAnimData.DesiredLeanAngle)); // 0x86C3C8 (double)
+                BL13("leanBranch A2 (AI, upright decay)", "timeStep=%s desiredLeanBefore=%s => lean=%s", BL13F(CTimer::GetTimeStep()), BL13F(m_RideAnimData.DesiredLeanAngle), BL13F(lean));
             }
         } else {
             m_vecGroundRight = CrossProduct(GetForward(), m_vecAveGroundNormal);
             m_vecGroundRight.Normalise();
+            BL13("leanBranch B in (player-controlled bit / picked up)", "groundRight=%s,%s,%s attachedTo=%d noOfContactWheels=%d steer=%s steeringLock=%s disableCollisionForce=%d moveSpeed=%s,%s,%s moveSpeedBeforeWheels=%s,%s,%s oldSpeedForPlayback=%s,%s,%s",
+                BL13F(m_vecGroundRight.x), BL13F(m_vecGroundRight.y), BL13F(m_vecGroundRight.z), m_pAttachedTo ? 1 : 0, (int)m_nNoOfContactWheels, BL13F(m_fSteerAngle), BL13F(m_pHandlingData->m_fSteeringLock), (int)physicalFlags.bDisableCollisionForce,
+                BL13F(m_vecMoveSpeed.x), BL13F(m_vecMoveSpeed.y), BL13F(m_vecMoveSpeed.z), BL13F(moveSpeedBeforeWheels.x), BL13F(moveSpeedBeforeWheels.y), BL13F(moveSpeedBeforeWheels.z), BL13F(m_vecOldSpeedForPlayback.x), BL13F(m_vecOldSpeedForPlayback.y), BL13F(m_vecOldSpeedForPlayback.z));
 
             // NOTE: x87 keeps everything until the single store of `lateral` in extended precision
             x87d lateralAccel;
@@ -2089,6 +2121,8 @@ void CBike::ProcessControl() {
                 const x87d dy = static_cast<x87d>(minuend.y) - static_cast<x87d>(subtrahend.y);
                 const x87d dz = static_cast<x87d>(minuend.z) - static_cast<x87d>(subtrahend.z);
                 lateralAccel = (dy * static_cast<x87d>(m_vecGroundRight.y) + dz * static_cast<x87d>(m_vecGroundRight.z)) + dx * static_cast<x87d>(m_vecGroundRight.x);
+                BL13("lateralAccel (contact wheels)", "minuend=%s,%s,%s subtrahend=%s,%s,%s d=%s,%s,%s groundRight=%s,%s,%s => lateralAccel=%s", BL13F(minuend.x), BL13F(minuend.y), BL13F(minuend.z), BL13F(subtrahend.x), BL13F(subtrahend.y), BL13F(subtrahend.z), BL13F(dx), BL13F(dy), BL13F(dz),
+                    BL13F(m_vecGroundRight.x), BL13F(m_vecGroundRight.y), BL13F(m_vecGroundRight.z), BL13F(lateralAccel));
             }
 
             const auto timeStepForLean = CTimer::GetTimeStep() >= 0.01f ? CTimer::GetTimeStep() : 0.01f;
@@ -2103,9 +2137,13 @@ void CBike::ProcessControl() {
 
             const float desLeanPow = (float)x87::pow(X87W((x87d)m_BikeHandling->m_fDesLean), X87W((x87d)CTimer::GetTimeStep())); // exe 0x6BBB73: fstp dword
             lean = (X87R(x87::asin(static_cast<float>(lateral)) - stillAnimLean)) * (1.0f - desLeanPow) + desLeanPow * m_RideAnimData.DesiredLeanAngle;
+            BL13("leanBranch B out", "attachedTo=%d noOfContactWheels=%d steer=%s steeringLock=%s timeStepForLean=%s lateral(clamped)=%s maxLean=%s wheelStatus0=%d bikeMaxLean=%s bikeDesLean=%s timeStep=%s desLeanPow=%s asinArg=%s stillAnimLean=%s desiredLeanBefore=%s => lean=%s",
+                m_pAttachedTo ? 1 : 0, (int)m_nNoOfContactWheels, BL13F(m_fSteerAngle), BL13F(m_pHandlingData->m_fSteeringLock), BL13F(timeStepForLean), BL13F(lateral), BL13F(maxLean), (int)m_nWheelStatus[0], BL13F(m_BikeHandling->m_fMaxLean), BL13F(m_BikeHandling->m_fDesLean), BL13F(CTimer::GetTimeStep()),
+                BL13F(desLeanPow), BL13F(static_cast<float>(lateral)), BL13F(stillAnimLean), BL13F(m_RideAnimData.DesiredLeanAngle), BL13F(lean));
         }
         m_RideAnimData.DesiredLeanAngle = lean;
         m_RideAnimData.LeanAngle        = lean;
+        BL13("leanOut", "Lean=DesLean=%s BarSteer=%s", BL13F(lean), BL13F(m_RideAnimData.BarSteerAngle));
 
         m_WheelStates = wheelStates;
         if (m_GasPedal < 0.0f && m_WheelStates[1] == WHEEL_STATE_SPINNING) {

@@ -1547,7 +1547,11 @@ void BootLog10Req(int id, int flags) {
 // F = streaming state (where = update_begin / frame_end: numModelsRequested, IsVeryBusy inputs, m_loadingPriority, memory), R = request list at frame_end (position, id, flags, state), P = m_loadingPriority write (site, old -> new, chain),
 // V = CStreaming::IsVeryBusy() call (result, chain), Q = CStreaming::RequestModel (id, flags, state, numModelsRequested before, the entity being scanned and its sector when there is one, the script command being executed, chain),
 // X = CStreaming::RemoveModel of a model that is not NOT_LOADED (state, memory, numModelsRequested, script command, chain; the chain shows RemoveLeastUsedModel / MakeSpaceFor / script handler ...). Pure queries only.
-static bool Sq11Win() { const unsigned fc = CTimer::GetFrameCounter(); return g_recording && fc >= 1066 && fc <= 1112; }
+static bool Sq11Win() { // BOOTLOG13: NOTSA_BOOTLOG_SQ11_FC=lo-hi widens / moves the boot fc window (default 1066-1112)
+    static unsigned lo = 1066, hi = 1112; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_SQ11_FC")) std::sscanf(e, "%u-%u", &lo, &hi); }
+    const unsigned fc = CTimer::GetFrameCounter(); return g_recording && fc >= lo && fc <= hi;
+}
 static FILE* Sq11Row() { FILE* h = Sq11File(); return h && Sq11Win() ? h : nullptr; }
 static void Sq11Pre(FILE* h, const char* kind) { std::fprintf(h, "%s fc=%u rec=%d rand=%llu ", kind, (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount()); }
 static void Sq11Stack(char* buf, size_t n, int skip) { // up to 18 frames; frame 0 = the function that called the BootLog11* hook (skip = 1 drops it)
@@ -1589,7 +1593,14 @@ void BootLog11Frame(const char* where) {
 void BootLog11Prio(const char* site, int oldv, int newv) {
     FILE* h = Sq11Row(); if (!h) return;
     char stk[600]; Sq11Stack(stk, sizeof stk, 1);
-    Sq11Pre(h, "P"); std::fprintf(h, "site=%s old=%d new=%d numModelsRequested=%d chain=%s\n", site, oldv, newv, (int)CStreaming::ms_numModelsRequested, stk); std::fflush(h);
+    char eb[400] = "-"; if (g_l10.ent) L10Ent(eb, sizeof eb, g_l10.ent); // BOOTLOG13: the entity of the render scan that sets the priority (BootLog10Ctx is set before this call)
+    Sq11Pre(h, "P"); std::fprintf(h, "site=%s old=%d new=%d numModelsRequested=%d ent[%s] chain=%s\n", site, oldv, newv, (int)CStreaming::ms_numModelsRequested, eb, stk); std::fflush(h);
+}
+void BootLog11Conv(int id, const char* via) { // BOOTLOG13: C row = a model converted (loaded) with its state before the call
+    FILE* h = Sq11Row(); if (!h) return;
+    char nm[96]; Sh12Name(id, nm, sizeof nm); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    Sq11Pre(h, "C"); std::fprintf(h, "id=%d %s via=%s state=%d flags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d loadingPriority=%d chain=%s\n", id, nm, via, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).m_Flags,
+        (unsigned)CStreaming::GetInfo(id).m_CDSize, (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested, (int)CRenderer::m_loadingPriority, stk); std::fflush(h);
 }
 void BootLog11Busy(bool result) {
     FILE* h = Sq11Row(); if (!h) return;
@@ -1632,6 +1643,74 @@ void BootLog12Melee(const char* point, unsigned ref, unsigned refExtra, int weap
     FILE* h = Anim12Row(); if (!h) return;
     char w[200]; Anim12Watch(w, sizeof w); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
     std::fprintf(h, "M fc=%u rec=%d rand=%llu %s melee=%u meleeExtra=%u weapon=%d baseCombo=%d fightStyle=%d inVehicle=%d releaseWeapon=%d releaseStyle=%d watched[%s] chain=%s\n", (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount(), point, ref, refExtra, weaponType, baseCombo, fightStyle, inVehicle, relW, relS, w, stk); std::fflush(h);
+}
+// BOOTLOG13 item 2 (log only, off by default). NOTSA_BOOTLOG_BIKE13=<file> (window NOTSA_BOOTLOG_BIKE13_REC=lo-hi, default 363-366): vehicle pool slot 15 only, `B rec fc rand point | ...`, every float as bits/%.9g.
+static FILE* Bike13File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_BIKE13", f, init); }
+bool BootLog13BikeOn(const void* bike) {
+    static int lo = 363, hi = 366; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_BIKE13_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!Bike13File() || !g_recording) return false;
+    const int r = LoadLogRecFrame(); if (r < lo || r > hi) return false;
+    auto* pool = GetVehiclePool(); return pool && bike && (int)pool->GetIndex(const_cast<CVehicle*>(static_cast<const CVehicle*>(bike))) == 15;
+}
+const char* BootLog13F(float v) { static char ring[32][32]; static unsigned n = 0; char* b = ring[n++ & 31]; std::snprintf(b, 32, "%08x/%.9g", std::bit_cast<uint32_t>(v), (double)v); return b; }
+void BootLog13Bike(const void* bike, const char* point, const char* fmt, ...) {
+    if (!BootLog13BikeOn(bike)) return;
+    FILE* h = Bike13File();
+    std::fprintf(h, "B rec=%d fc=%u rand=%llu %s | ", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), point);
+    va_list ap; va_start(ap, fmt); std::vfprintf(h, fmt, ap); va_end(ap); std::fputc('\n', h); std::fflush(h);
+}
+void BootLog13BikeState(const CBike* b, const char* point) {
+    if (!BootLog13BikeOn(b)) return;
+    const auto& r = b->m_RideAnimData; const auto F = [](float v) { return BootLog13F(v); };
+    BootLog13Bike(b, point, "status=%d model=%d side=%d pickedUp=%d wheelieCam=%d fake=%d colProc=%d | BarSteer=%s Lean=%s DesLean=%s LeanFwd=%s AnimLeanLeft=%s AnimLeanFwd=%s steer=%s | moveSpeed=%s,%s,%s turnSpeed=%s,%s,%s | pos=%s,%s,%s | fwd=%s,%s,%s right=%s,%s,%s up=%s,%s,%s | groundRight=%s,%s,%s avgN=%s,%s,%s",
+        (int)b->GetStatus(), (int)b->m_nModelIndex, (int)b->bikeFlags.bOnSideStand, (int)b->bikeFlags.bGettingPickedUp, (int)b->bikeFlags.bWheelieForCamera, (int)b->m_nFakePhysics, (int)b->vehicleFlags.bVehicleColProcessed,
+        F(r.BarSteerAngle), F(r.LeanAngle), F(r.DesiredLeanAngle), F(r.LeanFwd), F(r.AnimLeanLeft), F(r.AnimLeanFwd), F(b->m_fSteerAngle),
+        F(b->m_vecMoveSpeed.x), F(b->m_vecMoveSpeed.y), F(b->m_vecMoveSpeed.z), F(b->m_vecTurnSpeed.x), F(b->m_vecTurnSpeed.y), F(b->m_vecTurnSpeed.z),
+        F(b->GetPosition().x), F(b->GetPosition().y), F(b->GetPosition().z), F(b->GetForward().x), F(b->GetForward().y), F(b->GetForward().z), F(b->GetRight().x), F(b->GetRight().y), F(b->GetRight().z), F(b->GetUp().x), F(b->GetUp().y), F(b->GetUp().z),
+        F(b->m_vecGroundRight.x), F(b->m_vecGroundRight.y), F(b->m_vecGroundRight.z), F(b->m_vecAveGroundNormal.x), F(b->m_vecAveGroundNormal.y), F(b->m_vecAveGroundNormal.z));
+}
+// BOOTLOG13 item 3 (log only, off by default). NOTSA_BOOTLOG_PICK13=<file> (window NOTSA_BOOTLOG_PICK13_REC=lo-hi, default 0-2; NOTSA_BOOTLOG_PICK13_SLOT, default 133): the object of CPickups::aPickUps[slot].
+// P rows = matrix / flags of that object at CObject::PreRender entry / DoPickUpEffects entry / return points / after UpdateRwMatrix, S rows = per frame summary at OnFrame (call counters of PreRender and DoPickUpEffects).
+static FILE* Pick13File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PICK13", f, init); }
+static int Pick13Slot() { static int s = -1; if (s < 0) { const char* e = std::getenv("NOTSA_BOOTLOG_PICK13_SLOT"); s = e ? std::atoi(e) : 133; } return s; }
+static struct { int rec = -999; int pre = 0, eff = 0, skipRender = 0; } g_pick13;
+static bool Pick13Win() {
+    static int lo = 0, hi = 2; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_PICK13_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!Pick13File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
+}
+void BootLog13Pick(const CObject* obj, const char* point, const char* extra) {
+    if (!obj || !Pick13Win()) return;
+    const int slot = Pick13Slot(); auto* op = GetObjectPool(); if (!op || slot < 0 || op->GetAt(slot) != obj) return; // slot = OBJECT pool slot (s1 dump `ob 133:1277`)
+    int pk = -1; for (int i = 0; i < (int)CPickups::aPickUps.size(); i++) if (CPickups::aPickUps[(size_t)i].m_pObject == obj) { pk = i; break; }
+    FILE* h = Pick13File(); const int rec = LoadLogRecFrame();
+    if (g_pick13.rec != rec) g_pick13 = {};
+    g_pick13.rec = rec;
+    if (!std::strncmp(point, "PreRender:entry", 15)) g_pick13.pre++;
+    if (!std::strncmp(point, "DoPickUpEffects:entry", 21)) g_pick13.eff++;
+    if (!std::strncmp(point, "DoPickUpEffects:invisible", 25)) g_pick13.skipRender++;
+    const auto B = [](float v) { return std::bit_cast<uint32_t>(v); };
+    std::fprintf(h, "P rec=%d fc=%u rand=%llu %s objSlot=%d pickupSlot=%d model=%d timeMs=%u | bDoNotRender=%d isPickup=%d usesCollision=%d visible=%d hasPreRenderEffects=%d bonus=%d cost=%d scale=%08x ", rec, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), point, slot, pk, (int)obj->m_nModelIndex, (unsigned)CTimer::GetTimeInMS(),
+        (int)obj->objectFlags.bDoNotRender, (int)obj->objectFlags.bIsPickup, (int)obj->m_bUsesCollision, (int)obj->m_bIsVisible, (int)obj->m_bHasPreRenderEffects, (int)obj->m_nBonusValue, (int)obj->m_wCostValue, B(obj->m_fScale));
+    if (obj->m_matrix) {
+        uint32_t w[16]; static_assert(sizeof(w) == 0x40); std::memcpy(w, static_cast<const CMatrix*>(obj->m_matrix), sizeof(w));
+        std::fprintf(h, "matrix(right,flags,fwd,pad1,up,pad2,pos,pad3):");
+        for (int i = 0; i < 16; i++) { float v; std::memcpy(&v, &w[i], 4); std::fprintf(h, " %08x/%.9g", w[i], (double)v); }
+    } else {
+        std::fprintf(h, "nomatrix placement=%08x,%08x,%08x heading=%08x", B(obj->m_placement.m_vPosn.x), B(obj->m_placement.m_vPosn.y), B(obj->m_placement.m_vPosn.z), B(obj->m_placement.m_fHeading));
+    }
+    std::fprintf(h, " %s\n", extra ? extra : ""); std::fflush(h);
+}
+void BootLog13PickFrame() { // OnFrame: per-frame summary + the matrix at the end of the frame (the hash samples after this)
+    if (!Pick13Win()) return;
+    const int slot = Pick13Slot(); auto* op = GetObjectPool(); if (!op || slot < 0) return;
+    CObject* o = op->GetAt(slot); FILE* h = Pick13File(); const int rec = LoadLogRecFrame();
+    const int pre = g_pick13.rec == rec ? g_pick13.pre : 0, eff = g_pick13.rec == rec ? g_pick13.eff : 0, skip = g_pick13.rec == rec ? g_pick13.skipRender : 0;
+    int pk = -1; for (int i = 0; o && i < (int)CPickups::aPickUps.size(); i++) if (CPickups::aPickUps[(size_t)i].m_pObject == o) { pk = i; break; }
+    std::fprintf(h, "S rec=%d fc=%u rand=%llu frame_end objSlot=%d object=%s pickupSlot=%d pickupType=%d model=%d areaCode=%d currArea=%d preRenderCalls=%d doPickUpEffectsCalls=%d invisibleExits=%d\n", rec, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), slot, o ? "yes" : "no", pk,
+        pk >= 0 ? (int)CPickups::aPickUps[(size_t)pk].m_nPickupType : -1, o ? (int)o->m_nModelIndex : -1, o ? (int)(uint8)o->GetAreaCode() : -1, (int)CGame::currArea, pre, eff, skip);
+    if (o) BootLog13Pick(o, "frame_end", nullptr);
 }
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
@@ -1831,6 +1910,7 @@ void OnFrame() {
     BootLog8Frame(); // BOOTLOG8
     BootLog9Frame(); // BOOTLOG9
     BootLog11Frame("frame_end"); // BOOTLOG11
+    BootLog13PickFrame(); // BOOTLOG13
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

@@ -17,6 +17,9 @@
 #include "Shadows.h"
 #include "Garages.h"
 #include "CustomBuildingRenderer.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CObject::InjectHooks()
 {
@@ -537,6 +540,9 @@ uint8 CObject::SpecialEntityCalcCollisionSteps(bool& bProcessCollisionBeforeSett
 
 // 0x59FD50
 void CObject::PreRender() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog13Pick(this, "PreRender:entry", nullptr);
+#endif
     if (objectFlags.bAffectedByColBrightness)
         GetLightingFromCollisionBelow();
 

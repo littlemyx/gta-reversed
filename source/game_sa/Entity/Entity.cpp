@@ -555,8 +555,14 @@ void CEntity::PreRender() {
             PreRenderForGlassWindow();
         } else if (obj->objectFlags.bIsPickup) {
             CPickups::DoPickUpEffects(this);
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog13Pick(obj, "PreRender:afterDoPickUpEffects", nullptr);
+#endif
             UpdateRwMatrix();
             UpdateRwFrame();
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog13Pick(obj, "PreRender:afterUpdateRwMatrix", nullptr);
+#endif
         } else if (modelIndex == MODEL_GRENADE) {
             const auto& vecPos = GetPosition();
             const auto vecScaledCam = TheCamera.m_mCameraMatrix.GetRight() * 0.07F;

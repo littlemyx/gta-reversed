@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "RunningScript.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "TheScripts.h"
 #ifdef NOTSA_SCMTRACE
 #include "portable/scmtrace.h"
@@ -1810,6 +1813,10 @@ OpcodeResult CRunningScript::ProcessOneCommand() {
 #endif
     
     m_NotFlag = op.NotFlag;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Cmd(this, (unsigned)op.Command, true);
+    const notsa::ScopeGuard sq11Guard{ [this]() { notsa::rr::BootLog11Cmd(this, 0, false); } };
+#endif
 
     if (const auto handler = CustomCommandHandlerOf((eScriptCommands)(op.Command))) {
         return std::invoke(handler, this);

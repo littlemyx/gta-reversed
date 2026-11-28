@@ -1431,6 +1431,9 @@ void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool 
 // P = phase mark, Q = every RequestModel inside the call (phase, id, flags, load state, scanned entity when there is one, caller chain when there is none), AM = AddModelsToRequestList parameters / counters, E = entity that got requested by a sector-list scan
 // (type, pool slot, model, position, IPL, area code, sector, flags), X = a "lod*" entity rejected by a sector-list test, B = big building test of RequestBigBuildings, W = watched RequestModel ids (IFP 25638 fight_e, model 3083 md_poster, its TXD and the billboX TXD)
 // at boot fc 280-500 with the full caller chain and the scanning context. Pure queries only.
+// BOOTLOG11 (log only, off by default). NOTSA_BOOTLOG_SQ11=<file>, rows only while recording in boot fc 1066-1112 (s1 rec 102-148).
+static FILE* Sq11File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SQ11", f, init); }
+static const char* g_sq11Site = "AddModelsToRequestList";
 struct Ls10Cnt { int rej[8] = {}; int req = 0; int big = 0; };
 static struct {
     bool active = false, detail = false; int call = 0; const char* phase = "-"; int kind = 0; int sx = -1, sy = -1; const CEntity* ent = nullptr; const char* site = ""; Ls10Cnt c[3]; int xrows = 0, brows = 0, wrows = 0;
@@ -1473,8 +1476,8 @@ void BootLog10Phase(const char* name) {
     g_l10.phase = name; if (!g_l10.detail) return;
     L10Pre(h, "P"); std::fprintf(h, "%s numModelsRequested=%d memUsed=0x%x\n", name, (int)CStreaming::ms_numModelsRequested, (unsigned)CStreaming::ms_memoryUsedBytes); std::fflush(h);
 }
-void BootLog10Sector(int x, int y) { if (L10File()) { g_l10.sx = x; g_l10.sy = y; } }
-void BootLog10List(int kind) { if (L10File()) g_l10.kind = kind; }
+void BootLog10Sector(int x, int y) { if (L10File() || Sq11File()) { g_l10.sx = x; g_l10.sy = y; } }
+void BootLog10List(int kind) { if (L10File() || Sq11File()) g_l10.kind = kind; }
 void BootLog10AM(float px, float py, float radius, float minx, float miny, float maxx, float maxy, int inner, int outer, int psx, int psy, int sx0, int sy0, int sx1, int sy1, bool begin) {
     FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
     if (begin) {
@@ -1496,6 +1499,7 @@ static void L10Scan(const CEntity* e, int r, FILE* h) { // X row for a "lod*" en
     L10Pre(h, "X"); std::fprintf(h, "list=%d reject=%s dist2d=%.9g drawDist=%.9g lodMult=%.9g radius=%.9g state=%d %s\n", g_l10.kind, R[r], d, mi ? (double)mi->m_fDrawDistance : -1.0, (double)TheCamera.m_fLODDistMultiplier, (double)g_l10.radius, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, eb);
 }
 void BootLog10Rej(int r, const void* entity) { // r 0..7 = reject reason, 8 = requested (E row)
+    if (r == 8 && Sq11File()) { g_l10.ent = static_cast<const CEntity*>(entity); g_l10.site = g_sq11Site; } // BOOTLOG11: entity context for the REQ rows, also outside LoadScene
     FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
     const auto* e = static_cast<const CEntity*>(entity); auto& c = g_l10.c[g_l10.kind];
     if (r < 8) { c.rej[r]++; L10Scan(e, r, h); return; }
@@ -1503,7 +1507,7 @@ void BootLog10Rej(int r, const void* entity) { // r 0..7 = reject reason, 8 = re
     char eb[400]; L10Ent(eb, sizeof eb, e); L10Pre(h, "E"); std::fprintf(h, "list=%d state=%d %s\n", g_l10.kind, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, eb);
     g_l10.ent = e; g_l10.site = "AddModelsToRequestList";
 }
-void BootLog10Ctx(const void* entity, const char* site) { if (L10File()) { g_l10.ent = static_cast<const CEntity*>(entity); g_l10.site = site ? site : ""; } }
+void BootLog10Ctx(const void* entity, const char* site) { if (L10File() || Sq11File()) { g_l10.ent = static_cast<const CEntity*>(entity); g_l10.site = site ? site : ""; } }
 void BootLog10Big(const void* entity, float px, float py, float pz, float farClip, bool result, bool end) {
     FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
     if (end) { L10Pre(h, "B"); std::fprintf(h, "end bigTotal=%d inCurrentArea=%d requested=%d farPlane=%.9g lodMult=%.9g\n", g_l10.bigTotal, g_l10.bigArea, g_l10.bigOk, (double)farClip, (double)TheCamera.m_fLODDistMultiplier); std::fflush(h); return; }
@@ -1538,6 +1542,72 @@ void BootLog10Req(int id, int flags) {
     if (watch) { g_l10.wrows++; L10Pre(h, "W"); std::fprintf(h, "%s id=%d %s flags=%#x state=%d txdModelOf3083=%d billboxTxdModel=%d site=%s ent[%s] loadScene=%d caller=%s\n", wn, id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, t3083, tbid, g_l10.ent ? g_l10.site : "-", eb, (int)g_l10.active, stk); }
     if (det) { L10Pre(h, "Q"); std::fprintf(h, "phase=%s id=%d %s flags=%#x state=%d%s%s%s\n", g_l10.phase, id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, g_l10.ent ? " ent[" : "", g_l10.ent ? eb : "", g_l10.ent ? "]" : ""); if (stk[0]) std::fprintf(h, "  chain=%s\n", stk); }
     std::fflush(h);
+}
+// BOOTLOG11 (log only, off by default). NOTSA_BOOTLOG_SQ11=<file>; rows only while recording in boot fc 1066-1112 (s1 rec 102-148), `kind fc= rec= rand= ...`:
+// F = streaming state (where = update_begin / frame_end: numModelsRequested, IsVeryBusy inputs, m_loadingPriority, memory), R = request list at frame_end (position, id, flags, state), P = m_loadingPriority write (site, old -> new, chain),
+// V = CStreaming::IsVeryBusy() call (result, chain), Q = CStreaming::RequestModel (id, flags, state, numModelsRequested before, the entity being scanned and its sector when there is one, the script command being executed, chain),
+// X = CStreaming::RemoveModel of a model that is not NOT_LOADED (state, memory, numModelsRequested, script command, chain; the chain shows RemoveLeastUsedModel / MakeSpaceFor / script handler ...). Pure queries only.
+static bool Sq11Win() { const unsigned fc = CTimer::GetFrameCounter(); return g_recording && fc >= 1066 && fc <= 1112; }
+static FILE* Sq11Row() { FILE* h = Sq11File(); return h && Sq11Win() ? h : nullptr; }
+static void Sq11Pre(FILE* h, const char* kind) { std::fprintf(h, "%s fc=%u rec=%d rand=%llu ", kind, (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount()); }
+static void Sq11Stack(char* buf, size_t n, int skip) { // up to 18 frames; frame 0 = the function that called the BootLog11* hook (skip = 1 drops it)
+    static const uintptr_t base = (uintptr_t)&StableId;
+    buf[0] = 0; size_t o = 0;
+#ifdef _WIN32
+    void* bt[24] = {}; const USHORT c = RtlCaptureStackBackTrace((DWORD)skip + 1, 18, bt, nullptr);
+    for (USHORT i = 0; i < c && o + 20 < n; i++) o += (size_t)std::snprintf(buf + o, n - o, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+}
+static struct { const CRunningScript* s = nullptr; unsigned op = 0; long ipOff = -1; long ipSpace = -1; } g_sq11cmd;
+void BootLog11Cmd(const void* script, unsigned op, bool begin) {
+    if (!Sq11File()) return;
+    if (!begin) { g_sq11cmd = {}; return; }
+    const auto* s = static_cast<const CRunningScript*>(script);
+    const uint8_t* sp = CTheScripts::ScriptSpace.data();
+    g_sq11cmd = { s, op, (long)(s->m_IP - s->m_BaseIP), (s->m_IP >= sp && s->m_IP < sp + CTheScripts::ScriptSpace.size()) ? (long)(s->m_IP - sp) : -1 };
+}
+static void Sq11Script(char* b, size_t n) {
+    if (!g_sq11cmd.s) { std::snprintf(b, n, "-"); return; }
+    std::snprintf(b, n, "%.8s op=0x%X ipFromBase=0x%lx ipInScriptSpace=%ld", g_sq11cmd.s->m_szName, g_sq11cmd.op, g_sq11cmd.ipOff, g_sq11cmd.ipSpace);
+}
+void BootLog11Site(const char* site) { g_sq11Site = site; }
+void BootLog11Frame(const char* where) {
+    FILE* h = Sq11Row(); if (!h) return;
+    const bool lp = CRenderer::m_loadingPriority; const int nr = (int)CStreaming::ms_numModelsRequested;
+    Sq11Pre(h, "F"); std::fprintf(h, "%s numModelsRequested=%d loadingPriority=%d veryBusy=%d numPriorityRequests=%u memUsed=0x%x ms_disableStreaming=%d cutscene=%d\n", where, nr, (int)lp, (int)(lp || nr > 5), (unsigned)CStreaming::ms_numPriorityRequests,
+        (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_disableStreaming, (int)CCutsceneMgr::IsCutsceneProcessing());
+    if (where[0] == 'f' || where[0] == 'p') { // frame_end / pre_purge: the whole request list
+        int nq = 0;
+        for (auto* q = CStreaming::ms_pStartRequestedList->GetNext(); q && q != CStreaming::ms_pEndRequestedList && nq < 30000; q = q->GetNext(), nq++) {
+            const int id = (int)CStreaming::GetModelFromInfo(q); char nm[96]; Sh12Name(id, nm, sizeof nm);
+            Sq11Pre(h, "R"); std::fprintf(h, "pos=%d id=%d %s state=%d flags=0x%x cdSize=%u\n", nq, id, nm, (int)q->m_LoadState, (unsigned)q->m_Flags, (unsigned)q->m_CDSize);
+        }
+        Sq11Pre(h, "R"); std::fprintf(h, "listLength=%d\n", nq);
+    }
+    std::fflush(h);
+}
+void BootLog11Prio(const char* site, int oldv, int newv) {
+    FILE* h = Sq11Row(); if (!h) return;
+    char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    Sq11Pre(h, "P"); std::fprintf(h, "site=%s old=%d new=%d numModelsRequested=%d chain=%s\n", site, oldv, newv, (int)CStreaming::ms_numModelsRequested, stk); std::fflush(h);
+}
+void BootLog11Busy(bool result) {
+    FILE* h = Sq11Row(); if (!h) return;
+    char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    Sq11Pre(h, "V"); std::fprintf(h, "IsVeryBusy=%d loadingPriority=%d numModelsRequested=%d chain=%s\n", (int)result, (int)CRenderer::m_loadingPriority, (int)CStreaming::ms_numModelsRequested, stk); std::fflush(h);
+}
+void BootLog11Req(int id, int flags) {
+    FILE* h = Sq11Row(); if (!h) return;
+    char nm[96]; Sh12Name(id, nm, sizeof nm); char eb[400] = "-"; if (g_l10.ent) L10Ent(eb, sizeof eb, g_l10.ent);
+    char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    Sq11Pre(h, "Q"); std::fprintf(h, "id=%d %s flags=%#x state=%d numModelsRequested=%d site=%s ent[%s] script[%s] chain=%s\n", id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, (int)CStreaming::ms_numModelsRequested, g_l10.ent ? g_l10.site : "-", eb, sc, stk); std::fflush(h);
+}
+void BootLog11Remove(int id) {
+    FILE* h = Sq11Row(); if (!h) return;
+    const auto st = CStreaming::GetInfo(id).m_LoadState; if (st == LOADSTATE_NOT_LOADED) return;
+    char nm[96]; Sh12Name(id, nm, sizeof nm); char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    Sq11Pre(h, "X"); std::fprintf(h, "id=%d %s state=%d flags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d script[%s] chain=%s\n", id, nm, (int)st, (unsigned)CStreaming::GetInfo(id).m_Flags, (unsigned)CStreaming::GetInfo(id).m_CDSize, (unsigned)CStreaming::ms_memoryUsedBytes,
+        (int)CStreaming::ms_numModelsRequested, sc, stk); std::fflush(h);
 }
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
@@ -1736,6 +1806,7 @@ void OnFrame() {
     BootLogSmokeFrame(); // BOOTLOG7
     BootLog8Frame(); // BOOTLOG8
     BootLog9Frame(); // BOOTLOG9
+    BootLog11Frame("frame_end"); // BOOTLOG11
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

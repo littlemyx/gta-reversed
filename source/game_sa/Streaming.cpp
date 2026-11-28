@@ -169,6 +169,9 @@ uint32 CStreaming::AddImageToList(const char* fileName, bool bNotPlayerImg) {
 
 // 0x40C520
 void CStreaming::AddLodsToRequestList(const CVector& point, int32 streamingFlags) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Site("AddLodsToRequestList");
+#endif
     const float minX = point.x - CRenderer::ms_fFarClipPlane;
     const float maxX = point.x + CRenderer::ms_fFarClipPlane;
     const float minY = point.y - CRenderer::ms_fFarClipPlane;
@@ -184,6 +187,9 @@ void CStreaming::AddLodsToRequestList(const CVector& point, int32 streamingFlags
 
     for (int32 sy = startSectorY; sy <= endSectorY; ++sy) {
         for (int32 sx = startSectorX; sx <= endSectorX; ++sx) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog10Sector(sx, sy); // lod sector coordinates
+#endif
             ProcessEntitiesInSectorList(CWorld::GetLodPtrList(sx, sy), point.x, point.y, minX, minY, maxX, maxY, CRenderer::ms_fFarClipPlane, streamingFlags);
         }
     }
@@ -191,6 +197,9 @@ void CStreaming::AddLodsToRequestList(const CVector& point, int32 streamingFlags
 
 // 0x40D3F0
 void CStreaming::AddModelsToRequestList(const CVector& point, int32 streamingFlags) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Site("AddModelsToRequestList");
+#endif
     const float fRadius = CGame::CanSeeOutSideFromCurrArea() ? 80.0f : 40.0f;
 
     // Defines a rectangle outside of which models won't be loaded.
@@ -1043,6 +1052,9 @@ void CStreaming::DisableCopBikes(bool bDisable) {
 
 // 0x4076A0
 bool CStreaming::IsVeryBusy() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Busy(CRenderer::m_loadingPriority || ms_numModelsRequested > 5);
+#endif
     if (SH12_ON()) { char stk[200]; notsa::rr::Sh12Stack(stk, sizeof stk, 0); SH12_ROW("V loadingPriority=%d numModelsRequested=%d result=%d caller=%s", (int)CRenderer::m_loadingPriority, (int)ms_numModelsRequested, (int)(CRenderer::m_loadingPriority || ms_numModelsRequested > 5), stk); }
     return CRenderer::m_loadingPriority || ms_numModelsRequested > 5;
 }
@@ -1326,6 +1338,9 @@ void CStreaming::LoadScene(const CVector& point) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10Phase("RequestBigBuildings");
 #endif
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Prio("LoadScene:SetLoadingPriority(0)", (int)CRenderer::m_loadingPriority, 0);
+#endif
     CRenderer::SetLoadingPriority(0);
     DeleteAllRwObjects();
     RequestBigBuildings(point);
@@ -1478,6 +1493,7 @@ void CStreaming::RequestFilesInChannel(int32 chIdx) {
 void CStreaming::RequestModel(int32 modelId, int32 streamingFlags) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10Req(modelId, streamingFlags);
+    notsa::rr::BootLog11Req(modelId, streamingFlags);
     if (modelId >= 11339) notsa::rr::BootLogStream(modelId, streamingFlags);
     if (modelId < 11339) notsa::rr::BootLogLs2('Q', modelId, streamingFlags);
     notsa::rr::BootLogMod('Q', modelId, streamingFlags);
@@ -2506,6 +2522,7 @@ bool CStreaming::RemoveLoadedZoneModel() {
 void CStreaming::RemoveModel(int32 modelId) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogMod('X', modelId, 0);
+    notsa::rr::BootLog11Remove(modelId);
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
     if (streamingInfo.m_LoadState == LOADSTATE_NOT_LOADED)
@@ -3916,6 +3933,9 @@ void CStreaming::Update() {
 
     g_LoadMonitor.SetTimeForThisFrame(eLoadType::NUM_STREAMING_REQUESTS, ms_numModelsRequested);
     SH12_STATE("update_begin");
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Frame("update_begin");
+#endif
     if (CTimer::GetIsPaused())
         return;
 
@@ -3983,6 +4003,9 @@ void CStreaming::Update() {
         CIplStore::EnsureIplsAreInMemory(playerPos);
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Frame("pre_purge");
+#endif
     if (ms_bEnableRequestListPurge) {
         PurgeRequestList();
     }

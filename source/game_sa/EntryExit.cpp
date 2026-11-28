@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "EntryExit.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "portable/sh14log.h" // SH14 debug logs (NOTSA_STATEHASH only)
 #include "portable/sh20log.h" // SH24 debug logs (NOTSA_STATEHASH only)
 #include "portable/sh18log.h" // SH18 debug logs (NOTSA_STATEHASH only)
@@ -388,6 +391,9 @@ bool CEntryExit::TransitionFinished(CPed* ped) {
         CIplStore::AddIplsNeededAtPosn(spawnPos);
 
         if (ms_bWarping) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog11Prio("EntryExit:m_loadingPriority=false", (int)CRenderer::m_loadingPriority, 0);
+#endif
             CRenderer::m_loadingPriority = false;
             CStreaming::AddModelsToRequestList(spawnPos, STREAMING_LOADING_SCENE);
             ms_spawnPoint->RequestObjectsInFrustum();

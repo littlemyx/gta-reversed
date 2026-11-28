@@ -114,6 +114,14 @@ void BootLog10Rej(int reason, const void* entity); //!< 0..7 reject reason of Pr
 void BootLog10Ctx(const void* entity, const char* site);
 void BootLog10Big(const void* entity, float px, float py, float pz, float farClip, bool result, bool end);
 void BootLog10Req(int modelId, int flags);
+//! BOOTLOG11 (NOTSA_BOOTLOG_SQ11=<file>, boot fc 1066-1112): streaming request queue, IsVeryBusy inputs, m_loadingPriority writes, RequestModel / RemoveModel rows with caller chains and the running script command. Log only.
+void BootLog11Cmd(const void* script, unsigned op, bool begin);
+void BootLog11Site(const char* site);
+void BootLog11Frame(const char* where);
+void BootLog11Prio(const char* site, int oldv, int newv);
+void BootLog11Busy(bool result);
+void BootLog11Req(int modelId, int flags);
+void BootLog11Remove(int modelId);
 //! BOOTLOG7 (NOTSA_BOOTLOG_BUSY=<file>, boot fc 290-800): one row per CStreaming::Update that reaches the vehicle/ped streaming gate. Log only.
 void BootBusyCounter(int framesBefore, int loadedCars, int desiredCars, bool haveZone); //!< StreamVehiclesAndPeds: the 350-frame counter before this frame's decrement / fire
 void BootBusyFire350();

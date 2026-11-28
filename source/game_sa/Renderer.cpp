@@ -1099,6 +1099,9 @@ void CRenderer::ScanSectorList_ListModelsVisible(int32 sectorX, int32 sectorY) {
 
 // 0x554840
 void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Sector(sectorX, sectorY);
+#endif
     bool bRequestModel = false;
     float fDistanceX = CWorld::GetSectorPosX(sectorX) - ms_vecCameraPosition.x;
     float fDistanceY = CWorld::GetSectorPosY(sectorY) - ms_vecCameraPosition.y;
@@ -1148,14 +1151,28 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
                         CStreaming::RequestModel(entity->m_nModelIndex, 0);
                         break;
                     } else if (!entity->IsEntityOccluded()) {
+#ifdef NOTSA_STATEHASH
+                        notsa::rr::BootLog11Prio("ScanSectorList:STREAMME SetLoadingPriority(1)", (int)m_loadingPriority, 1);
+                        notsa::rr::BootLog10Ctx(entity, "ScanSectorList(STREAMME,priority)");
+#endif
                         SetLoadingPriority(1);
                         CStreaming::RequestModel(entity->m_nModelIndex, 0);
+#ifdef NOTSA_STATEHASH
+                        notsa::rr::BootLog10Ctx(nullptr, nullptr);
+#endif
                         break;
                     }
                 }
 
-                if (!m_loadingPriority || CStreaming::ms_numModelsRequested < 1)
+                if (!m_loadingPriority || CStreaming::ms_numModelsRequested < 1) {
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog10Ctx(entity, "ScanSectorList(STREAMME)");
+#endif
                     CStreaming::RequestModel(entity->m_nModelIndex, 0);
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog10Ctx(nullptr, nullptr);
+#endif
+                }
 
                 break;
             }
@@ -1193,6 +1210,9 @@ void CRenderer::ScanBigBuildingList(int32 sectorX, int32 sectorY) {
     if (sectorX < 0 || sectorY < 0 || sectorX >= MAX_LOD_PTR_LISTS_X || sectorY >= MAX_LOD_PTR_LISTS_Y)
         return;
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog10Sector(sectorX, sectorY); // lod sector coordinates
+#endif
     bool bRequestModel = false;
     float fDistanceX = CWorld::GetLodSectorPosX(sectorX) - ms_vecCameraPosition.x;
     float fDistanceY = CWorld::GetLodSectorPosY(sectorY) - ms_vecCameraPosition.y;
@@ -1216,7 +1236,13 @@ void CRenderer::ScanBigBuildingList(int32 sectorX, int32 sectorY) {
             break;
         case RENDERER_STREAMME:
             if (!CStreaming::ms_disableStreaming && bRequestModel) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10Ctx(entity, "ScanBigBuildingList");
+#endif
                 CStreaming::RequestModel(entity->m_nModelIndex, 0);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog10Ctx(nullptr, nullptr);
+#endif
             }
             break;
         case RENDERER_VISIBLE:
@@ -1400,6 +1426,9 @@ void CRenderer::ScanWorld() {
     frustumPoints[12].y = frustumPoints[10].y * 0.2f;
     frustumPoints[12].z = frustumPoints[10].z;
     RwV3dTransformPoints(frustumPoints, frustumPoints, 13, TheCamera.GetRwMatrix());
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog11Prio("ScanWorld:m_loadingPriority=0", (int)m_loadingPriority, 0);
+#endif
     m_loadingPriority = 0;
 
     CVector2D points[5] = {

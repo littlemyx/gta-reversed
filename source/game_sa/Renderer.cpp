@@ -11,7 +11,9 @@
 #include "Fx/FxFtol.h"
 #include <numbers>
 #include "Occlusion.h"
+#ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#endif
 #include "PostEffects.h"
 #include "Shadows.h"
 #include "portable/sh7log.h"

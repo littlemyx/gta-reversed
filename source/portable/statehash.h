@@ -122,6 +122,9 @@ void BootLog11Prio(const char* site, int oldv, int newv);
 void BootLog11Busy(bool result);
 void BootLog11Req(int modelId, int flags);
 void BootLog11Remove(int modelId);
+//! BOOTLOG12 (NOTSA_BOOTLOG_ANIM12=<file>, s1 frames 103-106): anim block refcount changes and the CPlayerPed::ProcessAnimGroups melee block. Log only.
+void BootLog12Anim(const char* what, int idx, int before, int after);
+void BootLog12Melee(const char* point, unsigned ref, unsigned refExtra, int weaponType, int baseCombo, int fightStyle, int inVehicle, int relW, int relS);
 //! BOOTLOG7 (NOTSA_BOOTLOG_BUSY=<file>, boot fc 290-800): one row per CStreaming::Update that reaches the vehicle/ped streaming gate. Log only.
 void BootBusyCounter(int framesBefore, int loadedCars, int desiredCars, bool haveZone); //!< StreamVehiclesAndPeds: the 350-frame counter before this frame's decrement / fire
 void BootBusyFire350();

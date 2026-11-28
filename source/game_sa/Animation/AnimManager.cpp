@@ -6,6 +6,9 @@ Do not delete this comment block. Respect others' work!
 */
 
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include <extensions/ci_string.hpp>
 
@@ -377,6 +380,9 @@ void CAnimManager::AddAnimBlockRef(int32 index) {
     if ((uint32)index >= (uint32)NUM_ANIM_BLOCKS) { return; }
 #endif
 #line 374
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog12Anim("add", index, GetAnimBlocks()[index].RefCnt, GetAnimBlocks()[index].RefCnt + 1);
+#endif
     GetAnimBlocks()[index].RefCnt++;
 }
 
@@ -388,6 +394,9 @@ void CAnimManager::RemoveAnimBlockRef(int32 index) {
     if ((uint32)index >= (uint32)NUM_ANIM_BLOCKS) { return; }
 #endif
 #line 379
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog12Anim("remove", index, GetAnimBlocks()[index].RefCnt, GetAnimBlocks()[index].RefCnt - 1);
+#endif
     GetAnimBlocks()[index].RefCnt--;
     /* see RemoveAnimBlockRefWithoutDelete, logically here should be called RemoveModel or something
     if (--ms_aAnimBlocks[index].usRefs == 0) {
@@ -402,6 +411,9 @@ void CAnimManager::RemoveAnimBlockRefWithoutDelete(int32 index) {
     if ((uint32)index >= (uint32)NUM_ANIM_BLOCKS) { return; } // D-FIX1, see AddAnimBlockRef
 #endif
 #line 389
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog12Anim("removeWithoutDelete", index, ms_aAnimBlocks[index].RefCnt, ms_aAnimBlocks[index].RefCnt - 1);
+#endif
     ms_aAnimBlocks[index].RefCnt--;
 }
 

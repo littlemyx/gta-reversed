@@ -6,6 +6,9 @@
 */
 #include "StdInc.h"
 #include "game_sa/DetachedShared.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "PlayerPed.h"
 #include "TagManager.h"
@@ -490,6 +493,9 @@ void CPlayerPed::ProcessAnimGroups() {
     // Anim blocks of the melee weapon / fighting style
     const auto* const wi = CWeaponInfo::GetWeaponInfo(GetActiveWeapon().m_Type, GetWeaponSkill());
     bool releaseWeaponAnims = false, releaseStyleAnims = false;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog12Melee("entry", m_pPlayerData->m_nMeleeWeaponAnimReferenced, m_pPlayerData->m_nMeleeWeaponAnimReferencedExtra, (int)GetActiveWeapon().m_Type, (int)(int8)wi->m_nBaseCombo, (int)m_nFightingStyle, (int)bInVehicle, 0, 0);
+#endif
 
     // 0x609AA8 etc: Reference the anim block of `animGroup`, store it into `ref`
     const auto ReferenceAnimBlock = [](uint32& ref, AssocGroupId animGroup) {
@@ -504,6 +510,9 @@ void CPlayerPed::ProcessAnimGroups() {
                 ref = animGroup;
             }
         } else {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog12Anim("requestIFP", blockIdx, block->RefCnt, block->RefCnt);
+#endif
             CStreaming::RequestModel(IFPToModelId(blockIdx), STREAMING_KEEP_IN_MEMORY);
         }
     };
@@ -540,6 +549,9 @@ void CPlayerPed::ProcessAnimGroups() {
         releaseStyleAnims  = true;
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog12Melee("beforeRelease", m_pPlayerData->m_nMeleeWeaponAnimReferenced, m_pPlayerData->m_nMeleeWeaponAnimReferencedExtra, (int)GetActiveWeapon().m_Type, (int)(int8)wi->m_nBaseCombo, (int)m_nFightingStyle, (int)bInVehicle, (int)releaseWeaponAnims, (int)releaseStyleAnims);
+#endif
     if (releaseWeaponAnims) {
         if (const auto ref = m_pPlayerData->m_nMeleeWeaponAnimReferenced) {
             CAnimManager::RemoveAnimBlockRef(CAnimManager::GetAnimationBlockIndex((AssocGroupId)ref));
@@ -553,6 +565,9 @@ void CPlayerPed::ProcessAnimGroups() {
             m_pPlayerData->m_nMeleeWeaponAnimReferencedExtra = 0;
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog12Melee("exit", m_pPlayerData->m_nMeleeWeaponAnimReferenced, m_pPlayerData->m_nMeleeWeaponAnimReferencedExtra, (int)GetActiveWeapon().m_Type, (int)(int8)wi->m_nBaseCombo, (int)m_nFightingStyle, (int)bInVehicle, (int)releaseWeaponAnims, (int)releaseStyleAnims);
+#endif
 }
 
 // 0x609C80

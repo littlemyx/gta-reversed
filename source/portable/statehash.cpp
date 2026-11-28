@@ -1609,6 +1609,30 @@ void BootLog11Remove(int id) {
     Sq11Pre(h, "X"); std::fprintf(h, "id=%d %s state=%d flags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d script[%s] chain=%s\n", id, nm, (int)st, (unsigned)CStreaming::GetInfo(id).m_Flags, (unsigned)CStreaming::GetInfo(id).m_CDSize, (unsigned)CStreaming::ms_memoryUsedBytes,
         (int)CStreaming::ms_numModelsRequested, sc, stk); std::fflush(h);
 }
+// BOOTLOG12 (log only, off by default). NOTSA_BOOTLOG_ANIM12=<file>: rows only while recording s1 frames 103-106 (rec = LoadLogRecFrame).
+// A = CAnimManager::AddAnimBlockRef / RemoveAnimBlockRef / RemoveAnimBlockRefWithoutDelete (block index + name, RefCnt before -> after, the RefCnt of int_house / int_office / fight_e, chain),
+// M = CPlayerPed::ProcessAnimGroups melee block (point = entry / request / exit; m_nMeleeWeaponAnimReferenced and ...Extra, weapon, base combo, fighting style, in-vehicle, the release flags, the same three RefCnts). Pure queries only.
+static FILE* Anim12File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ANIM12", f, init); }
+static FILE* Anim12Row() { FILE* h = Anim12File(); if (!h || !g_recording) return nullptr; const int r = LoadLogRecFrame(); return (r >= 103 && r <= 106) ? h : nullptr; }
+static void Anim12Watch(char* b, size_t n) {
+    static const char* const names[3] = { "int_house", "int_office", "fight_e" }; b[0] = 0; size_t o = 0;
+    for (const char* nm : names) {
+        const int idx = CAnimManager::GetAnimationBlockIndex(nm);
+        const CAnimBlock* blk = idx >= 0 ? &CAnimManager::GetAnimBlocks()[(size_t)idx] : nullptr;
+        o += (size_t)std::snprintf(b + o, n - o, "%s%s=%d/loaded%d/ref%d", o ? " " : "", nm, idx, blk ? (int)blk->IsLoaded : -1, blk ? (int)blk->RefCnt : -1);
+    }
+}
+void BootLog12Anim(const char* what, int idx, int before, int after) {
+    FILE* h = Anim12Row(); if (!h) return;
+    char w[200]; Anim12Watch(w, sizeof w); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    const char* nm = (idx >= 0 && idx < (int)CAnimManager::GetAnimBlocks().size()) ? CAnimManager::GetAnimBlocks()[(size_t)idx].Name : "?";
+    std::fprintf(h, "A fc=%u rec=%d rand=%llu %s idx=%d %s refBefore=%d refAfter=%d watched[%s] chain=%s\n", (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount(), what, idx, nm, before, after, w, stk); std::fflush(h);
+}
+void BootLog12Melee(const char* point, unsigned ref, unsigned refExtra, int weaponType, int baseCombo, int fightStyle, int inVehicle, int relW, int relS) {
+    FILE* h = Anim12Row(); if (!h) return;
+    char w[200]; Anim12Watch(w, sizeof w); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    std::fprintf(h, "M fc=%u rec=%d rand=%llu %s melee=%u meleeExtra=%u weapon=%d baseCombo=%d fightStyle=%d inVehicle=%d releaseWeapon=%d releaseStyle=%d watched[%s] chain=%s\n", (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount(), point, ref, refExtra, weaponType, baseCombo, fightStyle, inVehicle, relW, relS, w, stk); std::fflush(h);
+}
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
     static bool s_latched = false;

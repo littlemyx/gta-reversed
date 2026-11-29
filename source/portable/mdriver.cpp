@@ -1810,7 +1810,7 @@ int CiviliansNearCj(float r) {
 }
 void TickGeneric() {
     if (g_forkHold > 0) { --g_forkHold; CPad::GetPad(0)->PCTempKeyState.RightStickY = -128; } // CR55
-    for (auto it = g_padHold.begin(); it != g_padHold.end();) { if (it->second > 0) --it->second; it = it->second > 0 ? std::next(it) : g_padHold.erase(it); }
+    DecPadHolds();
     if (!g_loaded) { LoadTable(std::getenv("NOTSA_MDRIVER_TABLE")); LoadArity(); if (const char* o = std::getenv("NOTSA_MDRIVER_OUT")) g_out = std::fopen(o, "w"); if (const char* m = std::getenv("NOTSA_MDRIVER_MAXFRAMES")) g_maxFrames = std::atoi(m); }
     if (static const char* st = std::getenv("NOTSA_MDRIVER_STALL")) g_stall = std::atoi(st); // CR16: per-run override of the stall threshold (TS stallFrames = 600 frames of 33.33 ms = 20 s; 1000 frames of the 20 ms RR step are the same game time; allmissions.sh sets it for mission 46)
     if (g_quitIn >= 0) { if (g_quitIn-- == 0) { WriteResult(); Emit("quit"); if (g_out) { std::fclose(g_out); g_out = nullptr; } g_done = true; } return; }
@@ -2485,6 +2485,9 @@ void AuxTree(CRunningScript* s, const uint8_t* ptr, uint16_t raw, int cond) {
 }
 void AuxGlobalWrite(const CRunningScript* s, uint32_t off) { if (s && s != notsa::scmtrace::Root() && off < 0x10000) { auto it = g_aux.find(s); if (it != g_aux.end() && it->second.dyn) it->second.dynWrites.insert((uint16_t)off); } }
 void AuxForget(const CRunningScript* s) { g_aux.erase(s); }
+void DecPadHolds() {
+    for (auto it = g_padHold.begin(); it != g_padHold.end();) { if (it->second > 0) --it->second; it = it->second > 0 ? std::next(it) : g_padHold.erase(it); }
+}
 bool PadHeld(int button) { auto it = g_padHold.find(button); return it != g_padHold.end() && it->second > 0; }
 void SetKeyPusher(void (*fn)(const char*, bool)) { g_push = fn; }
 void SetCmdRunner(void (*fn)(const std::string&)) { g_run = fn; }

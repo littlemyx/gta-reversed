@@ -738,6 +738,9 @@ void InjPump() {
         SDL_PushEvent(&e);
         NOTSA_INJ_LOG("injected key %d %s at %u ms", (int)ev.key, ev.down ? "down" : "up", (unsigned)now);
     }
+#if defined(NOTSA_STATEHASH) && defined(NOTSA_MDRIVER)
+    if (notsa::parity::Playing() && !notsa::mdriver::Enabled()) { notsa::mdriver::DecPadHolds(); } // PARITY replay: a replayed cmd:mdpad hold (read by IS_BUTTON_PRESSED, not part of the recorded pad state) counts down as in the recording, where TickGeneric runs it before that frame's emits; without it the button stayed held for the rest of the replay (ry1 diverged at the first release, f7359)
+#endif
 #ifdef NOTSA_STATEHASH
     notsa::parity::PlayPump([](const std::string& c) -> bool { // PARITY play: the recorded stand commands of the frames up to the current one, in file order, before the frame's Idle; false = retry on the next pump (mission start waits for the fail-first)
         if (!c.compare(0, 8, "mission:")) { return InjMissionTry(std::atoi(c.c_str() + 8)); }

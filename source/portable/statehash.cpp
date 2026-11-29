@@ -3,6 +3,7 @@
 
 #ifdef NOTSA_STATEHASH
 #include "statehash.h"
+#include "sh7log.h"
 #include "parity.h"
 #include "Scripts/TheScripts.h"
 #include "Audio/AudioEngine.h"
@@ -2206,24 +2207,39 @@ void BootLog21Scan(const void* pts, const void* frustum) {
 }
 void BootLog21Sector(int sx, int sy) { if (g_b21scan) g_b21sec.emplace_back(sx, sy); }
 // BOOTLOG22 (log only, off by default). See statehash.h.
+static uint32_t Fx22Key() { // 0 = every system (_NAME=*)
+    const char* nm = std::getenv("NOTSA_BOOTLOG_FX22_NAME");
+    if (nm && nm[0] == '*' && !nm[1]) return 0;
+    return CKeyGen::GetUppercaseKey(nm && *nm ? nm : "cigarette_smoke");
+}
+static const char* Fx22Name(uint32_t key) { const auto& m = FxNameMap(); const auto it = m.find(key); return it != m.end() ? it->second.c_str() : "?"; }
 static FILE* Fx22File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FX22", f, init); }
 void BootLog22Fx(const void* emitter, const void* system, uint32_t nameKey, float curTime, float dt, float count, double visibility, double rateMult, float intensity, float camDist, float minWind, float maxWind, float minRain, float maxRain) {
     static int lo = 2, hi = 27; static uint32_t key = 0; static bool init = false;
     if (!init) {
         init = true;
         if (const char* e = std::getenv("NOTSA_BOOTLOG_FX22_REC")) std::sscanf(e, "%d-%d", &lo, &hi);
-        const char* nm = std::getenv("NOTSA_BOOTLOG_FX22_NAME");
-        key = CKeyGen::GetUppercaseKey(nm && *nm ? nm : "cigarette_smoke");
+        key = Fx22Key();
     }
     FILE* h = Fx22File();
-    if (!h || !g_recording || nameKey != key) return;
+    if (!h || !g_recording || (key && nameKey != key)) return;
     const int r = LoadLogRecFrame();
     if (r < lo || r > hi) return;
     const bool gates = !(CWeather::Wind < minWind) && !(CWeather::Wind > maxWind) && !(CWeather::Rain < minRain) && !(CWeather::Rain > maxRain);
     const int n = (gates && !(intensity < 1.0f)) ? (int)intensity : 0;
-    std::fprintf(h, "F rec=%d fc=%u rand=%llu emitter=%p system=%p key=%08x curTime=%s dt=%s count=%s visibility=%.17g rateMult=%.17g camDist=%s intensityAfter=%s wind=%s rain=%s gates=%d created=%d\n",
-        r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), emitter, system, (unsigned)nameKey, BootLog13F(curTime), BootLog13F(dt), BootLog13F(count), visibility, rateMult,
+    std::fprintf(h, "F rec=%d fc=%u rand=%llu emitter=%p system=%p key=%08x name=%s curTime=%s dt=%s count=%s visibility=%.17g rateMult=%.17g camDist=%s intensityAfter=%s wind=%s rain=%s gates=%d created=%d\n",
+        r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), emitter, system, (unsigned)nameKey, Fx22Name(nameKey), BootLog13F(curTime), BootLog13F(dt), BootLog13F(count), visibility, rateMult,
         BootLog13F(camDist), BootLog13F(intensity), BootLog13F(CWeather::Wind), BootLog13F(CWeather::Rain), (int)gates, n);
+    std::fflush(h);
+}
+void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMatrix, float x, float y, float z) {
+    static uint32_t key = 0; static bool init = false;
+    if (!init) { init = true; key = Fx22Key(); }
+    FILE* h = Fx22File();
+    if (!h || (key && nameKey != key)) return;
+    char st[400]; Sh12Stack(st, sizeof st, 1);
+    std::fprintf(h, "C rec=%d fc=%u rand=%llu system=%p key=%08x name=%s pos=%s,%s,%s objectMatrix=%p callers=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), system, (unsigned)nameKey,
+        Fx22Name(nameKey), BootLog13F(x), BootLog13F(y), BootLog13F(z), objectMatrix, st);
     std::fflush(h);
 }
 void BootLog21ScanEnd() {

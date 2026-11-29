@@ -103,6 +103,9 @@ void BootLog21ScanEnd();
 //! BOOTLOG22 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_FX22=<file> (+ _REC=lo-hi, default 2-27; _NAME=<fx system name>, default cigarette_smoke):
 //! one F row per FxEmitter_c::CreateParticles call of that system, after the emission intensity update (count, visibility, rateMult, intensity, wind / rain gates, particles the loop creates).
 void BootLog22Fx(const void* emitter, const void* system, uint32_t nameKey, float curTime, float dt, float count, double visibility, double rateMult, float intensity, float camDist, float minWind, float maxWind, float minRain, float maxRain);
+//! BOOTLOG22: _NAME=* logs every system. C rows (whole run, rec=-1 before rr_start) = FxManager_c::CreateFxSystem(bp, transform, ..) successes of the matching systems:
+//! system ptr, name, position, objectMatrix ptr and the caller chain (return addresses as offsets from StableId, hex; resolve with the .map).
+void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMatrix, float x, float y, float z);
 //! BOOTLOG20 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_AUD20=<file> (+ _REC=lo-hi, default 966-970): B/E rows = scope around CProjectileInfo::AddProjectile and CWeapon::FireProjectile (entry / exit with rand counts),
 //! P rows = branch points (tag + source line), A rows = audio state at CAEGlobalWeaponAudioEntity::ProjectileFire (bank loader state for the bank / slot about to be ensured).
 struct BootLog20Scope {

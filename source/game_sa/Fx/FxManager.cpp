@@ -10,6 +10,9 @@
 #ifdef NOTSA_PORTABLE
 #include "portable/path_resolve.h"
 #include "portable/sh7log.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #endif
 #include "FxEmitterPrt.h"
 #include "CustomBuildingDNPipeline.h"
@@ -396,6 +399,9 @@ FxSystem_c* FxManager_c::CreateFxSystem(FxSystemBP_c* systemBP, const RwMatrix& 
         auto* fx = new FxSystem_c();
         fx->Init(systemBP, transform, objectMatrix);
         m_FxSystems.AddItem(fx);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog22Create(fx, systemBP->GetNameKey(), objectMatrix, transform.pos.x, transform.pos.y, transform.pos.z);
+#endif
 
         const auto quality = g_fx.GetFxQuality();
         switch (quality) {

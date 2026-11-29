@@ -23,6 +23,8 @@ void AuxGlobalWrite(const CRunningScript* s, uint32_t off);
 void AuxForget(const CRunningScript* s);
 //! CR4: pad button (IS_BUTTON_PRESSED numbering) held by `cmd:mdpad:<button>:<frames>` (TS actions.ts key: PadInput.joy[field]=255 for the frames); read by IS_BUTTON_PRESSED
 bool PadHeld(int button);
+//! PARITY replay (driver off): one frame of the `mdpad` hold countdown, run before the frame's replayed commands (in the recording TickGeneric counts down before the driver emits that frame's commands)
+void DecPadHolds();
 //! SDL key push implemented by the injector (name: return, w)
 void SetKeyPusher(void (*fn)(const char* name, bool down));
 //! the injector's own command runner (for `quit`)

@@ -3180,6 +3180,7 @@ void CWorld::RepositionCertainDynamicObjects() {
 bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CColPoint& outColPoint, CEntity*& outEntity, bool buildings, bool vehicles, bool peds, bool objects, bool dummies, bool doSeeThroughCheck, bool doCameraIgnoreCheck, bool doShootThroughCheck) {
     assert(!origin.HasNanOrInf() && !target.HasNanOrInf()); // We're getting random nan/inf's from somewhere, so let's try to root cause it...
 
+    ms_iProcessLineNumCrossings = 0; // 0x56BA30 (after the scan code advance; nothing in between reads it)
     outEntity = nullptr;
 
     const int32 originSectorX = GetSectorX(origin.x);

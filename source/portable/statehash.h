@@ -73,6 +73,9 @@ void BootLogFrame();
 //! BOOTLOG2 (NOTSA_BOOTLOG_CUT / NOTSA_BOOTLOG_CAM2): log only
 void BootLogWorld();
 void BootLogProc(const void* entity);
+//! BOOTLOG15 (NOTSA_BOOTLOG_OBJ15): live row of an object of interest (model 1385 / 3053, object slot 112) at a CWorld::Process stage
+void BootLog15Obj(const void* entity, const char* tag);
+void BootLog15ObjAll(const char* tag); //!< the same for every object of the object pool
 void BootLogStream(int modelId, int flags);
 //! BOOTLOG3 (NOTSA_BOOTLOG_LS2): kind Y = CPhysical ctor, Q = RequestModel, V = ConvertBufferToObject
 void BootLogLs2(char kind, int id, int flags);

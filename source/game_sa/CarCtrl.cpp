@@ -2574,6 +2574,19 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector posn, float radius, float arg3,
         const auto& curNode  = ThePaths.m_pPathNodes[cur.m_wAreaId][cur.m_wNodeId];
         const auto  numLinks = (int32)curNode.m_nNumLinks;
         InitSequence(numLinks); // 0x421740
+#ifdef NOTSA_STATEHASH
+        // BOOTLOG15 (NOTSA_SH_WALKLOG, log only): N row per hop = the test values before the first link is looked at
+        if (walkLog.f) {
+            std::fprintf(walkLog.f, "%d %llu N hop=%d cur=(%d,%d) numLinks=%d baseLinkId=%d accum=%.9g pos=%.9g,%.9g,%.9g flags[onDeadEnd=%d switchedOff=%d roadBlocks=%d water=%d switchedOffOrig=%d dontWander=%d notHighway=%d highway=%d spawnProb=%d behaviour=%d] seq[elements=%d randomOffset=%d otherWay=%d] links:", notsa::rr::LoadLogRecFrame(), (unsigned long long)notsa::rr::RandCountNow(), walkLog.hops + 1, (int)(int16)cur.m_wAreaId, (int)cur.m_wNodeId, numLinks, (int)curNode.m_wBaseLinkId, (double)accumDist,
+                curNode.GetPosition().x, curNode.GetPosition().y, curNode.GetPosition().z, (int)curNode.m_onDeadEnd, (int)curNode.m_isSwitchedOff, (int)curNode.m_bRoadBlocks, (int)curNode.m_bWaterNode, (int)curNode.m_isSwitchedOffOriginal, (int)curNode.m_bDontWander, (int)curNode.m_bNotHighway, (int)curNode.m_bHighway, (int)curNode.m_nSpawnProbability, (int)curNode.m_nBehaviourType,
+                (int)SequenceElements, (int)SequenceRandomOffset, (int)bSequenceOtherWay);
+            for (int32 k = 0; k < numLinks; k++) {
+                const auto nx = ThePaths.m_pNodeLinks[cur.m_wAreaId][curNode.m_wBaseLinkId + k];
+                std::fprintf(walkLog.f, " %d:(%d,%d)%s", (int)k, (int)(int16)nx.m_wAreaId, (int)nx.m_wNodeId, ThePaths.m_pPathNodes[nx.m_wAreaId] ? "" : "(area_unloaded)");
+            }
+            std::fprintf(walkLog.f, "\n");
+        }
+#endif
 
         for (int32 i = 0;; i++) {
             if (i >= numLinks) {

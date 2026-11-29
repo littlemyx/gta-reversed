@@ -2224,6 +2224,7 @@ void CWorld::Process() {
 
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogWorld();
+    notsa::rr::BootLog15ObjAll("W");
 #endif
     if (bProcessCutsceneOnly && CCutsceneMgr::ms_running) {
         for (auto* obj : CCutsceneMgr::ms_pCutsceneObjects) {
@@ -2267,7 +2268,13 @@ void CWorld::Process() {
                     notsa::rr::BootLogStaticPC(entity);
 #endif
                     SH_VMX("pre_processcontrol", "post_processcontrol", entity);
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog15Obj(entity, "B");
+#endif
                     entity->ProcessControl();
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog15Obj(entity, "A");
+#endif
                 }
                 if (entity->GetIsStatic()) {
                     entity->AsPhysical()->RemoveFromMovingList();
@@ -2295,7 +2302,13 @@ void CWorld::Process() {
 #endif
 
     for (auto* const obj : ms_listObjectsWithControlCode) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog15Obj(obj, "P");
+#endif
         obj->ProcessControlLogic();
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog15Obj(obj, "Q");
+#endif
     }
 
     g_LoadMonitor.StartTimer(eLoadType::COLLISION);
@@ -2314,11 +2327,17 @@ void CWorld::Process() {
 
             const auto ProcessMovingEntityCollision = [](CEntity* entity) {
                 SH12_SAFE("ent_check", entity);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog15Obj(entity, entity->GetIsInSafePosition() ? "K_safe" : "K");
+#endif
                 if (!entity->GetIsInSafePosition()) {
                     entity->ProcessCollision();
                     entity->UpdateRwMatrix();
                     entity->UpdateRwFrame();
                     SH12_SAFE("ent_after_processcollision", entity);
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog15Obj(entity, "k");
+#endif
                 }
             };
 

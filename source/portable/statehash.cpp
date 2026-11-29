@@ -236,6 +236,44 @@ void VehicleFields(Sink& s, CVehicle& v) {
 
 void ObjectFields(Sink& s, CObject& o) { PhysicalFields(s, o); }
 
+// BOOTLOG15 (log only, pure queries): extended object state for the objects of interest (model 1385 / 3053, object pool slot 112).
+// Used by the dump-only subsystem `obx` (NOTSA_SH_DUMP_SUBSYS=obx) and by the NOTSA_BOOTLOG_OBJ15 live rows (BootLog15Obj).
+static bool Obx15Match(const CObject& o, int slot) { return o.m_nModelIndex == 1385 || o.m_nModelIndex == 3053 || slot == 112; }
+template<typename E> static void Obx15Fields(E& e, CObject& o, int slot) {
+    e.U("slot", (uint32_t)slot); e.U("model", o.m_nModelIndex); e.U("status", (uint32_t)o.GetStatus()); e.U("area", (uint32_t)o.GetAreaCode());
+    e.F("px", o.GetPosition().x); e.F("py", o.GetPosition().y); e.F("pz", o.GetPosition().z);
+    e.F("mvx", o.m_vecMoveSpeed.x); e.F("mvy", o.m_vecMoveSpeed.y); e.F("mvz", o.m_vecMoveSpeed.z);
+    e.F("tvx", o.m_vecTurnSpeed.x); e.F("tvy", o.m_vecTurnSpeed.y); e.F("tvz", o.m_vecTurnSpeed.z);
+    e.F("fmx", o.m_vecFrictionMoveSpeed.x); e.F("fmy", o.m_vecFrictionMoveSpeed.y); e.F("fmz", o.m_vecFrictionMoveSpeed.z);
+    e.F("forcex", o.m_vecForce.x); e.F("forcey", o.m_vecForce.y); e.F("forcez", o.m_vecForce.z);
+    e.F("torqx", o.m_vecTorque.x); e.F("torqy", o.m_vecTorque.y); e.F("torqz", o.m_vecTorque.z);
+    e.F("mass", o.m_fMass); e.F("dmgIntensity", o.m_fDamageIntensity); e.F("health", o.m_fHealth);
+    e.U("entFlags", o.m_nFlags); e.U("physFlags", o.m_nPhysicalFlags); e.U("objFlags", o.m_nObjectFlags); e.U("objType", o.m_nObjectType);
+    e.U("usesCollision", o.m_bUsesCollision); e.U("isStatic", o.m_bIsStatic); e.U("staticWaitingForCol", o.m_bIsStaticWaitingForCollision); e.U("getIsStatic", o.GetIsStatic());
+    e.U("wasPostponed", o.m_bWasPostponed); e.U("isStuck", o.m_bIsStuck); e.U("safePos", o.m_bIsInSafePosition); e.U("hasContacted", o.m_bHasContacted); e.U("colProcessed", o.m_bCollisionProcessed);
+    e.U("removeFromWorld", o.m_bRemoveFromWorld); e.U("visible", o.m_bIsVisible); e.U("offscreen", o.m_bOffscreen); e.U("dontStream", o.m_bDontStream);
+    e.U("applyGravity", o.physicalFlags.bApplyGravity); e.U("collidable", o.physicalFlags.bCollidable); e.U("disableMoveForce", o.physicalFlags.bDisableMoveForce); e.U("disableTurnForce", o.physicalFlags.bDisableTurnForce);
+    e.U("disableZ", o.physicalFlags.bDisableZ); e.U("infiniteMass", o.physicalFlags.bInfiniteMass); e.U("dontApplySpeed", o.physicalFlags.bDontApplySpeed); e.U("dontLoadCollision", o.physicalFlags.bDontLoadCollision);
+    e.U("attachedToEntity", o.physicalFlags.bAttachedToEntity); e.U("onSolidSurface", o.physicalFlags.bOnSolidSurface); e.U("collisionProof", o.physicalFlags.bCollisionProof); e.U("disableCollisionForce", o.physicalFlags.bDisableCollisionForce);
+    e.U("fakePhysics", o.m_nFakePhysics); e.I("attachedToModel", o.m_pAttachedTo ? (int32_t)o.m_pAttachedTo->m_nModelIndex : -1);
+    e.U("inMovingListPtr", o.m_pMovingList ? 1u : 0u); e.U("hasControlCode", o.m_pControlCodeList ? 1u : 0u);
+    { bool in = false; for (auto* const m : CWorld::ms_listMovingEntityPtrs) { if (m == &o) { in = true; break; } } e.U("inMovingList", in ? 1u : 0u); }
+    e.U("isCraneMovingPart", o.IsCraneMovingPart() ? 1u : 0u);
+    e.U("hasColModel", o.GetColModel() ? 1u : 0u);
+    { // collision store: the ColDefs whose area (margin -110, like CColStore::HasCollisionLoaded) contains the object; loaded = all of them active. Does NOT call HasCollisionLoaded (it sets m_bCollisionIsRequired).
+        uint32_t covering = 0, inactive = 0; int32_t firstInactive = -1; const CVector p = o.GetPosition();
+        if (auto* pool = CColStore::GetPool()) { for (size_t i = 1; i < (size_t)pool->GetSize(); i++) { auto* def = pool->GetAt(i); if (def && def->m_Area.IsPointInside(CVector2D{ p.x, p.y }, -110.0f)) { covering++; if (!def->m_bActive) { inactive++; if (firstInactive < 0) firstInactive = (int32_t)i; } } } }
+        e.U("colDefsCovering", covering); e.U("colDefsInactive", inactive); e.I("colFirstInactive", firstInactive); e.U("colLoadedBelow", inactive == 0 ? 1u : 0u);
+    }
+}
+struct Obx15SinkAdapter { Sink& s; void U(const char* n, uint32_t v) { s.U(n, v); } void I(const char* n, int32_t v) { s.I(n, v); } void F(const char* n, float v) { s.F(n, v); } };
+struct Obx15LineAdapter {
+    std::string& out;
+    void U(const char* n, uint32_t v) { char b[64]; std::snprintf(b, sizeof b, " %s=%x", n, v); out += b; }
+    void I(const char* n, int32_t v) { char b[64]; std::snprintf(b, sizeof b, " %s=%d", n, v); out += b; }
+    void F(const char* n, float v) { char b[64]; std::snprintf(b, sizeof b, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(v), (double)v); out += b; }
+};
+
 struct Result { uint32_t n = 0; Acc acc; };
 
 template<typename Pool, typename Fn>
@@ -505,6 +543,18 @@ void Record() {
         const auto Grp = [&](const char* nm, CLoadedCarGroup& g) { std::string r; for (auto m : g.GetAllModels()) { r += std::to_string((int)m); r += ','; } s.Row(nm, r.empty() ? "-" : r.c_str()); };
         Grp("st.vehiclesLoaded", CStreaming::ms_vehiclesLoaded); Grp("pop.appropriateLoadedCars", CPopulation::m_AppropriateLoadedCars); Grp("pop.inAppropriateLoadedCars", CPopulation::m_InAppropriateLoadedCars); Grp("pop.loadedBoats", CPopulation::m_LoadedBoats);
         for (size_t i = 0; i < CPopulation::m_LoadedGangCars.size(); i++) { std::snprintf(n, sizeof n, "pop.loadedGangCars%zu", i); Grp(n, CPopulation::m_LoadedGangCars[i]); }
+    }
+
+    // BOOTLOG15 dump-only `obx` (extended state of model 1385 / 3053 objects and object slot 112; never hashed)
+    if (DumpSel("obx")) {
+        if (auto* op = GetObjectPool()) {
+            for (size_t i = 0, sz = (size_t)op->GetSize(); i < sz; i++) {
+                auto* o = op->GetAt(i);
+                if (!o || !Obx15Match(*o, (int)i)) continue;
+                Sink s; s.dump = &dumpRows; s.pfx = std::to_string(g_frame) + " obx " + std::to_string(i) + ':' + std::to_string((unsigned)o->m_nModelIndex);
+                Obx15SinkAdapter ad{ s }; Obx15Fields(ad, *o, (int)i);
+            }
+        }
     }
 
     std::string ents;
@@ -1793,6 +1843,29 @@ void BootLog14End(int seq, char kind) {
     std::fprintf(h, "e seq=%d kind=%c rec=%d rand=%llu | after %s", seq, kind, LoadLogRecFrame(), (unsigned long long)RandCount(), st);
     if (kind == 'R' || kind == 'I') Crime14Queue(h);
     std::fputc('\n', h); std::fflush(h);
+}
+// BOOTLOG15 (log only, off by default). NOTSA_BOOTLOG_OBJ15=<file> (window NOTSA_BOOTLOG_OBJ15_REC=lo-hi, default 670-672): live rows of the objects of interest (model 1385 / 3053, object slot 112)
+//   `rec fc rand TAG {tag} ...fields...`; tags (set by the callers in CWorld::Process): W = entry of Process, B / A = before / after ProcessControl, P / Q = before / after ProcessControlLogic,
+//   K / k = before / after the ProcessCollision of a moving entity that is not in a safe position (k only if it ran). Pure queries only.
+static FILE* Obj15File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OBJ15", f, init); }
+static bool Obj15Win() {
+    static int lo = 670, hi = 672; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_OBJ15_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!Obj15File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
+}
+void BootLog15Obj(const void* entity, const char* tag) {
+    if (!entity || !Obj15Win()) return;
+    const auto* en = static_cast<const CEntity*>(entity);
+    if (!en->GetIsTypeObject()) return;
+    auto* o = const_cast<CObject*>(static_cast<const CObject*>(en));
+    const int slot = (int)GetObjectPool()->GetIndex(o);
+    if (!Obx15Match(*o, slot)) return;
+    std::string line; Obx15LineAdapter ad{ line }; Obx15Fields(ad, *o, slot);
+    std::fprintf(Obj15File(), "%d %u %llu TAG %s%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, line.c_str()); std::fflush(Obj15File());
+}
+void BootLog15ObjAll(const char* tag) {
+    if (!Obj15Win()) return;
+    if (auto* op = GetObjectPool()) { for (size_t i = 0, sz = (size_t)op->GetSize(); i < sz; i++) { if (auto* o = op->GetAt(i)) BootLog15Obj(o, tag); } }
 }
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();

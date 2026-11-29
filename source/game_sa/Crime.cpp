@@ -3,6 +3,9 @@
 #include "Crime.h"
 #include "PedType.h"
 #include "eWantedLevel.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CCrime::InjectHooks() {
     RH_ScopedClass(CCrime);
@@ -28,6 +31,10 @@ float CCrime::FindImmediateDetectionRange(eCrimeType CrimeType) {
 
 // 0x532010
 void CCrime::ReportCrime(eCrimeType crimeType, CEntity* pVictim, CPed* pCommitedby) {
+#ifdef NOTSA_STATEHASH
+    const CVector sh14Pos = pCommitedby ? pCommitedby->GetPosition() : CVector{}; // BOOTLOG14 (log only)
+    notsa::rr::BootLog14Scope sh14Scope('K', (int)crimeType, pVictim, pCommitedby, sh14Pos.x, sh14Pos.y, sh14Pos.z, 0u, 0, nullptr);
+#endif
     if (!pCommitedby || !pCommitedby->IsPlayer()) {
         return;
     }

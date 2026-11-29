@@ -131,6 +131,10 @@ void BootLog13Bike(const void* bike, const char* point, const char* fmt, ...);
 void BootLog13BikeState(const CBike* bike, const char* point);
 struct BootLog13BikeScope { const CBike* m_b; explicit BootLog13BikeScope(const CBike* b) : m_b(b) { BootLog13BikeState(m_b, "entry"); } ~BootLog13BikeScope() { BootLog13BikeState(m_b, "exit"); } BootLog13BikeScope(const BootLog13BikeScope&) = delete; BootLog13BikeScope& operator=(const BootLog13BikeScope&) = delete; };
 void BootLog13Pick(const CObject* obj, const char* point, const char* extra);
+//! BOOTLOG14 item 5 (NOTSA_BOOTLOG_CRIME14=<file>, rec frames 1840-1870): crime report rows (K = CCrime::ReportCrime, R / I = CWanted::RegisterCrime[_Immediately], N = CWanted::ReportCrimeNow). Log only.
+int BootLog14Begin(char kind, int type, const void* victim, const void* by, float x, float y, float z, unsigned id, int flag, const void* wanted);
+void BootLog14End(int seq, char kind);
+struct BootLog14Scope { int m_seq; char m_k; BootLog14Scope(char k, int type, const void* victim, const void* by, float x, float y, float z, unsigned id, int flag, const void* wanted) : m_seq(BootLog14Begin(k, type, victim, by, x, y, z, id, flag, wanted)), m_k(k) {} ~BootLog14Scope() { BootLog14End(m_seq, m_k); } BootLog14Scope(const BootLog14Scope&) = delete; BootLog14Scope& operator=(const BootLog14Scope&) = delete; };
 void BootLog13PickFrame();
 //! BOOTLOG12 (NOTSA_BOOTLOG_ANIM12=<file>, s1 frames 103-106): anim block refcount changes and the CPlayerPed::ProcessAnimGroups melee block. Log only.
 void BootLog12Anim(const char* what, int idx, int before, int after);

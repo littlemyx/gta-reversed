@@ -470,6 +470,43 @@ void Record() {
       s.V("p", TheCamera.GetPosition()); s.V("f", TheCamera.GetForward());
       if (d) *d += '\n'; cam = s.acc; }
 
+    // BOOTLOG14 dump-only rows (never hashed: throwaway Sinks; selected by NOTSA_SH_DUMP_SUBSYS=camx / popx, also by `all`)
+    if (DumpSel("camx")) {
+        Sink s; Setup(s, "camx"); const auto& c = TheCamera.GetActiveCam();
+        s.U("activeCam", TheCamera.m_nActiveCam); s.U("mode", (uint32_t)c.m_nMode); s.U("modeToGoTo", (uint32_t)TheCamera.m_nModeToGoTo); s.V("src", c.m_vecSource); s.V("front", c.m_vecFront); s.V("up", c.m_vecUp); s.F("fov", c.m_fFOV); s.F("fovNew", TheCamera.m_fFOVNew);
+        uint32_t w[16]; static_assert(sizeof(w) == 0x40); std::memcpy(w, static_cast<const CMatrix*>(&TheCamera.m_mCameraMatrix), sizeof(w));
+        for (int i = 0; i < 16; i++) { char n[16]; std::snprintf(n, sizeof n, "mat%d", i); float v; std::memcpy(&v, &w[i], 4); s.F(n, v); } // right,flags,fwd,pad1,up,pad2,pos,pad3 raw words
+    }
+    if (DumpSel("popx")) {
+        Sink s; Setup(s, "popx"); char n[40];
+        s.U("bZoneChangeHasHappened", CPopulation::bZoneChangeHasHappened); s.U("countDownToPedsAtStart", CPopulation::m_CountDownToPedsAtStart); s.U("totalMissionPeds", CPopulation::ms_nTotalMissionPeds); s.U("totalPeds", CPopulation::ms_nTotalPeds);
+        s.U("totalGangPeds", CPopulation::ms_nTotalGangPeds); s.U("totalCivPeds", CPopulation::ms_nTotalCivPeds); s.U("totalCarPassengerPeds", CPopulation::ms_nTotalCarPassengerPeds); s.U("numDealers", CPopulation::ms_nNumDealers);
+        for (size_t i = 0; i < CPopulation::ms_nNumGang.size(); i++) { std::snprintf(n, sizeof n, "numGang%zu", i); s.U(n, CPopulation::ms_nNumGang[i]); }
+        s.U("numEmergency", CPopulation::ms_nNumEmergency); s.U("numCop", CPopulation::ms_nNumCop); s.U("numCivFemale", CPopulation::ms_nNumCivFemale); s.U("numCivMale", CPopulation::ms_nNumCivMale);
+        s.F("pedDensityMultiplier", CPopulation::PedDensityMultiplier); s.I("allRandomPedsThisType", CPopulation::m_AllRandomPedsThisType); s.U("maxNumberOfPedsInUse", CPopulation::MaxNumberOfPedsInUse); s.U("numberOfPedsInUseInterior", CPopulation::NumberOfPedsInUseInterior);
+        s.U("dontCreateRandomGangMembers", CPopulation::m_bDontCreateRandomGangMembers); s.U("onlyCreateRandomGangMembers", CPopulation::m_bOnlyCreateRandomGangMembers); s.U("dontCreateRandomCops", CPopulation::m_bDontCreateRandomCops); s.U("moreCarsAndFewerPeds", CPopulation::m_bMoreCarsAndFewerPeds);
+        s.U("inPoliceStation", CPopulation::bInPoliceStation); s.U("numMiamiViceCops", CPopulation::NumMiamiViceCops); s.U("currentWorldZone", CPopulation::CurrentWorldZone);
+        s.U("carNumLawEnforcer", CCarCtrl::NumLawEnforcerCars); s.U("carNumParked", CCarCtrl::NumParkedCars); s.U("carNumAmbulancesOnDuty", CCarCtrl::NumAmbulancesOnDuty); s.U("carNumFireTrucksOnDuty", CCarCtrl::NumFireTrucksOnDuty); s.F("carDensityMultiplier", CCarCtrl::CarDensityMultiplier);
+        s.I("carNumRandom", CCarCtrl::NumRandomCars); s.I("carNumMission", CCarCtrl::NumMissionCars); s.I("carNumPermanent", CCarCtrl::NumPermanentVehicles); s.I("carCountDownAtStart", CCarCtrl::CountDownToCarsAtStart);
+        s.F("pc.numOther_Cars", CPopCycle::m_NumOther_Cars); s.F("pc.numCops_Cars", CPopCycle::m_NumCops_Cars); s.F("pc.numGangs_Cars", CPopCycle::m_NumGangs_Cars); s.F("pc.numDealers_Cars", CPopCycle::m_NumDealers_Cars);
+        s.F("pc.numOther_Peds", CPopCycle::m_NumOther_Peds); s.F("pc.numCops_Peds", CPopCycle::m_NumCops_Peds); s.F("pc.numGangs_Peds", CPopCycle::m_NumGangs_Peds); s.F("pc.numDealers_Peds", CPopCycle::m_NumDealers_Peds);
+        s.F("pc.percOther", CPopCycle::m_fPercOther); s.F("pc.percCops", CPopCycle::m_fPercCops); s.F("pc.percGangs", CPopCycle::m_fPercGangs); s.F("pc.percDealers", CPopCycle::m_fPercDealers);
+        s.U("pc.currentZoneIsGangArea", CPopCycle::m_bCurrentZoneIsGangArea); s.F("pc.currentZoneDodgyness", CPopCycle::m_fCurrentZoneDodgyness); s.I("pc.currentZoneType", CPopCycle::m_nCurrentZoneType);
+        s.I("pc.timeOfWeek", CPopCycle::m_nCurrentTimeOfWeek); s.I("pc.timeIndex", CPopCycle::m_nCurrentTimeIndex);
+        { char lab[16] = "-"; if (CPopCycle::m_pCurrZone) { std::memcpy(lab, CPopCycle::m_pCurrZone->m_InfoLabel, 8); lab[8] = 0; } s.Row("pc.currZoneLabel", lab); s.U("pc.hasCurrZoneInfo", CPopCycle::m_pCurrZoneInfo ? 1u : 0u); }
+        const int ti = CPopCycle::m_nCurrentTimeIndex, tw = CPopCycle::m_nCurrentTimeOfWeek, zt = CPopCycle::m_nCurrentZoneType;
+        if (ti >= 0 && ti < 12 && tw >= 0 && tw < 2 && zt >= 0 && zt < (int)eZonePopulationType::COUNT) {
+            s.U("pc.nPercOther", CPopCycle::m_nPercOther[ti][tw][zt]); s.U("pc.nPercCops", CPopCycle::m_nPercCops[ti][tw][zt]); s.U("pc.nPercGang", CPopCycle::m_nPercGang[ti][tw][zt]); s.U("pc.nPercDealers", CPopCycle::m_nPercDealers[ti][tw][zt]);
+            s.U("pc.nMaxNumCars", CPopCycle::m_nMaxNumCars[ti][tw][zt]); s.U("pc.nMaxNumPeds", CPopCycle::m_nMaxNumPeds[ti][tw][zt]);
+            for (int g = 0; g < (int)POPCYCLE_TOTAL_GROUP_PERCS; g++) { std::snprintf(n, sizeof n, "pc.percTypeGroup%d", g); s.U(n, CPopCycle::m_nPercTypeGroup[ti][tw][zt][g]); }
+        }
+        s.U("st.numPedsLoaded", CStreaming::ms_numPedsLoaded); for (size_t i = 0; i < CStreaming::ms_pedsLoaded.size(); i++) { std::snprintf(n, sizeof n, "st.pedsLoaded%zu", i); s.I(n, (int32_t)CStreaming::ms_pedsLoaded[i]); }
+        s.I("st.currentZoneType", CStreaming::ms_currentZoneType); s.I("st.lastCullZone", CStreaming::ms_lastCullZone); s.U("st.loadedGangs", CStreaming::ms_loadedGangs); s.U("st.loadedGangCars", CStreaming::ms_loadedGangCars); s.U("st.numPriorityRequests", CStreaming::ms_numPriorityRequests);
+        const auto Grp = [&](const char* nm, CLoadedCarGroup& g) { std::string r; for (auto m : g.GetAllModels()) { r += std::to_string((int)m); r += ','; } s.Row(nm, r.empty() ? "-" : r.c_str()); };
+        Grp("st.vehiclesLoaded", CStreaming::ms_vehiclesLoaded); Grp("pop.appropriateLoadedCars", CPopulation::m_AppropriateLoadedCars); Grp("pop.inAppropriateLoadedCars", CPopulation::m_InAppropriateLoadedCars); Grp("pop.loadedBoats", CPopulation::m_LoadedBoats);
+        for (size_t i = 0; i < CPopulation::m_LoadedGangCars.size(); i++) { std::snprintf(n, sizeof n, "pop.loadedGangCars%zu", i); Grp(n, CPopulation::m_LoadedGangCars[i]); }
+    }
+
     std::string ents;
     const auto peds = HashPool(GetPedPool(), "ped", detail, g_frame, &ents, PedFields, "pd", DumpSel("pd") ? &dumpRows : nullptr);
     const auto vehs = HashPool(GetVehiclePool(), "veh", detail, g_frame, &ents, VehicleFields, "vh", DumpSel("vh") ? &dumpRows : nullptr);
@@ -1711,6 +1748,51 @@ void BootLog13PickFrame() { // OnFrame: per-frame summary + the matrix at the en
     std::fprintf(h, "S rec=%d fc=%u rand=%llu frame_end objSlot=%d object=%s pickupSlot=%d pickupType=%d model=%d areaCode=%d currArea=%d preRenderCalls=%d doPickUpEffectsCalls=%d invisibleExits=%d\n", rec, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), slot, o ? "yes" : "no", pk,
         pk >= 0 ? (int)CPickups::aPickUps[(size_t)pk].m_nPickupType : -1, o ? (int)o->m_nModelIndex : -1, o ? (int)(uint8)o->GetAreaCode() : -1, (int)CGame::currArea, pre, eff, skip);
     if (o) BootLog13Pick(o, "frame_end", nullptr);
+}
+// BOOTLOG14 item 5 (log only, off by default). NOTSA_BOOTLOG_CRIME14=<file> (window NOTSA_BOOTLOG_CRIME14_REC=lo-hi, default 1840-1870): crime reports.
+//   `<kind> seq rec fc rand ... | before` at entry and `e seq ... | after` at exit; wl = player WantedLevel, chaos = m_ChaosLevel, mul = m_Multiplier, q = queued crimes of the player's wanted data.
+//   K = CCrime::ReportCrime (type, victim entity pool+slot+model, offender ped slot/model/isPlayer, offender pos), R = CWanted::RegisterCrime, I = CWanted::RegisterCrime_Immediately (type, id key, pos, queue before / after),
+//   N = CWanted::ReportCrimeNow (type, pos). Pure queries only.
+static FILE* Crime14File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CRIME14", f, init); }
+static bool Crime14Win() {
+    static int lo = 1840, hi = 1870; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_CRIME14_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!Crime14File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
+}
+static void Crime14Ent(char* b, size_t n, const CEntity* e) {
+    if (!e) { std::snprintf(b, n, "null"); return; }
+    const char* k = "other"; int slot = -1;
+    if (e->GetIsTypePed()) { k = "ped"; slot = (int)GetPedPool()->GetIndex(const_cast<CPed*>(static_cast<const CPed*>(e))); }
+    else if (e->GetIsTypeVehicle()) { k = "veh"; slot = (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(static_cast<const CVehicle*>(e))); }
+    else if (e->GetIsTypeObject()) { k = "obj"; slot = (int)GetObjectPool()->GetIndex(const_cast<CObject*>(static_cast<const CObject*>(e))); }
+    std::snprintf(b, n, "%s slot=%d model=%d type=%d", k, slot, (int)e->m_nModelIndex, (int)e->GetType());
+}
+static void Crime14State(char* b, size_t n, const void* wanted) {
+    CWanted* pw = FindPlayerWanted(); int q = 0;
+    if (pw) for (auto& c : pw->m_CrimesBeingQd) { if (c.m_nCrimeType != CRIME_NONE) q++; }
+    std::snprintf(b, n, "wl=%d chaos=%d mul=%08x q=%d%s", pw ? (int)pw->GetWantedLevel() : -1, pw ? (int)pw->m_ChaosLevel : -1, pw ? std::bit_cast<uint32_t>(pw->m_Multiplier) : 0u, q, wanted && wanted != pw ? " (non-player wanted)" : "");
+}
+static void Crime14Queue(FILE* h) {
+    CWanted* pw = FindPlayerWanted(); if (!pw) return; std::fprintf(h, " queue[");
+    for (int i = 0; i < 16; i++) { auto& c = pw->m_CrimesBeingQd[i]; if (c.m_nCrimeType != CRIME_NONE) std::fprintf(h, "%d:%d/%08x/rep%d ", i, (int)c.m_nCrimeType, (unsigned)c.m_nCrimeId, (int)c.m_bAlreadyReported); }
+    std::fprintf(h, "]");
+}
+int BootLog14Begin(char kind, int type, const void* victim, const void* by, float x, float y, float z, unsigned id, int flag, const void* wanted) {
+    if (!Crime14Win()) return -1;
+    static int s_seq = 0; const int seq = ++s_seq; FILE* h = Crime14File();
+    char vb[96], ob[96], st[200], stk[600]; Crime14Ent(vb, sizeof vb, static_cast<const CEntity*>(victim)); Crime14Ent(ob, sizeof ob, static_cast<const CEntity*>(by)); Crime14State(st, sizeof st, wanted); Sq11Stack(stk, sizeof stk, 1);
+    const CPed* bp = static_cast<const CPed*>(by);
+    std::fprintf(h, "%c seq=%d rec=%d fc=%u rand=%llu crime=%d victim[%s] offender[%s player=%d] pos=%08x/%.9g,%08x/%.9g,%08x/%.9g id=%08x flag=%d | before %s chain=%s", kind, seq, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), type, vb, ob, bp ? (int)bp->IsPlayer() : -1,
+        std::bit_cast<uint32_t>(x), (double)x, std::bit_cast<uint32_t>(y), (double)y, std::bit_cast<uint32_t>(z), (double)z, id, flag, st, stk);
+    if (kind == 'R' || kind == 'I') Crime14Queue(h);
+    std::fputc('\n', h); std::fflush(h); return seq;
+}
+void BootLog14End(int seq, char kind) {
+    if (seq < 0) return; FILE* h = Crime14File(); if (!h) return;
+    char st[200]; Crime14State(st, sizeof st, nullptr);
+    std::fprintf(h, "e seq=%d kind=%c rec=%d rand=%llu | after %s", seq, kind, LoadLogRecFrame(), (unsigned long long)RandCount(), st);
+    if (kind == 'R' || kind == 'I') Crime14Queue(h);
+    std::fputc('\n', h); std::fflush(h);
 }
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();

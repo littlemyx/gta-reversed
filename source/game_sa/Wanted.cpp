@@ -7,6 +7,9 @@
 #include "StdInc.h"
 
 #include "Wanted.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CWanted::InjectHooks() {
     RH_ScopedClass(CWanted);
@@ -284,6 +287,9 @@ bool CWanted::AddCrimeToQ(eCrimeType crimeType, uint32 crimeId, const CVector& p
 
 // 0x562120
 void CWanted::ReportCrimeNow(eCrimeType crimeType, const CVector& posn, bool bPoliceDontReallyCare) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog14Scope sh14Scope('N', (int)crimeType, nullptr, nullptr, posn.x, posn.y, posn.z, 0u, (int)bPoliceDontReallyCare, this); // BOOTLOG14 (log only)
+#endif
     if (CCheat::IsActive(CHEAT_I_DO_AS_I_PLEASE)) {
         return;
     }
@@ -403,11 +409,17 @@ void CWanted::UpdateEachFrame() {
 
 // 0x562410
 void CWanted::RegisterCrime(eCrimeType crimeType, const CVector& posn, uint32 IDKey, bool bPoliceDontReallyCare) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog14Scope sh14Scope('R', (int)crimeType, nullptr, nullptr, posn.x, posn.y, posn.z, (unsigned)IDKey, (int)bPoliceDontReallyCare, this); // BOOTLOG14 (log only)
+#endif
     AddCrimeToQ(crimeType, IDKey, posn, false, bPoliceDontReallyCare);
 }
 
 // 0x562430
 void CWanted::RegisterCrime_Immediately(eCrimeType crimeType, const CVector& posn, uint32 IDKey, bool bPoliceDontReallyCare) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog14Scope sh14Scope('I', (int)crimeType, nullptr, nullptr, posn.x, posn.y, posn.z, (unsigned)IDKey, (int)bPoliceDontReallyCare, this); // BOOTLOG14 (log only)
+#endif
     if (!AddCrimeToQ(crimeType, IDKey, posn, true, bPoliceDontReallyCare)) {
         ReportCrimeNow(crimeType, posn, bPoliceDontReallyCare);
     }

@@ -95,6 +95,11 @@ void BootLog19SeekPos(const void* ped, const void* task, float x, float y, float
 void BootLog19SeekSub(const void* ped, const void* task, int type); //!< CTaskComplexSeekEntity::CreateSubTask(type)
 void BootLog19Sector(int sx, int sy); //!< CRenderer::ScanSectorList entry
 void BootLog19Frame();
+//! BOOTLOG21 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_B21=<file> (+ _REC=lo-hi of recorded frames, default 1034-1038; _SECTOR=x,y overrides the target sector):
+//! S / P rows = CRenderer::ScanWorld camera + the 5 frustum points (world and sector units), V row = the sectors ScanSectorList is entered for (visit order) and whether the target sector (default: sector of object pool slot NOTSA_BOOTLOG_OBJ19_SLOT) is among them.
+void BootLog21Scan(const void* points2d, const void* frustumPoints);
+void BootLog21Sector(int sx, int sy);
+void BootLog21ScanEnd();
 //! BOOTLOG20 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_AUD20=<file> (+ _REC=lo-hi, default 966-970): B/E rows = scope around CProjectileInfo::AddProjectile and CWeapon::FireProjectile (entry / exit with rand counts),
 //! P rows = branch points (tag + source line), A rows = audio state at CAEGlobalWeaponAudioEntity::ProjectileFire (bank loader state for the bank / slot about to be ensured).
 struct BootLog20Scope {

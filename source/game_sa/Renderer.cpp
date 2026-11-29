@@ -1105,6 +1105,7 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10Sector(sectorX, sectorY);
     notsa::rr::BootLog19Sector(sectorX, sectorY); // BOOTLOG19: only the real ScanSectorList entry
+    notsa::rr::BootLog21Sector(sectorX, sectorY);
 #endif
     bool bRequestModel = false;
     float fDistanceX = CWorld::GetSectorPosX(sectorX) - ms_vecCameraPosition.x;
@@ -1452,7 +1453,13 @@ void CRenderer::ScanWorld() {
         { CWorld::GetSectorfX(frustumPoints[9].x),  CWorld::GetSectorfY(frustumPoints[9].y)  },
         { CWorld::GetSectorfX(frustumPoints[10].x), CWorld::GetSectorfY(frustumPoints[10].y) },
     };
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog21Scan(points, frustumPoints);
+#endif
     CWorldScan::ScanWorld(points, (int)std::size(points), ScanSectorList);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog21ScanEnd();
+#endif
 
     points[0].x = CWorld::GetLodSectorfX(frustumPoints[0].x);
     points[0].y = CWorld::GetLodSectorfY(frustumPoints[0].y);

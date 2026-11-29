@@ -2185,6 +2185,38 @@ void BootLog19Frame() {
         std::fflush(h);
     }
 }
+// BOOTLOG21 (log only, off by default). See statehash.h.
+static FILE* B21File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_B21", f, init); }
+static bool B21Win() {
+    static int lo = 1034, hi = 1038; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_B21_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!B21File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
+}
+static std::vector<std::pair<int, int>> g_b21sec; static bool g_b21scan = false;
+void BootLog21Scan(const void* pts, const void* frustum) {
+    g_b21scan = false; if (!B21Win()) return;
+    const auto* p = static_cast<const CVector2D*>(pts); const auto* f = static_cast<const CVector*>(frustum); FILE* h = B21File();
+    const auto cp = TheCamera.GetPosition(); const auto fw = TheCamera.m_mCameraMatrix.GetForward(); const auto* cam = TheCamera.m_pRwCamera;
+    std::fprintf(h, "S rec=%d fc=%u rand=%llu camPos=%s,%s,%s camFwd=%s,%s,%s heading=%s rendererCamPos=%s,%s,%s farPlane=%s viewWindow=%s,%s currArea=%d inTheSky=%d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(),
+        BootLog13F(cp.x), BootLog13F(cp.y), BootLog13F(cp.z), BootLog13F(fw.x), BootLog13F(fw.y), BootLog13F(fw.z), BootLog13F(CRenderer::ms_fCameraHeading),
+        BootLog13F(CRenderer::ms_vecCameraPosition.x), BootLog13F(CRenderer::ms_vecCameraPosition.y), BootLog13F(CRenderer::ms_vecCameraPosition.z), BootLog13F(cam->farPlane), BootLog13F(cam->viewWindow.x), BootLog13F(cam->viewWindow.y), (int)CGame::currArea, (int)CRenderer::ms_bInTheSky);
+    static const int idx[5] = { 0, 5, 6, 9, 10 };
+    for (int i = 0; i < 5; i++) std::fprintf(h, "P i=%d world(frustum[%d])=%s,%s,%s sector=%s,%s\n", i, idx[i], BootLog13F(f[idx[i]].x), BootLog13F(f[idx[i]].y), BootLog13F(f[idx[i]].z), BootLog13F(p[i].x), BootLog13F(p[i].y));
+    std::fflush(h); g_b21sec.clear(); g_b21scan = true;
+}
+void BootLog21Sector(int sx, int sy) { if (g_b21scan) g_b21sec.emplace_back(sx, sy); }
+void BootLog21ScanEnd() {
+    if (!g_b21scan) return; g_b21scan = false; FILE* h = B21File(); if (!h) return;
+    int tx = 26, ty = 74; bool fromObj = false;
+    if (const char* e = std::getenv("NOTSA_BOOTLOG_B21_SECTOR")) std::sscanf(e, "%d,%d", &tx, &ty);
+    else if (CObject* o = O19Obj()) { const auto p = o->GetPosition(); tx = CWorld::GetSectorX(p.x); ty = CWorld::GetSectorY(p.y); fromObj = true; }
+    int hit = 0, hitRep = 0; for (const auto& s : g_b21sec) { if (s.first == tx && s.second == ty) hit++; if (O19Rep(s.first) == O19Rep(tx) && O19Rep(s.second) == O19Rep(ty)) hitRep++; }
+    int minx = 9999, maxx = -9999, miny = 9999, maxy = -9999; for (const auto& s : g_b21sec) { minx = std::min(minx, s.first); maxx = std::max(maxx, s.first); miny = std::min(miny, s.second); maxy = std::max(maxy, s.second); }
+    std::fprintf(h, "V rec=%d fc=%u rand=%llu sectorsEntered=%d bbox=x%d..%d,y%d..%d targetSector=%d,%d (%s) targetScanned=%d sameRepeatSectorScanned=%d (repeat %d,%d) list:", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)g_b21sec.size(),
+        minx, maxx, miny, maxy, tx, ty, fromObj ? "object slot" : "env/default", hit, hitRep, O19Rep(tx), O19Rep(ty));
+    for (const auto& s : g_b21sec) std::fprintf(h, " %d,%d", s.first, s.second);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // NOTSA_BOOTLOG_CUT18=<file> (boot frames NOTSA_BOOTLOG_CUT18_FC=lo-hi, default 365-480, before rr_start): Z rows = every CObject with a clump seen by CRenderer::ScanSectorList (these come from the repeat-sector object list):
 //   pool slot, model, objType (4 = cutscene), position, area code, the visibility result with the Renderer.cpp line of the return that produced it, and the inputs of the RENDERER_STREAMME branch;
 //   C / O rows = once per CRenderer::ScanWorld, every cutscene object (CCutsceneMgr::ms_pCutsceneObjects) with its sector and whether it is in a repeat sector's object list.
@@ -2212,10 +2244,10 @@ void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestMode
         auto* e19 = const_cast<CEntity*>(static_cast<const CEntity*>(entity)); const auto p19 = e19->GetPosition(); FILE* h = O19File(); auto* mi = CModelInfo::GetModelInfo(e19->m_nModelIndex);
         const float dx = p19.x - CRenderer::ms_vecCameraPosition.x, dy = p19.y - CRenderer::ms_vecCameraPosition.y;
         G19Pre(h, "Z", "ScanSectorList:visibility");
-        std::fprintf(h, "scanSector=%d,%d objectSector=%d,%d slot=%d model=%d vis=%s(%d) site=Renderer.cpp:%d addedToRenderList=%d modelState=%d->%d modelRw=%d entRw=%d isVisible=%d onScreen=%d dontStream=%d streamingDontDelete=%d isPickup=%d area=%d currArea=%d inCurrentArea=%d drawDist=%s dist2d=%s fDistance=%s bRequestModel=%d\n",
+        std::fprintf(h, "scanSector=%d,%d objectSector=%d,%d slot=%d model=%d vis=%s(%d) site=Renderer.cpp:%d addedToRenderList=%d modelState=%d->%d modelRw=%d entRw=%d isVisible=%d onScreen=%d dontStream=%d streamingDontDelete=%d isPickup=%d area=%d currArea=%d inCurrentArea=%d drawDist=%s dist2d=%s fDistance=%s bRequestModel=%d offscreen=%d\n",
             g_o19sx, g_o19sy, (int)CWorld::GetSectorX(p19.x), (int)CWorld::GetSectorY(p19.y), O19Slot(), (int)e19->m_nModelIndex, vis == 0 ? "INVISIBLE" : vis == 1 ? "VISIBLE" : vis == 2 ? "CULLED" : vis == 3 ? "STREAMME" : "?", vis, g_c18site, (int)(vis == 1), before, (int)CStreaming::GetInfo(e19->m_nModelIndex).m_LoadState,
             (int)(mi->GetRwObject() != nullptr), (int)(e19->GetRwObject() != nullptr), (int)e19->GetIsVisible(), (int)e19->GetIsOnScreen(), (int)e19->m_bDontStream, (int)e19->m_bStreamingDontDelete, (int)static_cast<const CObject*>(e19)->objectFlags.bIsPickup,
-            (int)(uint8)e19->GetAreaCode(), (int)CGame::currArea, (int)e19->IsInCurrentArea(), BootLog13F(mi->m_fDrawDistance), BootLog13F(std::sqrt(dx * dx + dy * dy)), BootLog13F(fDistance), (int)bRequestModel);
+            (int)(uint8)e19->GetAreaCode(), (int)CGame::currArea, (int)e19->IsInCurrentArea(), BootLog13F(mi->m_fDrawDistance), BootLog13F(std::sqrt(dx * dx + dy * dy)), BootLog13F(fDistance), (int)bRequestModel, (int)e19->m_bOffscreen);
         std::fflush(h);
     }
     if (!C18Win()) return;

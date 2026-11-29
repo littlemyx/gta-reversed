@@ -1945,6 +1945,104 @@ void BootLog15ObjAll(const char* tag) {
     if (!Obj15Win()) return;
     if (auto* op = GetObjectPool()) { for (size_t i = 0, sz = (size_t)op->GetSize(); i < sz; i++) { if (auto* o = op->GetAt(i)) BootLog15Obj(o, tag); } }
 }
+// BOOTLOG18 (log only, off by default, pure queries). NOTSA_BOOTLOG_PLAYER18=<file>, recorded frames NOTSA_BOOTLOG_PLAYER18_REC=lo-hi (default 1494-1497):
+//   `rec fc rand P first=0|1 chg=0|1 prev=[previous poll tag] now=[tag] old=x,y,z,rot new=x,y,z,rot ...`; a row is written for the first poll of a recorded frame and whenever the player ped position or m_fCurrentRotation changed since the previous poll.
+//   Poll points: every SH10_MARK stage boundary of CGame::Process, after every script command (tag `cmd NAME op=0xNNNN ip=0xNN`), around ProcessControl / ProcessCollision / ProcessShift of every moving entity and between the passes of CWorld::Process.
+//   S rows = CPlaceable::SetPosn on the player ped (old/new position, caller chain).
+static FILE* P18File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PLAYER18", f, init); }
+static bool P18Win() {
+    static int lo = 1494, hi = 1497; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_PLAYER18_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!P18File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
+}
+static uint32_t g_p18last[4]; static bool g_p18have = false; static int g_p18rec = -999; static char g_p18prev[160] = "start";
+static struct { const CRunningScript* s = nullptr; unsigned op = 0; long ip = -1; } g_p18cmd;
+void BootLog18Poll(const char* tag) {
+    if (!P18Win()) return;
+    auto* ped = FindPlayerPed(0); if (!ped) return;
+    const CVector p = ped->GetPosition();
+    const uint32_t cur[4] = { std::bit_cast<uint32_t>(p.x), std::bit_cast<uint32_t>(p.y), std::bit_cast<uint32_t>(p.z), std::bit_cast<uint32_t>(ped->m_fCurrentRotation) };
+    const int rec = LoadLogRecFrame();
+    const bool first = rec != g_p18rec, chg = g_p18have && std::memcmp(cur, g_p18last, sizeof cur) != 0;
+    if (first || chg) {
+        std::fprintf(P18File(), "%d %u %llu P first=%d chg=%d prev=[%s] now=[%s] old=%08x,%08x,%08x,%08x new=%08x,%08x,%08x,%08x newf=%.9g,%.9g,%.9g,rot %.9g mv=%.9g,%.9g,%.9g status=%d\n", rec, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)first, (int)chg, g_p18prev, tag,
+            g_p18last[0], g_p18last[1], g_p18last[2], g_p18last[3], cur[0], cur[1], cur[2], cur[3], p.x, p.y, p.z, ped->m_fCurrentRotation, ped->m_vecMoveSpeed.x, ped->m_vecMoveSpeed.y, ped->m_vecMoveSpeed.z, (int)ped->GetStatus());
+        std::fflush(P18File());
+    }
+    std::memcpy(g_p18last, cur, sizeof cur); g_p18have = true; g_p18rec = rec; std::snprintf(g_p18prev, sizeof g_p18prev, "%s", tag);
+}
+void BootLog18Ent(const void* entity, const char* what) {
+    if (!P18Win() || !entity) return;
+    const auto* en = static_cast<const CEntity*>(entity);
+    int slot = -1; const char* k = "other";
+    if (en->GetIsTypePed()) { k = "ped"; slot = (int)GetPedPool()->GetIndex(const_cast<CPed*>(en->AsPed())); }
+    else if (en->GetIsTypeVehicle()) { k = "veh"; slot = (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(en->AsVehicle())); }
+    else if (en->GetIsTypeObject()) { k = "obj"; slot = (int)GetObjectPool()->GetIndex(const_cast<CObject*>(static_cast<const CObject*>(en))); }
+    char b[160]; std::snprintf(b, sizeof b, "%s %s slot=%d model=%d", what, k, slot, (int)en->m_nModelIndex);
+    BootLog18Poll(b);
+}
+void BootLog18CmdBegin(const void* script, unsigned op) {
+    if (!P18Win()) return;
+    const auto* s = static_cast<const CRunningScript*>(script); g_p18cmd = { s, op, (long)(s->m_IP - s->m_BaseIP) };
+}
+void BootLog18CmdEnd() {
+    if (!P18Win() || !g_p18cmd.s) return;
+    char b[160]; std::snprintf(b, sizeof b, "cmd %.8s op=0x%X ip=0x%lx", g_p18cmd.s->m_szName, g_p18cmd.op, g_p18cmd.ip);
+    g_p18cmd = {}; BootLog18Poll(b);
+}
+void BootLog18SetPosn(const void* placeable, float x, float y, float z) {
+    if (!P18Win()) return;
+    auto* ped = FindPlayerPed(0); if (!ped || static_cast<const CPlaceable*>(ped) != static_cast<const CPlaceable*>(placeable)) return;
+    char st[500]; BootStack(st, sizeof st, 1); const CVector o = ped->GetPosition();
+    std::fprintf(P18File(), "%d %u %llu S SetPosn old=%.9g,%.9g,%.9g new=%.9g,%.9g,%.9g lastPoll=[%s] cmd=%s chain=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), o.x, o.y, o.z, x, y, z, g_p18prev,
+        g_p18cmd.s ? g_p18cmd.s->m_szName : "-", st);
+    std::fflush(P18File());
+}
+// NOTSA_BOOTLOG_CUT18=<file> (boot frames NOTSA_BOOTLOG_CUT18_FC=lo-hi, default 365-480, before rr_start): Z rows = every CObject with a clump seen by CRenderer::ScanSectorList (these come from the repeat-sector object list):
+//   pool slot, model, objType (4 = cutscene), position, area code, the visibility result with the Renderer.cpp line of the return that produced it, and the inputs of the RENDERER_STREAMME branch;
+//   C / O rows = once per CRenderer::ScanWorld, every cutscene object (CCutsceneMgr::ms_pCutsceneObjects) with its sector and whether it is in a repeat sector's object list.
+static FILE* C18File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CUT18", f, init); }
+static bool C18Win() {
+    static unsigned lo = 365, hi = 480; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_CUT18_FC")) std::sscanf(e, "%u-%u", &lo, &hi); }
+    if (!C18File() || g_recording) return false; const unsigned fc = CTimer::GetFrameCounter(); return fc >= lo && fc <= hi;
+}
+static int g_c18site = 0;
+void BootLog18Site(int line) { g_c18site = line; }
+static bool C18IsClumpObject(const CEntity* e) { return e->GetIsTypeObject() && e->GetRwObject() && RwObjectGetType(e->GetRwObject()) == rpCLUMP; }
+int BootLog18ScanBegin(const void* entity, int, int) {
+    if (!C18Win()) return -1;
+    const auto* e = static_cast<const CEntity*>(entity); if (!C18IsClumpObject(e)) return -1;
+    g_c18site = 0; return (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState;
+}
+static const char* C18VisName(int v) { return v == 0 ? "INVISIBLE" : v == 1 ? "VISIBLE" : v == 2 ? "CULLED" : v == 3 ? "STREAMME" : "?"; }
+void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel) {
+    if (before < 0 || !C18Win()) return;
+    auto* e = const_cast<CEntity*>(static_cast<const CEntity*>(entity)); auto* o = static_cast<CObject*>(e);
+    const auto p = e->GetPosition(); auto* mi = CModelInfo::GetModelInfo(e->m_nModelIndex);
+    char nm[96]; Sh12Name((int)e->m_nModelIndex, nm, sizeof nm);
+    const float dx = p.x - CRenderer::ms_vecCameraPosition.x, dy = p.y - CRenderer::ms_vecCameraPosition.y;
+    std::fprintf(C18File(), "Z fc=%u rand=%llu slot=%d model=%d %s objType=%d pos=%.9g,%.9g,%.9g area=%d currArea=%d inCurrentArea=%d vis=%s(%d) site=Renderer.cpp:%d modelState=%d->%d modelInfoType=%d modelRw=%d entRw=%d dontStream=%d streamingDontDelete=%d isVisible=%d onScreen=%d bIsStatic=%d drawDist=%.9g dist2d=%.9g | streamme-branch inputs: disableStreaming=%d inTheSky=%d bRequestModel=%d numModelsRequested=%d\n",
+        (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)GetObjectPool()->GetIndex(o), (int)e->m_nModelIndex, nm, (int)o->m_nObjectType, p.x, p.y, p.z, (int)(uint8)e->GetAreaCode(), (int)CGame::currArea, (int)e->IsInCurrentArea(), C18VisName(vis), vis, g_c18site,
+        before, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, (int)mi->GetModelType(), (int)(mi->GetRwObject() != nullptr), (int)(e->GetRwObject() != nullptr), (int)e->m_bDontStream, (int)e->m_bStreamingDontDelete, (int)e->GetIsVisible(), (int)e->GetIsOnScreen(), (int)e->m_bIsStatic,
+        mi->m_fDrawDistance, std::sqrt(dx * dx + dy * dy), (int)CStreaming::ms_disableStreaming, (int)CRenderer::ms_bInTheSky, (int)bRequestModel, (int)CStreaming::ms_numModelsRequested);
+    std::fflush(C18File());
+}
+void BootLog18CsFrame() {
+    if (!C18Win()) return;
+    FILE* h = C18File(); const int n = (int)CCutsceneMgr::ms_numCutsceneObjs;
+    std::fprintf(h, "C fc=%u rand=%llu csRunning=%d csProcessing=%d numCutsceneObjs=%d currArea=%d\n", (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)CCutsceneMgr::ms_running, (int)CCutsceneMgr::IsCutsceneProcessing(), n, (int)CGame::currArea);
+    for (int i = 0; i < n && i < (int)CCutsceneMgr::ms_pCutsceneObjects.size(); i++) {
+        auto* o = CCutsceneMgr::ms_pCutsceneObjects[i]; if (!o) continue;
+        const auto p = o->GetPosition(); const int sx = (int)CWorld::GetSectorX(p.x), sy = (int)CWorld::GetSectorY(p.y);
+        bool inList = false; int fx = -1, fy = -1;
+        for (int y = 0; y < (int)MAX_REPEAT_SECTORS_Y && !inList; y++) for (int x = 0; x < (int)MAX_REPEAT_SECTORS_X && !inList; x++) { for (auto* q : CWorld::GetRepeatSector(x, y).Objects) { if (q == o) { inList = true; fx = x; fy = y; break; } } }
+        char nm[96]; Sh12Name((int)o->m_nModelIndex, nm, sizeof nm);
+        std::fprintf(h, "O fc=%u i=%d slot=%d model=%d %s pos=%.9g,%.9g,%.9g sector=%d,%d inRepeatObjectList=%d repeatXY=%d,%d area=%d clump=%d modelLoaded=%d dontStream=%d streamingDontDelete=%d isVisible=%d usesCollision=%d isStatic=%d\n", (unsigned)CTimer::GetFrameCounter(), i, (int)GetObjectPool()->GetIndex(o), (int)o->m_nModelIndex, nm, p.x, p.y, p.z, sx, sy, (int)inList, fx, fy,
+            (int)(uint8)o->GetAreaCode(), (int)(o->GetRwObject() != nullptr), (int)CStreaming::GetInfo(o->m_nModelIndex).IsLoaded(), (int)o->m_bDontStream, (int)o->m_bStreamingDontDelete, (int)o->GetIsVisible(), (int)o->GetUsesCollision(), (int)o->m_bIsStatic);
+    }
+    std::fflush(h);
+}
 void BootLogRow(char kind) {
     static FILE* f = [] { const char* p = std::getenv("NOTSA_SH_BOOTLOG"); FILE* h = p && p[0] ? std::fopen(p, "w") : nullptr; if (h) { std::fprintf(h, "# kind(F frame end|S rr_start) fc x y z xbits ybits zbits ts tsbits ms msNonClipped randCount virtualMs | F rows start at the first OnFrame where `until:control` holds\n"); } return h; }();
     static bool s_latched = false;

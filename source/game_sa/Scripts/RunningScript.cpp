@@ -1815,7 +1815,8 @@ OpcodeResult CRunningScript::ProcessOneCommand() {
     m_NotFlag = op.NotFlag;
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog11Cmd(this, (unsigned)op.Command, true);
-    const notsa::ScopeGuard sq11Guard{ [this]() { notsa::rr::BootLog11Cmd(this, 0, false); } };
+    notsa::rr::BootLog18CmdBegin(this, (unsigned)op.Command);
+    const notsa::ScopeGuard sq11Guard{ [this]() { notsa::rr::BootLog11Cmd(this, 0, false); notsa::rr::BootLog18CmdEnd(); } };
 #endif
 
     if (const auto handler = CustomCommandHandlerOf((eScriptCommands)(op.Command))) {

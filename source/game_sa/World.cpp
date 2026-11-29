@@ -2270,10 +2270,12 @@ void CWorld::Process() {
                     SH_VMX("pre_processcontrol", "post_processcontrol", entity);
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog15Obj(entity, "B");
+                    notsa::rr::BootLog18Ent(entity, "ProcessControl before");
 #endif
                     entity->ProcessControl();
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog15Obj(entity, "A");
+                    notsa::rr::BootLog18Ent(entity, "ProcessControl after");
 #endif
                 }
                 if (entity->GetIsStatic()) {
@@ -2284,10 +2286,12 @@ void CWorld::Process() {
 
 #ifdef NOTSA_STATEHASH
         notsa::rr::Probe("pre_control");
+        notsa::rr::BootLog18Poll("W:pre_control");
 #endif
         IterateMovingList(DoProcessMovingEntity);
 #ifdef NOTSA_STATEHASH
         notsa::rr::Probe("post_control1");
+        notsa::rr::BootLog18Poll("W:post_control1");
 #endif
         bForceProcessControl = true;
         IterateMovingList([&](CEntity* entity) {
@@ -2299,6 +2303,7 @@ void CWorld::Process() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::Probe("post_control2");
+    notsa::rr::BootLog18Poll("W:post_control2");
 #endif
 
     for (auto* const obj : ms_listObjectsWithControlCode) {
@@ -2331,9 +2336,15 @@ void CWorld::Process() {
                 notsa::rr::BootLog15Obj(entity, entity->GetIsInSafePosition() ? "K_safe" : "K");
 #endif
                 if (!entity->GetIsInSafePosition()) {
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog18Ent(entity, "ProcessCollision before");
+#endif
                     entity->ProcessCollision();
                     entity->UpdateRwMatrix();
                     entity->UpdateRwFrame();
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog18Ent(entity, "ProcessCollision after");
+#endif
                     SH12_SAFE("ent_after_processcollision", entity);
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog15Obj(entity, "k");
@@ -2352,6 +2363,7 @@ void CWorld::Process() {
             SH12_SAFEALL("after_coll0");
 #ifdef NOTSA_STATEHASH
             notsa::rr::Probe("coll0");
+            notsa::rr::BootLog18Poll("W:coll0");
 #endif
             bNoMoreCollisionTorque = true;
 
@@ -2362,6 +2374,7 @@ void CWorld::Process() {
                 SH12_SAFEALL(i == 0 ? "after_coll1" : i == 1 ? "after_coll2" : i == 2 ? "after_coll3" : "after_coll4");
 #ifdef NOTSA_STATEHASH
                 notsa::rr::Probe(i == 0 ? "coll1" : i == 1 ? "coll2" : i == 2 ? "coll3" : "coll4");
+                notsa::rr::BootLog18Poll(i == 0 ? "W:coll1" : i == 1 ? "W:coll2" : i == 2 ? "W:coll3" : "W:coll4");
 #endif
             }
 

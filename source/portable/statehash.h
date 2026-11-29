@@ -76,6 +76,17 @@ void BootLogProc(const void* entity);
 //! BOOTLOG15 (NOTSA_BOOTLOG_OBJ15): live row of an object of interest (model 1385 / 3053, object slot 112) at a CWorld::Process stage
 void BootLog15Obj(const void* entity, const char* tag);
 void BootLog15ObjAll(const char* tag); //!< the same for every object of the object pool
+//! BOOTLOG18 (log only, off by default). NOTSA_BOOTLOG_PLAYER18=<file> (+ NOTSA_BOOTLOG_PLAYER18_REC=lo-hi, default 1494-1497): the player ped position / heading is sampled at every poll point; a row is written when it changed since the previous sample
+void BootLog18Poll(const char* tag);
+void BootLog18Ent(const void* entity, const char* what); //!< poll with the entity (kind, pool slot, model) in the tag
+void BootLog18CmdBegin(const void* script, unsigned op);
+void BootLog18CmdEnd();
+void BootLog18SetPosn(const void* placeable, float x, float y, float z); //!< CPlaceable::SetPosn on the player ped: row with the caller chain
+//! BOOTLOG18 NOTSA_BOOTLOG_CUT18=<file> (+ NOTSA_BOOTLOG_CUT18_FC=lo-hi boot frames, default 365-480): CRenderer::ScanSectorList rows for CObjects that have a clump, and one row per cutscene object per CRenderer::ScanWorld
+void BootLog18Site(int line);
+int BootLog18ScanBegin(const void* entity, int sectorX, int sectorY); //!< -1 = not logged, else the load state of the model before the visibility test
+void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel);
+void BootLog18CsFrame();
 void BootLogStream(int modelId, int flags);
 //! BOOTLOG3 (NOTSA_BOOTLOG_LS2): kind Y = CPhysical ctor, Q = RequestModel, V = ConvertBufferToObject
 void BootLogLs2(char kind, int id, int flags);

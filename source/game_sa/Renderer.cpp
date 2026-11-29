@@ -13,6 +13,9 @@
 #include "Occlusion.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#define BL18_RET(v) (notsa::rr::BootLog18Site(__LINE__), (v)) // BOOTLOG18: remembers the line of the return that produced the visibility result
+#else
+#define BL18_RET(v) (v)
 #endif
 #include "PostEffects.h"
 #include "Shadows.h"
@@ -778,7 +781,7 @@ bool CRenderer::SetupLightingForEntity(CPhysical* entity) {
 int32 CRenderer::SetupMapEntityVisibility(CEntity* entity, CBaseModelInfo* baseModelInfo, float fDistance, bool bIsTimeInRange) {
     if (!entity->m_bTunnelTransition) {
         if (!ms_bRenderTunnels && entity->m_bTunnel || (!ms_bRenderOutsideTunnels && !entity->m_bTunnel)) {
-            return RENDERER_INVISIBLE;
+            return BL18_RET(RENDERER_INVISIBLE);
         }
     }
 
@@ -803,50 +806,50 @@ int32 CRenderer::SetupMapEntityVisibility(CEntity* entity, CBaseModelInfo* baseM
             fFadingDistance + fDistance - MAX_FADING_DISTANCE < fDrawDistanceRadius)
         {
             AddToLodRenderList(entity, fDistance);
-            return RENDERER_STREAMME;
+            return BL18_RET(RENDERER_STREAMME);
         }
     }
 
     if (!baseModelInfo->GetRwObject() || !(fFadingDistance + fDistance - MAX_FADING_DISTANCE < fDrawDistanceRadius)) { // 0x554080: `jp` also for NaN
         if (entity->m_bDontStream)
-            return RENDERER_INVISIBLE;
+            return BL18_RET(RENDERER_INVISIBLE);
         if (baseModelInfo->GetRwObject() && fDistance - MAX_FADING_DISTANCE < fDrawDistanceRadius) {
             if (!entity->GetRwObject()) {
                 entity->CreateRwObject();
                 if (!entity->GetRwObject())
-                    return RENDERER_INVISIBLE;
+                    return BL18_RET(RENDERER_INVISIBLE);
             }
             if (!entity->GetIsVisible())
-                return RENDERER_INVISIBLE;
+                return BL18_RET(RENDERER_INVISIBLE);
             if (!entity->GetIsOnScreen() || entity->IsEntityOccluded()) {
                 if (!baseModelInfo->HasBeenPreRendered()) {
                     baseModelInfo->m_nAlpha = 255;
                 }
                 baseModelInfo->SetHasBeenPreRendered(false);
-                return RENDERER_INVISIBLE;
+                return BL18_RET(RENDERER_INVISIBLE);
             }
             entity->m_bDistanceFade = true;
             if (entity->GetLod() && entity->GetLod()->GetNumLodChildren() > 1u)
                 AddToLodRenderList(entity, fDistance);
             else
                 AddEntityToRenderList(entity, fDistance);
-            return RENDERER_INVISIBLE;
+            return BL18_RET(RENDERER_INVISIBLE);
         }
         if (!(fDistance - MAX_STREAMING_DISTANCE < fDrawDistanceRadius) || !bIsTimeInRange || !entity->GetIsVisible()) // 0x5541F9: `jp` also for NaN
-            return RENDERER_INVISIBLE;
+            return BL18_RET(RENDERER_INVISIBLE);
         if (!entity->GetRwObject())
             entity->CreateRwObject();
-        return RENDERER_STREAMME;
+        return BL18_RET(RENDERER_STREAMME);
     }
 
     if (!entity->GetRwObject()) {
         entity->CreateRwObject();
         if (!entity->GetRwObject())
-            return RENDERER_INVISIBLE;
+            return BL18_RET(RENDERER_INVISIBLE);
     }
 
     if (!entity->GetIsVisible())
-        return RENDERER_INVISIBLE;
+        return BL18_RET(RENDERER_INVISIBLE);
 
     if (entity->GetIsOnScreen() && !entity->IsEntityOccluded()) {
         if (baseModelInfo->m_nAlpha == 255)
@@ -854,18 +857,18 @@ int32 CRenderer::SetupMapEntityVisibility(CEntity* entity, CBaseModelInfo* baseM
         else
             entity->m_bDistanceFade = true;
         if (!entity->GetLod())
-            return RENDERER_VISIBLE;
+            return BL18_RET(RENDERER_VISIBLE);
         if (baseModelInfo->m_nAlpha == 255)
             entity->GetLod()->AddLodChildrenRendered();
         if (entity->GetLod()->GetNumLodChildren() <= 1u)
-            return RENDERER_VISIBLE;
+            return BL18_RET(RENDERER_VISIBLE);
         AddToLodRenderList(entity, fDistance);
-        return RENDERER_INVISIBLE;
+        return BL18_RET(RENDERER_INVISIBLE);
     }
     if (!baseModelInfo->HasBeenPreRendered())
         baseModelInfo->m_nAlpha = 255;
     baseModelInfo->SetHasBeenPreRendered(false);
-    return RENDERER_CULLED;
+    return BL18_RET(RENDERER_CULLED);
 }
 
 // 0x554230
@@ -875,7 +878,7 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
     CBaseModelInfo* baseAtomicModelInfo = baseModelInfo->AsAtomicModelInfoPtr();
     if (entity->GetIsTypeVehicle() && !entity->m_bTunnelTransition) {
         if (!ms_bRenderTunnels && entity->m_bTunnel || !ms_bRenderOutsideTunnels && !entity->m_bTunnel)
-            return RENDERER_INVISIBLE;
+            return BL18_RET(RENDERER_INVISIBLE);
     }
 
     bool bIsTimeInRange = true;
@@ -889,25 +892,25 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
                 if (!vehicle->IsBike() || !(vehicle->AsBike()->bikeFlags.bWheelieForCamera))
                 {
                     if (dwDirectionWasLooking == 3)
-                        return RENDERER_CULLED;
+                        return BL18_RET(RENDERER_CULLED);
 
                     if (modelId == MODEL_RHINO || modelId == MODEL_COACH || TheCamera.m_bInATunnelAndABigVehicle)
-                        return RENDERER_CULLED;
+                        return BL18_RET(RENDERER_CULLED);
 
                     if (dwDirectionWasLooking) {
                         m_pFirstPersonVehicle = entity->AsVehicle();
-                        return RENDERER_CULLED;
+                        return BL18_RET(RENDERER_CULLED);
                     }
 
                     if (vehicle->m_pHandlingData->m_bNo1fpsLookBehind)
-                        return RENDERER_CULLED;
+                        return BL18_RET(RENDERER_CULLED);
 
                     if (!vehicle->IsBoat()
                         || modelId == MODEL_REEFER || modelId == MODEL_TROPIC || modelId == MODEL_PREDATOR
                         || modelId == MODEL_SKIMMER
                     ) {
                         m_pFirstPersonVehicle = entity->AsVehicle();
-                        return RENDERER_CULLED;
+                        return BL18_RET(RENDERER_CULLED);
                     }
                 }
             }
@@ -916,19 +919,19 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
                 || !entity->GetIsVisible() && (!CMirrors::TypeOfMirror || entity->m_nModelIndex)
                 || !entity->IsInCurrentArea() && entity->GetIsTypeVehicle()
             ) {
-                return RENDERER_INVISIBLE;
+                return BL18_RET(RENDERER_INVISIBLE);
             }
 
             if (!entity->GetIsOnScreen() || entity->IsEntityOccluded()) {
-                return RENDERER_CULLED;
+                return BL18_RET(RENDERER_CULLED);
             }
 
             if (entity->m_bDrawLast) { // exe 0x5543D6: `test ah, 0x40` on the flags dword = bit 14 = m_bDrawLast (not m_bWasPostponed, bit 6)
                 entity->m_bDistanceFade = false;
                 AddEntityToRenderList(entity, DistanceBetweenPoints(ms_vecCameraPosition, entity->GetPosition()));
-                return RENDERER_INVISIBLE;
+                return BL18_RET(RENDERER_INVISIBLE);
             }
-            return RENDERER_VISIBLE;
+            return BL18_RET(RENDERER_VISIBLE);
         }
     }
     else
@@ -948,7 +951,7 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
                 if (otherTimeModel == -1 || CModelInfo::GetModelInfo(otherTimeModel)->GetRwObject())
                 {
                     entity->DeleteRwObject();
-                    return RENDERER_INVISIBLE;
+                    return BL18_RET(RENDERER_INVISIBLE);
                 }
                 bIsTimeInRange = false;
             }
@@ -959,22 +962,22 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
             {
                 if (!entity->GetRwObject() || !entity->GetIsVisible() && (!CMirrors::TypeOfMirror || entity->m_nModelIndex))
                 {
-                    return RENDERER_INVISIBLE;
+                    return BL18_RET(RENDERER_INVISIBLE);
                 }
 
                 if (!entity->GetIsOnScreen() || entity->IsEntityOccluded())
                 {
-                    return RENDERER_CULLED;
+                    return BL18_RET(RENDERER_CULLED);
                 }
 
                 if (!entity->m_bDrawLast) // exe 0x554523: `test ah, 0x40` = bit 14 = m_bDrawLast
                 {
-                    return RENDERER_VISIBLE;
+                    return BL18_RET(RENDERER_VISIBLE);
                 }
 
                 CVisibilityPlugins::InsertEntityIntoSortedList(entity, (entity->GetPosition() - ms_vecCameraPosition).Magnitude());
                 entity->m_bDistanceFade = false;
-                return RENDERER_INVISIBLE;
+                return BL18_RET(RENDERER_INVISIBLE);
             }
         }
     }
@@ -997,7 +1000,7 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
         return SetupMapEntityVisibility(entity, baseModelInfo, outDistance, bIsTimeInRange);
     }
 
-    return RENDERER_INVISIBLE;
+    return BL18_RET(RENDERER_INVISIBLE);
 }
 
 // 0x554650
@@ -1124,7 +1127,11 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
             entity->SetCurrentScanCode() ;
             entity->m_bOffscreen = false;
             bool bInvisibleEntity = false;
-            switch (SetupEntityVisibility(entity, fDistance)) {
+#ifdef NOTSA_STATEHASH
+            const int bl18Before = notsa::rr::BootLog18ScanBegin(entity, sectorX, sectorY);
+#endif
+            const auto visResult = SetupEntityVisibility(entity, fDistance);
+            switch (visResult) {
             case RENDERER_INVISIBLE: {
                 if (entity->GetIsTypeObject()) {
                     auto* atomicModelInfo = CModelInfo::GetModelInfo(entity->m_nModelIndex)->AsAtomicModelInfoPtr();
@@ -1179,6 +1186,9 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
             default:
                 break;
             }
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog18ScanEnd(entity, bl18Before, (int)visResult, bRequestModel);
+#endif
 
             if (!bInvisibleEntity)
                 continue;
@@ -1387,6 +1397,9 @@ void CRenderer::ScanWorld() {
     CVisibilityPlugins::InitAlphaEntityList();
 
     CWorld::AdvanceCurrentScanCode();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog18CsFrame();
+#endif
 
     NOTSA_GLOBAL_LOCAL(lastCameraPosition, 0xB76888, (CVector), {});
     NOTSA_GLOBAL_LOCAL(lastCameraForward, 0xB7687C, (CVector), {});

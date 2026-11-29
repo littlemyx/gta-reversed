@@ -7,6 +7,9 @@
 #include "StdInc.h"
 
 #include "Placeable.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #ifdef NOTSA_PORTABLE
 #ifdef _WIN32
 // no <execinfo.h> on Windows: the diagnostic back traces (env NOTSA_MATRIX_CHECK) are simply empty there
@@ -75,11 +78,17 @@ CVector CPlaceable::GetUpVector() {
 }
 
 void CPlaceable::SetPosn(float x, float y, float z) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog18SetPosn(this, x, y, z);
+#endif
     auto& pos = GetPosition();
     pos.Set(x, y, z);
 }
 
 void CPlaceable::SetPosn(const CVector& posn) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog18SetPosn(this, posn.x, posn.y, posn.z);
+#endif
     auto& pos = GetPosition();
     pos = posn;
 }

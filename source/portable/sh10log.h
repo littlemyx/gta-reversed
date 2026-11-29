@@ -21,7 +21,8 @@ inline void Sh10End() {
     if (FILE* f = Sh10StageLog()) { const uint64_t a = RandCountNow(); std::fprintf(f, "%d %llu S %s %llu %llu %llu\n", LoadLogRecFrame(), (unsigned long long)a, s.name, (unsigned long long)s.before, (unsigned long long)a, (unsigned long long)(a - s.before)); std::fflush(f); }
     s.name = nullptr;
 }
-inline void Sh10Mark(const char* name) { Sh10End(); if (Sh10StageLog()) { Sh10Cur().name = name; Sh10Cur().before = RandCountNow(); } }
+void BootLog18Poll(const char* tag); // statehash.cpp (BOOTLOG18 player position poll)
+inline void Sh10Mark(const char* name) { BootLog18Poll(name); Sh10End(); if (Sh10StageLog()) { Sh10Cur().name = name; Sh10Cur().before = RandCountNow(); } }
 } // namespace notsa::rr
 
 #define SH10_MARK(name) notsa::rr::Sh10Mark(name)

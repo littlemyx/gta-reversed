@@ -2382,6 +2382,26 @@ void BootLog25End(int numActive) {
     }
     std::fflush(h);
 }
+// BOOTLOG26 (log only, off by default). See statehash.h.
+static FILE* Cam26File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CAM26", f, init); }
+void BootLog26Cam(const char* tag, const char* names, std::initializer_list<float> v) {
+    FILE* h = Cam26File(); if (!h || !g_recording) return;
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!init) {
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_CAM26_REC"); if (!e || !*e) e = "3224-3227,3357-3362";
+        for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    const int r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); if (!in) return;
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "C rec=%d fc=%u seq=%d rand=%llu %s", r, fc, seq++, (unsigned long long)RandCount(), tag);
+    const char* n = names;
+    for (const float f : v) {
+        const char* e = n; while (*e && *e != ',') e++;
+        std::fprintf(h, " %.*s=%08x/%.9g", (int)(e - n), n, std::bit_cast<uint32_t>(f), (double)f);
+        n = *e ? e + 1 : e;
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 void BootLog21ScanEnd() {
     if (!g_b21scan) return; g_b21scan = false; FILE* h = B21File(); if (!h) return;
     int tx = 26, ty = 74; bool fromObj = false;

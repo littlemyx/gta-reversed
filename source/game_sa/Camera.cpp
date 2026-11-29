@@ -1,5 +1,11 @@
 #include "StdInc.h"
 
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define CAM26(tag, names, ...) notsa::rr::BootLog26Cam(tag, names, { __VA_ARGS__ }) // BOOTLOG26 (log only)
+#else
+#define CAM26(...)
+#endif
 #include "Camera.h"
 #include "portable/sh7log.h"
 
@@ -3816,6 +3822,7 @@ bool CCamera::TryToStartNewCamMode(int32 camSequence) {
 bool CCamera::CameraColDetAndReact(CVector* source, CVector* target) {
     CEntity* const ignored = CWorld::pIgnoreEntity;
     const CVector  diff    = *source - *target;
+    CAM26("col.in", "srcx,srcy,srcz,tgtx,tgty,tgtz,curDist", source->x, source->y, source->z, target->x, target->y, target->z, gCurDistForCam);
 
     // 0x5201CB-0x5201E7 / 0x52044E-0x52045E: the exe inlines the length with the terms added in `z, y, x` order (CVector::Magnitude adds x, y, z)
     // (the length stays unrounded in st0: 0x5201E7 `fmul [v0]; fmul 0.2939` / 0x52045A `fdivr` are applied to it before the store)
@@ -3906,6 +3913,7 @@ bool CCamera::CameraColDetAndReact(CVector* source, CVector* target) {
         RwCameraSetNearClipPlane(Scene.m_pRwCamera, gpCamColVars[4]);
     }
 
+    CAM26("col.cast", "radius,minDist,dist,hit,curDist,lastSrcx,lastSrcy,lastSrcz", radius, minDist, dist, bHit ? 1.f : 0.f, gCurDistForCam, gCamColLastSource.x, gCamColLastSource.y, gCamColLastSource.z);
     if (!(dist < gCurDistForCam)) { // 0x520500-0x52050B: `dist >= gCurDistForCam`, an unordered compare takes this side as well
         if (!(gCamColLastSourceInit & 1)) { // MSVC static-init guard
             gCamColLastSourceInit |= 1;
@@ -3933,6 +3941,7 @@ bool CCamera::CameraColDetAndReact(CVector* source, CVector* target) {
     source->y = (float)((x87d)diff.y * gCurDistForCam + target->y);
     source->z = (float)((x87d)diff.z * gCurDistForCam) + target->z;
 
+    CAM26("col.out", "srcx,srcy,srcz,curDist,diffx,diffy,diffz", source->x, source->y, source->z, gCurDistForCam, diff.x, diff.y, diff.z);
     if (bIsBike && gCurDistForCam < 0.5f) {
         RwCameraSetNearClipPlane(Scene.m_pRwCamera, 0.05f);
     }

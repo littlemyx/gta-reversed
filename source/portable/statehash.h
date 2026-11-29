@@ -15,6 +15,7 @@
 // Trace format: see RR_PLAN.md section 3 and tools/portable/rr_diff.py.
 #pragma once
 #ifdef NOTSA_STATEHASH
+#include <initializer_list>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -123,6 +124,10 @@ void BootLog24Req(const void* sound, int slot, const void* sounds, int n);
 //! P = for every call in the window: list heads, the far-away walk (id, f = stays far, m = moved to nearby), the nearby walk (id, n = stays, x = moved to far, +p = ProcessOneOccluder passed),
 //! interior passes (i), NumActiveOccluders before / after the removal pass, camera position.
 void BootLog25Begin(bool outside, int walk, int prevWalk, int farList, int nearList);
+//! BOOTLOG26 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_CAM26=<file> (+ _REC=lo-hi[,lo-hi..], default 3224-3227,3357-3362):
+//! C rows inside the recorded-frame windows: tag + named float values (hex bits / decimal) at the steps of CCam::Process_FollowCar_SA (car.*),
+//! CCam::Process_FollowPed_SA (ped.*) and CCamera::CameraColDetAndReact (col.*); seq = row number within the game frame.
+void BootLog26Cam(const char* tag, const char* names, std::initializer_list<float> v);
 void BootLog25Ev(char kind, int id);
 void BootLog25Mid(int walk, int numActive);
 void BootLog25End(int numActive);

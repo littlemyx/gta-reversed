@@ -1,5 +1,11 @@
 #include "StdInc.h"
 
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define CAM26(tag, names, ...) notsa::rr::BootLog26Cam(tag, names, { __VA_ARGS__ }) // BOOTLOG26 (log only)
+#else
+#define CAM26(...)
+#endif
 #include <numbers>
 
 #include "Cam.h"
@@ -5359,6 +5365,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
     }
 
     elevAngle = TheCamera.m_fCurrentTweakAngle + elevAngle;
+    CAM26("car.entry", "tgtx,tgty,tgtz,dist,elev,h0x,h0y,h0z,h1x,h1y,h1z,alpha,beta,srcx,srcy,srcz", tgt.x, tgt.y, tgt.z, dist, elevAngle, m_avecTargetHistoryPos[0].x, m_avecTargetHistoryPos[0].y, m_avecTargetHistoryPos[0].z, m_avecTargetHistoryPos[1].x, m_avecTargetHistoryPos[1].y, m_avecTargetHistoryPos[1].z, m_fVerticalAngle, m_fHorizontalAngle, m_vecSource.x, m_vecSource.y, m_vecSource.z);
 
     // The closest the camera is allowed to be after a reset
     float minDist;
@@ -5450,6 +5457,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         const x87d dz = (x87d)tgt.z - (x87d)m_avecTargetHistoryPos[1].z;
         currDist        = (float)std::sqrt(dx * dx + dz * dz + dy * dy);
     }
+    CAM26("car.front", "frx,fry,frz,currDist,h0x,h0y,h0z,h1x,h1y,h1z,alpha,beta", m_vecFront.x, m_vecFront.y, m_vecFront.z, currDist, m_avecTargetHistoryPos[0].x, m_avecTargetHistoryPos[0].y, m_avecTargetHistoryPos[0].z, m_avecTargetHistoryPos[1].x, m_avecTargetHistoryPos[1].y, m_avecTargetHistoryPos[1].z, m_fVerticalAngle, m_fHorizontalAngle);
 
     // Horizontal angle behind the vehicle
     x87d behindBeta = X87R(x87::atan2(-(double)m_vecFront.x, (double)m_vecFront.y) - (double)HALF_PI);
@@ -5553,6 +5561,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         }
     }
 
+    CAM26("car.alphaRaw", "asinFrz,elev,maxAlpha,minAlpha,dist,currDist", alphaTarget, elevAngle, maxAlpha, cfg.minAlpha, dist, currDist);
     alphaTarget = alphaTarget - elevAngle;
     if (alphaTarget > maxAlpha) {
         alphaTarget = maxAlpha;
@@ -5560,6 +5569,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         alphaTarget = -cfg.minAlpha;
     }
 
+    CAM26("car.alphaClamp", "alphaTarget,maxAlpha", alphaTarget, maxAlpha);
     float alphaStepLimit = ts * cfg.alphaStepLimitMul;
     float alphaStep; // How much the vertical angle will change
     {
@@ -5573,6 +5583,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         }
     }
 
+    CAM26("car.step", "alphaStep,alphaStepLimit,alphaTarget,alpha,beta", alphaStep, alphaStepLimit, alphaTarget, m_fVerticalAngle, m_fHorizontalAngle);
     // Input
     float inX = (float)(-(int32)pad->AimWeaponLeftRight(nullptr)); // Horizontal
     float inY = CCamera::m_bUseMouse3rdPerson ? 0.0f : (float)(int32)pad->AimWeaponUpDown(nullptr); // Vertical
@@ -5769,6 +5780,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         m_fHorizontalAngle = gFollowCarPrevBeta;
     }
     gFollowCarPrevBeta = m_fHorizontalAngle;
+    CAM26("car.ab", "alpha,beta,alphaTarget,maxAlpha", m_fVerticalAngle, m_fHorizontalAngle, alphaTarget, maxAlpha);
 
     {
         const double cosA = x87::cos((double)m_fVerticalAngle);
@@ -5792,6 +5804,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         m_vecSource.z   = (float)((x87d)tgt.z - (x87d)pz);
     }
 
+    CAM26("car.src", "srcx,srcy,srcz,frx,fry,frz,dist,tgtx,tgty,tgtz", m_vecSource.x, m_vecSource.y, m_vecSource.z, m_vecFront.x, m_vecFront.y, m_vecFront.z, dist, tgt.x, tgt.y, tgt.z);
     alphaTarget = alphaTarget + elevAngle;
 
     m_vecTargetCoorsForFudgeInter = tgt;
@@ -5829,6 +5842,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         TheCamera.ImproveNearClip(veh, nullptr, &m_vecSource, &tgt);
         CWorld::pIgnoreEntity = nullptr;
         LimitPrecision(m_vecSource);
+        CAM26("car.near", "srcx,srcy,srcz", m_vecSource.x, m_vecSource.y, m_vecSource.z);
     }
 
     TheCamera.m_bCamDirectlyBehind  = false;
@@ -5836,6 +5850,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
     LimitPrecision(m_vecSource);
     GetVectorsReadyForRW();
 
+    CAM26("car.exit", "srcx,srcy,srcz,alpha,beta", m_vecSource.x, m_vecSource.y, m_vecSource.z, m_fVerticalAngle, m_fHorizontalAngle);
     gCamFollowCarLookAt = tgt;
 }
 
@@ -6128,6 +6143,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     if (zoomDistExt > (double)gFollowPedLastZoomDist) {
         minDist = zoomDist;
     }
+    CAM26("ped.entry", "tgtx,tgty,tgtz,zoomDist,minDist,alpha,beta,srcx,srcy,srcz,curDist,h0x,h0y,h0z,h1x,h1y,h1z", tgt.x, tgt.y, tgt.z, zoomDist, minDist, m_fVerticalAngle, m_fHorizontalAngle, m_vecSource.x, m_vecSource.y, m_vecSource.z, gCurDistForCam, m_avecTargetHistoryPos[0].x, m_avecTargetHistoryPos[0].y, m_avecTargetHistoryPos[0].z, m_avecTargetHistoryPos[1].x, m_avecTargetHistoryPos[1].y, m_avecTargetHistoryPos[1].z);
     gFollowPedLastZoomDist = zoomDist; // NOTE: Stored back into `TheCamera.m_fPedZoomSmoothed` on reset (see below)
 
     // Not-yet-"extended" alpha offset
@@ -6579,6 +6595,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         m_fHorizontalAngle = gFollowPedLastBeta;
     }
     gFollowPedLastBeta = m_fHorizontalAngle;
+    CAM26("ped.ab", "alpha,beta,zoomDist,clipDist,tgtx,tgty,tgtz", m_fVerticalAngle, m_fHorizontalAngle, zoomDist, clipDist, tgt.x, tgt.y, tgt.z);
 
     {
         const double cosV = x87::cos((double)m_fVerticalAngle);
@@ -6598,6 +6615,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         m_vecSource.z        = tgt.z - zProduct;
         LimitPrecision(m_vecSource);
     }
+    CAM26("ped.src", "srcx,srcy,srcz,frx,fry,frz,zoomDist", m_vecSource.x, m_vecSource.y, m_vecSource.z, m_vecFront.x, m_vecFront.y, m_vecFront.z, zoomDist);
 
     // The camera positions for the next frames (the history)
     {
@@ -6638,6 +6656,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     TheCamera.HandleCameraMotionForDucking(ped, &m_vecSource, &tgt, false);
     m_vecTargetCoorsForFudgeInter = tgt;
     LimitPrecision(m_vecSource);
+    CAM26("ped.duck", "srcx,srcy,srcz,tgtx,tgty,tgtz,camDir", m_vecSource.x, m_vecSource.y, m_vecSource.z, tgt.x, tgt.y, tgt.z, (float)gCameraDirection);
 
     CCamera::SetColVarsPed((ePedType)areaIdx, (int32)TheCamera.m_nPedZoom);
 
@@ -6649,6 +6668,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         TheCamera.CameraColDetAndReact(&m_vecSource, &tgt);
         TheCamera.ImproveNearClip(nullptr, ped, &m_vecSource, &tgt);
         LimitPrecision(m_vecSource);
+        CAM26("ped.near", "srcx,srcy,srcz", m_vecSource.x, m_vecSource.y, m_vecSource.z);
     }
 
     TheCamera.m_bCamDirectlyBehind  = false;
@@ -6656,6 +6676,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     LimitPrecision(m_vecSource);
     GetVectorsReadyForRW();
 
+    CAM26("ped.end", "srcx,srcy,srcz,curDist,areaIdx", m_vecSource.x, m_vecSource.y, m_vecSource.z, gCurDistForCam, (float)areaIdx);
     if (areaIdx == 0
         && TheCamera.m_nWhoIsInControlOfTheCamera != 1u
         && ped->bIsStanding

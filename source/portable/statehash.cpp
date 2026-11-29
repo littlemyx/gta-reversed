@@ -1252,6 +1252,7 @@ static FILE* BootLogCar() { // CCarCtrl::GenerateCarCreationCoors2 entry: the fi
 }
 // BOOTLOG6 (NOTSA_BOOTLOG_PICK=<file>, NOTSA_BOOTLOG_PICKRAND=lo-hi default 132560-132615: CLoadedCarGroup::PickRandomCar entered inside that rand window; NOTSA_BOOTLOG_CARGROUP=<file>:
 // every change of a named loaded-car group (AddMember / RemoveMember / Clear / ReclassifyLoadedCars) in boot fc 290-485 with a caller chain and the Appropriate / InAppropriate lists). Log only, boot only.
+static FILE* Veh16Row(); static void Veh16Group(FILE* h, char kind, const void* group, int model, const char* stk);
 FILE* BootLogPick() {
     static FILE* f = nullptr; static bool init = false; static uint64_t lo = 132560, hi = 132615;
     const bool first = !init; FILE* h = BootLogFile("NOTSA_BOOTLOG_PICK", f, init);
@@ -1269,6 +1270,7 @@ static void BootGrpList(FILE* h, const char* nm, CLoadedCarGroup& g) {
     }
 }
 void BootLogCarGroup(char kind, const void* group, int model) {
+    if (FILE* v = Veh16Row()) { char stk16[400]; BootStack(stk16, sizeof stk16, 1); Veh16Group(v, kind, group, model, stk16); } // BOOTLOG16: recorded-frame window
     static FILE* f = nullptr; static bool init = false;
     FILE* h = BootLogFile("NOTSA_BOOTLOG_CARGROUP", f, init);
     if (!h || !BootWin(290, 485)) return;
@@ -1519,6 +1521,7 @@ void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool 
 // (type, pool slot, model, position, IPL, area code, sector, flags), X = a "lod*" entity rejected by a sector-list test, B = big building test of RequestBigBuildings, W = watched RequestModel ids (IFP 25638 fight_e, model 3083 md_poster, its TXD and the billboX TXD)
 // at boot fc 280-500 with the full caller chain and the scanning context. Pure queries only.
 // BOOTLOG11 (log only, off by default). NOTSA_BOOTLOG_SQ11=<file>, rows only while recording in boot fc 1066-1112 (s1 rec 102-148).
+static void Veh16Watch(char kind, int id, int flags);
 static FILE* Sq11File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SQ11", f, init); }
 static const char* g_sq11Site = "AddModelsToRequestList";
 struct Ls10Cnt { int rej[8] = {}; int req = 0; int big = 0; };
@@ -1546,6 +1549,7 @@ static void L10Ent(char* b, size_t n, const CEntity* e) {
 }
 static void L10Pre(FILE* h, const char* kind) { std::fprintf(h, "%s call=%d rf=%d fc=%u rand=%llu ", kind, g_l10.call, LoadLogRecFrame(), CTimer::GetFrameCounter(), (unsigned long long)RandCount()); }
 void BootLog10LoadScene(bool entry, float x, float y, float z) {
+    { static int s_ls16 = 0; if (entry) s_ls16++; char t[32]; std::snprintf(t, sizeof t, "LS%d_%s", s_ls16, entry ? "entry" : "exit"); BootLog16Snap(t); } // BOOTLOG16
     FILE* h = L10File(); if (!h) return;
     if (entry) {
         const unsigned fc = CTimer::GetFrameCounter();
@@ -1559,6 +1563,7 @@ void BootLog10LoadScene(bool entry, float x, float y, float z) {
     std::fflush(h);
 }
 void BootLog10Phase(const char* name) {
+    { char t[64]; std::snprintf(t, sizeof t, "LS_phase:%s", name); BootLog16Snap(t); } // BOOTLOG16
     FILE* h = L10File(); if (!h || !g_l10.active) return;
     g_l10.phase = name; if (!g_l10.detail) return;
     L10Pre(h, "P"); std::fprintf(h, "%s numModelsRequested=%d memUsed=0x%x\n", name, (int)CStreaming::ms_numModelsRequested, (unsigned)CStreaming::ms_memoryUsedBytes); std::fflush(h);
@@ -1684,6 +1689,7 @@ void BootLog11Prio(const char* site, int oldv, int newv) {
     Sq11Pre(h, "P"); std::fprintf(h, "site=%s old=%d new=%d numModelsRequested=%d ent[%s] chain=%s\n", site, oldv, newv, (int)CStreaming::ms_numModelsRequested, eb, stk); std::fflush(h);
 }
 void BootLog11Conv(int id, const char* via) { // BOOTLOG13: C row = a model converted (loaded) with its state before the call
+    Veh16Watch('C', id, 0);
     FILE* h = Sq11Row(); if (!h) return;
     char nm[96]; Sh12Name(id, nm, sizeof nm); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
     Sq11Pre(h, "C"); std::fprintf(h, "id=%d %s via=%s state=%d flags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d loadingPriority=%d chain=%s\n", id, nm, via, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).m_Flags,
@@ -1695,17 +1701,89 @@ void BootLog11Busy(bool result) {
     Sq11Pre(h, "V"); std::fprintf(h, "IsVeryBusy=%d loadingPriority=%d numModelsRequested=%d chain=%s\n", (int)result, (int)CRenderer::m_loadingPriority, (int)CStreaming::ms_numModelsRequested, stk); std::fflush(h);
 }
 void BootLog11Req(int id, int flags) {
+    Veh16Watch('Q', id, flags);
     FILE* h = Sq11Row(); if (!h) return;
     char nm[96]; Sh12Name(id, nm, sizeof nm); char eb[400] = "-"; if (g_l10.ent) L10Ent(eb, sizeof eb, g_l10.ent);
     char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
-    Sq11Pre(h, "Q"); std::fprintf(h, "id=%d %s flags=%#x state=%d numModelsRequested=%d site=%s ent[%s] script[%s] chain=%s\n", id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, (int)CStreaming::ms_numModelsRequested, g_l10.ent ? g_l10.site : "-", eb, sc, stk); std::fflush(h);
+    Sq11Pre(h, "Q"); std::fprintf(h, "id=%d %s flags=%#x state=%d cdSize=%u numModelsRequested=%d site=%s ent[%s] script[%s] chain=%s\n", id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).m_CDSize, (int)CStreaming::ms_numModelsRequested, g_l10.ent ? g_l10.site : "-", eb, sc, stk); std::fflush(h);
 }
 void BootLog11Remove(int id) {
+    Veh16Watch('X', id, 0);
     FILE* h = Sq11Row(); if (!h) return;
     const auto st = CStreaming::GetInfo(id).m_LoadState; if (st == LOADSTATE_NOT_LOADED) return;
     char nm[96]; Sh12Name(id, nm, sizeof nm); char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
     Sq11Pre(h, "X"); std::fprintf(h, "id=%d %s state=%d flags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d script[%s] chain=%s\n", id, nm, (int)st, (unsigned)CStreaming::GetInfo(id).m_Flags, (unsigned)CStreaming::GetInfo(id).m_CDSize, (unsigned)CStreaming::ms_memoryUsedBytes,
         (int)CStreaming::ms_numModelsRequested, sc, stk); std::fflush(h);
+}
+// BOOTLOG16 (log only, off by default). NOTSA_BOOTLOG_VEH16=<file>, window NOTSA_BOOTLOG_VEH16_REC=lo-hi (recorded frames, default 832-838). Pure queries only.
+// G = snapshot (tag, fc, rec, rand, numModelsRequested, memUsed, the id lists of ms_vehiclesLoaded / Appropriate / InAppropriate / Boats / gang groups, vehicle model ids (400-611) that are LOADED or in another non-NOT_LOADED state),
+// K/A/R/C = CLoadedCarGroup Clear / AddMember / RemoveMember / ReclassifyLoadedCars with caller chain, P = PickRandomCar entry with chain.
+// NOTSA_BOOTLOG_WATCH16=<id>: Q (RequestModel) / C (ConvertBufferToObject) / X (RemoveModel) rows of that model at any time (boot and recording), same file.
+static bool Veh16Win() {
+    static int lo = 832, hi = 838; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_VEH16_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    const int r = LoadLogRecFrame(); return g_recording && r >= lo && r <= hi;
+}
+static FILE* Veh16File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_VEH16", f, init); }
+static FILE* Veh16Row() { FILE* h = Veh16File(); return h && Veh16Win() ? h : nullptr; }
+static void Veh16List(FILE* h, const char* nm, CLoadedCarGroup& g) {
+    std::fprintf(h, " %s(%u)=", nm, (unsigned)g.CountMembers());
+    for (uint32 i = 0; i < g.CountMembers(); i++) std::fprintf(h, "%s%d", i ? "," : "", (int)g.GetMember(i));
+}
+static const char* Veh16Name(const void* group) {
+    static char buf[16];
+    if (group == &CPopulation::m_AppropriateLoadedCars) return "Appropriate";
+    if (group == &CPopulation::m_InAppropriateLoadedCars) return "InAppropriate";
+    if (group == &CPopulation::m_LoadedBoats) return "Boats";
+    if (group == &CStreaming::ms_vehiclesLoaded) return "StreamingVehiclesLoaded";
+    for (size_t i = 0; i < CPopulation::m_LoadedGangCars.size(); i++) if (group == &CPopulation::m_LoadedGangCars[i]) { std::snprintf(buf, sizeof buf, "Gang%zu", i); return buf; }
+    return "Other";
+}
+static void Veh16Pre(FILE* h, const char* kind) { std::fprintf(h, "%s fc=%u rec=%d rand=%llu ", kind, (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount()); }
+static void Veh16Group(FILE* h, char kind, const void* group, int model, const char* stk) {
+    const char k[2] = { kind, 0 }; Veh16Pre(h, k);
+    std::fprintf(h, "group=%s model=%d caller=%s", Veh16Name(group), model, stk);
+    Veh16List(h, "app", CPopulation::m_AppropriateLoadedCars); Veh16List(h, "inapp", CPopulation::m_InAppropriateLoadedCars); Veh16List(h, "vehLoaded", CStreaming::ms_vehiclesLoaded);
+    std::fputc(10, h); std::fflush(h);
+}
+void BootLog16Snap(const char* tag) {
+    FILE* h = Veh16Row(); if (!h) return;
+    Veh16Pre(h, "G");
+    std::fprintf(h, "tag=%s numModelsRequested=%d memUsed=0x%x currArea=%d", tag, (int)CStreaming::ms_numModelsRequested, (unsigned)CStreaming::ms_memoryUsedBytes, (int)CGame::currArea);
+    Veh16List(h, "vehLoaded", CStreaming::ms_vehiclesLoaded); Veh16List(h, "app", CPopulation::m_AppropriateLoadedCars); Veh16List(h, "inapp", CPopulation::m_InAppropriateLoadedCars); Veh16List(h, "boats", CPopulation::m_LoadedBoats);
+    for (size_t i = 0; i < CPopulation::m_LoadedGangCars.size(); i++) if (!CPopulation::m_LoadedGangCars[i].Empty()) { char nm[16]; std::snprintf(nm, sizeof nm, "gang%zu", i); Veh16List(h, nm, CPopulation::m_LoadedGangCars[i]); }
+    int nl = 0; std::string ids, other;
+    for (int id = 400; id <= 611; id++) {
+        const auto st = (int)CStreaming::GetInfo(id).m_LoadState; if (st == (int)LOADSTATE_NOT_LOADED) continue;
+        auto* mi = CModelInfo::GetModelInfo(id); const int ref = mi ? (int)(int16)mi->m_nRefCount : -1;
+        char b[48];
+        if (st == (int)LOADSTATE_LOADED) { std::snprintf(b, sizeof b, "%s%d:r%d", ids.empty() ? "" : ",", id, ref); ids += b; nl++; }
+        else { std::snprintf(b, sizeof b, "%s%d:r%d:s%d", other.empty() ? "" : ",", id, ref, st); other += b; }
+    }
+    std::fprintf(h, " modelsLoaded(%d)=%s modelsOtherState=%s\n", nl, ids.c_str(), other.c_str()); std::fflush(h);
+}
+void BootLog16Pick(const void* group, bool notTooMany, bool onlyNormal) {
+    FILE* h = Veh16Row(); if (!h) return;
+    char stk[400]; BootStack(stk, sizeof stk, 1);
+    Veh16Pre(h, "P"); std::fprintf(h, "group=%s notTooMany=%d onlyNormal=%d chain=%s\n", Veh16Name(group), (int)notTooMany, (int)onlyNormal, stk);
+    auto& g = *const_cast<CLoadedCarGroup*>(static_cast<const CLoadedCarGroup*>(group)); // member state: id:loadState:streamingFlags:inLoadedList:ref
+    Veh16Pre(h, "p"); std::fprintf(h, "members");
+    for (uint32 i = 0; i < g.CountMembers(); i++) { const int m = (int)g.GetMember(i); const auto& si = CStreaming::GetInfo(m); auto* mi = CModelInfo::GetModelInfo(m); std::fprintf(h, " %d:s%d:f0x%x:list%d:ref%d", m, (int)si.m_LoadState, (unsigned)si.m_Flags, (int)si.InList(), mi ? (int)(int16)mi->m_nRefCount : -1); }
+    std::fputc(10, h); std::fflush(h);
+}
+void BootLog16Del(int id, bool mission) {
+    if (id < 400 || id > 611) return;
+    FILE* h = Veh16File(); if (!h) return;
+    const auto& si = CStreaming::GetInfo(id); char stk[400]; BootStack(stk, sizeof stk, 1);
+    Veh16Pre(h, "D"); std::fprintf(h, "id=%d mission=%d state=%d flags(before)=0x%x inList(before)=%d chain=%s\n", id, (int)mission, (int)si.m_LoadState, (unsigned)si.m_Flags, (int)si.InList(), stk); std::fflush(h);
+}
+static void Veh16Watch(char kind, int id, int flags) {
+    static int w = -2; if (w == -2) { const char* e = std::getenv("NOTSA_BOOTLOG_WATCH16"); w = e && e[0] ? std::atoi(e) : -1; }
+    if (w < 0 || id != w) return;
+    FILE* h = Veh16File(); if (!h) return;
+    char nm[96]; Sh12Name(id, nm, sizeof nm); char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 2);
+    const char k[2] = { kind, 0 };
+    Veh16Pre(h, k); std::fprintf(h, "id=%d %s flags=%#x state=%d sflags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d script[%s] chain=%s\n", id, nm, flags, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).m_Flags, (unsigned)CStreaming::GetInfo(id).m_CDSize, (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested, sc, stk); std::fflush(h);
 }
 // BOOTLOG12 (log only, off by default). NOTSA_BOOTLOG_ANIM12=<file>: rows only while recording s1 frames 103-106 (rec = LoadLogRecFrame).
 // A = CAnimManager::AddAnimBlockRef / RemoveAnimBlockRef / RemoveAnimBlockRefWithoutDelete (block index + name, RefCnt before -> after, the RefCnt of int_house / int_office / fight_e, chain),
@@ -2065,6 +2143,7 @@ void OnFrame() {
     BootLog8Frame(); // BOOTLOG8
     BootLog9Frame(); // BOOTLOG9
     BootLog11Frame("frame_end"); // BOOTLOG11
+    BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();

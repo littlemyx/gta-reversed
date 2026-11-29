@@ -3247,6 +3247,9 @@ void CStreaming::SetMissionDoesntRequireSpecialChar(int32 slot) {
 // signature changed
 // 0x409C10
 void CStreaming::SetModelIsDeletable(int32 modelId, bool mission) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog16Del(modelId, mission); // BOOTLOG16
+#endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
 
     if (mission) {

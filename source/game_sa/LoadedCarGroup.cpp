@@ -113,6 +113,7 @@ eModelID CLoadedCarGroup::PickRandomCar(bool bNotTooManyInTheWorld, bool bOnlyPi
     // subtracting frq until `pick <= frq(candidate)`.
 #ifdef NOTSA_STATEHASH
     static int s_pickCalls = 0;
+    notsa::rr::BootLog16Pick(this, bNotTooManyInTheWorld, bOnlyPickNormalCars); // BOOTLOG16
     FILE* pkLog = notsa::rr::PickCarLog();
     const bool pkBoot = !pkLog && (pkLog = notsa::rr::BootLogPick()) != nullptr; // BOOTLOG6: boot window by rand count
     const int   pkCall = pkLog ? s_pickCalls++ : -1;

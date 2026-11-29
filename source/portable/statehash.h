@@ -127,6 +127,11 @@ void BootLog11Busy(bool result);
 void BootLog11Req(int modelId, int flags);
 void BootLog11Remove(int modelId);
 void BootLog11Conv(int modelId, const char* via); //!< BOOTLOG13: a model converted (CStreaming::ConvertBufferToObject)
+//! BOOTLOG16 (NOTSA_BOOTLOG_VEH16=<file>, window NOTSA_BOOTLOG_VEH16_REC=lo-hi default 832-838 of recorded frames: G = snapshot of the loaded-car groups + vehicle model load states, K/A/R/C = group changes with chain, P = PickRandomCar entry with chain;
+//! NOTSA_BOOTLOG_WATCH16=<model id>: Q/C/X rows of that model at any time). Log only.
+void BootLog16Snap(const char* tag);
+void BootLog16Pick(const void* group, bool notTooMany, bool onlyNormal);
+void BootLog16Del(int modelId, bool mission); //!< CStreaming::SetModelIsDeletable of a vehicle model (D row, any time)
 //! BOOTLOG13 (NOTSA_BOOTLOG_BIKE13=<file>: vehicle pool slot 15, rec frames 363-366; NOTSA_BOOTLOG_PICK13=<file>: pickup slot 133, rec frames 0-2). Log only.
 bool BootLog13BikeOn(const void* bike);
 const char* BootLog13F(float v); //!< "%08x/%.9g" in a ring of static buffers (at most 32 live per printf)

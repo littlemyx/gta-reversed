@@ -5,6 +5,9 @@
 #include "statehash.h"
 #include "parity.h"
 #include "Scripts/TheScripts.h"
+#include "Audio/AudioEngine.h"
+#include "Audio/Hardware/AEAudioHardware.h"
+#include "Audio/Loaders/AEMP3BankLoader.h"
 #include "Scripts/RunningScript.h"
 #include "fakerw.h"
 #ifdef NOTSA_PORTABLE // RR-3: this file also builds into the Win32 StandaloneRelease variant (-DGTASA_STATEHASH=ON); the portable-only parts are marked
@@ -2106,6 +2109,51 @@ void BootLog19Sector(int sx, int sy) {
     if (O19Rep(sx) != O19Rep(ox) || O19Rep(sy) != O19Rep(oy)) return;
     FILE* h = O19File(); G19Pre(h, "K", "ScanSectorList:entry");
     std::fprintf(h, "scanSector=%d,%d repeat=%d,%d objectSector=%d,%d objectPos=%s,%s,%s sameSector=%d\n", sx, sy, O19Rep(sx), O19Rep(sy), ox, oy, BootLog13F(p.x), BootLog13F(p.y), BootLog13F(p.z), (int)(sx == ox && sy == oy)); std::fflush(h);
+}
+// BOOTLOG20 (log only, off by default). NOTSA_BOOTLOG_AUD20=<file>, NOTSA_BOOTLOG_AUD20_REC=lo-hi (default 966-970). See statehash.h.
+static FILE* A20File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_AUD20", f, init); }
+static bool A20Win() {
+    static int lo = 966, hi = 970; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_AUD20_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    const int r = LoadLogRecFrame(); return A20File() && g_recording && r >= lo && r <= hi;
+}
+static void A20Ent(char* b, size_t n, const void* entity) {
+    if (!entity) { std::snprintf(b, n, "-:-:-"); return; }
+    const auto id = StableId(entity);
+    const char k = (id >> 24) == 1 ? 'p' : (id >> 24) == 2 ? 'v' : (id >> 24) == 3 ? 'o' : '?';
+    std::snprintf(b, n, "%c:%u:%d", k, id & 0xFFFFFFu, (int)static_cast<const CEntity*>(entity)->m_nModelIndex);
+}
+BootLog20Scope::BootLog20Scope(const char* tag, const void* entity, int type) {
+    if (!A20Win()) return;
+    m_on = true; m_tag = tag; m_rc0 = RandCount(); char ent[48]; A20Ent(ent, sizeof ent, entity); char stk[400]; BootStack(stk, sizeof stk, 1);
+    std::fprintf(A20File(), "B rec=%d fc=%u rand=%llu %s entity=%s type=%d chain=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)m_rc0, tag, ent, type, stk); std::fflush(A20File());
+}
+BootLog20Scope::~BootLog20Scope() {
+    if (!m_on) return;
+    const uint64_t rc1 = RandCount();
+    std::fprintf(A20File(), "E rec=%d fc=%u rand=%llu %s draws=%llu\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)rc1, m_tag, (unsigned long long)(rc1 - m_rc0)); std::fflush(A20File());
+}
+void BootLog20Pt(const char* tag, int line, const void* entity, int a, int b) {
+    if (!A20Win()) return;
+    char ent[48]; A20Ent(ent, sizeof ent, entity);
+    std::fprintf(A20File(), "P rec=%d fc=%u rand=%llu %s line=%d entity=%s a=%d b=%d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, line, ent, a, b); std::fflush(A20File());
+}
+void BootLog20Audio(const char* tag, int line, int weaponType, int bank, int slot) {
+    if (!A20Win()) return;
+    auto* ldr = AEAudioHardware.m_pMP3BankLoader; uint32 len = 0;
+    const bool haveLoader = ldr != nullptr;
+    const bool inited = haveLoader && ldr->GetBankSlotBuffer((eSoundBankSlot)0, len) != nullptr; // null only when the loader is not initialised (or slot 0 is out of range)
+    int slotBank = -999, nSlots = -1; bool loaded = false;
+    if (inited) { nSlots = (int)ldr->GetBankSlots().size(); if (slot >= 0 && slot < nSlots) { slotBank = (int)ldr->GetBankSlot((eSoundBankSlot)slot).Bank; loaded = ldr->IsSoundBankLoaded((eSoundBank)bank, (eSoundBankSlot)slot); } }
+    const bool tune = AudioEngine.IsLoadingTuneActive(); // reads the sound list only
+    std::fprintf(A20File(), "A rec=%d fc=%u rand=%llu %s line=%d weaponType=%d bank=%d slot=%d loaderPresent=%d loaderInitialised=%d isSoundBankLoaded=%d slotHoldsBank=%d numSlots=%d disableEffectsLoading=%d loadingTuneActive=%d noAudio=%d\n",
+        LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, line, weaponType, bank, slot, (int)haveLoader, (int)inited, (int)loaded, slotBank, nSlots, (int)AEAudioHardware.m_bDisableEffectsLoading, (int)tune, (int)NoAudio()); std::fflush(A20File());
+}
+void BootLog20Load(char kind, int bank, int slot, int sound) {
+    static FILE* f = nullptr; static bool init = false; FILE* h = Boot8File("NOTSA_BOOTLOG_AUD20_LOAD", f, init);
+    if (!h) return;
+    char stk[500]; BootStack(stk, sizeof stk, 1);
+    std::fprintf(h, "%c rec=%d fc=%u rand=%llu ms=%u bank=%d slot=%d sound=%d chain=%s\n", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (unsigned)CTimer::GetTimeInMS(), bank, slot, sound, stk); std::fflush(h);
 }
 void BootLog19Frame() {
     if (FILE* h = G19File(); h && G19RecIn(true)) {

@@ -3,6 +3,9 @@
 #include "AEAudioUtility.h"
 #include "AEGlobalWeaponAudioEntity.h"
 #include "AEAudioHardware.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 NOTSA_GLOBAL(pWaterfall, 0xB612F0, (CAESound*[3]), {});
 NOTSA_GLOBAL(pFogHorn, 0xB612FC, (CAESound*), {});
@@ -53,6 +56,9 @@ void CAEGlobalWeaponAudioEntity::AddAudioEvent(eAudioEvents audioId, eWeaponType
 
 // 0x4DF060
 void CAEGlobalWeaponAudioEntity::ProjectileFire(eWeaponType weaponType, CPhysical* physical, eAudioEvents event) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog20Pt("ProjectileFire:entry", __LINE__, physical, (int)weaponType, (int)event); // BOOTLOG20
+#endif
     switch (weaponType) {
     case WEAPON_ROCKET:
     case WEAPON_ROCKET_HS:
@@ -82,11 +88,17 @@ void CAEGlobalWeaponAudioEntity::ProjectileFire(eWeaponType weaponType, CPhysica
         });
     };
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog20Audio("ProjectileFire:ensure_weapon_gen", __LINE__, (int)weaponType, (int)SND_BANK_GENRL_WEAPONS, (int)SND_BANK_SLOT_WEAPON_GEN); // BOOTLOG20
+#endif
     if (!AEAudioHardware.EnsureSoundBankIsLoaded(SND_BANK_GENRL_WEAPONS, SND_BANK_SLOT_WEAPON_GEN, true)) {
         return;
     }
     PlayRocketSound(SND_BANK_SLOT_WEAPON_GEN, SND_GENRL_WEAPONS_ROCKET_LAUNCH, 1.f, -8.f);
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog20Audio("ProjectileFire:ensure_vehicle_gen", __LINE__, (int)weaponType, (int)SND_BANK_GENRL_VEHICLE_GEN, (int)SND_BANK_SLOT_VEHICLE_GEN); // BOOTLOG20
+#endif
     if (!AEAudioHardware.EnsureSoundBankIsLoaded(SND_BANK_GENRL_VEHICLE_GEN, SND_BANK_SLOT_VEHICLE_GEN)) { // 0x4DF174: bank 0x8A / slot 0x13 (the sniper shot sound lives there), not the weapon bank
         return;
     }

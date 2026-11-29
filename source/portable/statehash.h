@@ -95,6 +95,18 @@ void BootLog19SeekPos(const void* ped, const void* task, float x, float y, float
 void BootLog19SeekSub(const void* ped, const void* task, int type); //!< CTaskComplexSeekEntity::CreateSubTask(type)
 void BootLog19Sector(int sx, int sy); //!< CRenderer::ScanSectorList entry
 void BootLog19Frame();
+//! BOOTLOG20 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_AUD20=<file> (+ _REC=lo-hi, default 966-970): B/E rows = scope around CProjectileInfo::AddProjectile and CWeapon::FireProjectile (entry / exit with rand counts),
+//! P rows = branch points (tag + source line), A rows = audio state at CAEGlobalWeaponAudioEntity::ProjectileFire (bank loader state for the bank / slot about to be ensured).
+struct BootLog20Scope {
+    BootLog20Scope(const char* tag, const void* entity, int type);
+    ~BootLog20Scope();
+    BootLog20Scope(const BootLog20Scope&) = delete;
+    bool m_on = false; const char* m_tag = ""; uint64_t m_rc0 = 0;
+};
+void BootLog20Pt(const char* tag, int line, const void* entity, int a = 0, int b = 0);
+void BootLog20Audio(const char* tag, int line, int weaponType, int bank, int slot);
+//! BOOTLOG20 NOTSA_BOOTLOG_AUD20_LOAD=<file> (all frames, boot included): CAEMP3BankLoader request rows, kind Q = request queued (AddRequest), D = request completed (bank / sound now in the slot); with the caller chain
+void BootLog20Load(char kind, int bank, int slot, int sound);
 void BootLogStream(int modelId, int flags);
 //! BOOTLOG3 (NOTSA_BOOTLOG_LS2): kind Y = CPhysical ctor, Q = RequestModel, V = ConvertBufferToObject
 void BootLogLs2(char kind, int id, int flags);

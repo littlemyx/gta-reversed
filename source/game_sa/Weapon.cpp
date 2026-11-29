@@ -21,6 +21,9 @@
 #include "VehicleModelInfo.h"
 #include "RwHelper.h"
 #include "TaskSimpleUseGun.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 //float& PELLET_COL_SCALE_RATIO_MULT = *(float*)0x8D6128; // 1.3
 
@@ -2317,6 +2320,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
 // 0x741360
 bool CWeapon::FireProjectile(CEntity* firedBy, const CVector& origin, CEntity* targetEntity, const CVector* targetPos, float force) {
     assert(firedBy);
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::BootLog20Scope bl20("FireProjectile", firedBy, (int)GetType()); // BOOTLOG20
+#endif
 
     const auto firedByPed = firedBy && firedBy->GetIsTypePed() // exe 0x73B586: firedBy may be null here
         ? firedBy->AsPed()
@@ -2428,6 +2434,9 @@ bool CWeapon::FireProjectile(CEntity* firedBy, const CVector& origin, CEntity* t
         false,
         true
     )) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog20Pt("FireProjectile:los_clear", __LINE__, firedBy, (int)projType, (int)(targetEntity != nullptr) + 2 * (int)(targetPos != nullptr)); // BOOTLOG20
+#endif
         if (projType == WEAPON_ROCKET && (targetEntity || targetPos)) { // 0x741A1B: the old port required BOTH
             const auto projTargetPos = targetEntity
                 ? targetEntity->GetPosition()
@@ -2453,6 +2462,9 @@ bool CWeapon::FireProjectile(CEntity* firedBy, const CVector& origin, CEntity* t
         }
 
     } else if (notsa::contains({ WEAPON_GRENADE, WEAPON_REMOTE_SATCHEL_CHARGE }, GetType()) && firedBy->GetIsTypePed()) { // 0x74193B
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog20Pt("FireProjectile:los_blocked_throwable", __LINE__, firedBy, (int)projType); // BOOTLOG20
+#endif
         const auto thorwableProjOrigin = firedBy->GetPosition() - firedBy->GetForward() - CVector{0.f, 0.f, 0.4f};
         if (!CWorld::TestSphereAgainstWorld(thorwableProjOrigin, 0.3f, nullptr, false, false, true, false, false, false)) { // 0x7419CE: jne -> RemoveNotAdd, the projectile is added only when the sphere is free
             CProjectileInfo::AddProjectile(
@@ -2467,6 +2479,9 @@ bool CWeapon::FireProjectile(CEntity* firedBy, const CVector& origin, CEntity* t
             CProjectileInfo::RemoveNotAdd(firedBy, projType, projOrigin);
         }
     } else {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog20Pt("FireProjectile:los_blocked_RemoveNotAdd", __LINE__, firedBy, (int)projType); // BOOTLOG20
+#endif
         CProjectileInfo::RemoveNotAdd(firedBy, projType, projOrigin);
     }
     CWorld::pIgnoreEntity = nullptr;

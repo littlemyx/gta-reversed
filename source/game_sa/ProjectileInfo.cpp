@@ -8,6 +8,9 @@
 #include "Pools/Pools.h"
 #include "Collision/Box.h"
 #include "Collision/ColModel.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 namespace {
 // Used by heat seeking missiles (WEAPON_ROCKET_HS) that are homing in on a plane (by the player)
@@ -83,6 +86,9 @@ void CProjectileInfo::RemoveNotAdd(CEntity* creator, eWeaponType weaponType, CVe
 
 // 0x737C80
 bool CProjectileInfo::AddProjectile(CEntity* creator, eWeaponType projectileType, CVector origin, float force, const CVector* dir, CEntity* target) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::BootLog20Scope bl20("AddProjectile", creator, (int)projectileType); // BOOTLOG20
+#endif
     CMatrix  matrix;
     CVector  velocity{};
     float    elasticity   = 0.75f;

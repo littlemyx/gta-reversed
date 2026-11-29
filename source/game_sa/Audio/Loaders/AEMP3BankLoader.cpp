@@ -2,6 +2,9 @@
 #include "AEMP3BankLoader.h"
 #include "AEAudioUtility.h"
 #include <cstdlib>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CAEMP3BankLoader::InjectHooks() {
     RH_ScopedClass(CAEMP3BankLoader);
@@ -195,6 +198,9 @@ void CAEMP3BankLoader::AddRequest(eSoundBank bank, eSoundBankSlot slot, std::opt
         req.BankNumBytes = bankLkup->NumBytes;
     }
     m_RequestCnt++;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog20Load('Q', (int)bank, (int)slot, sound.value_or(-1)); // BOOTLOG20
+#endif
     m_NextRequestIdx = (m_NextRequestIdx + 1) % std::size(m_Requests);
 }
 
@@ -291,6 +297,9 @@ void CAEMP3BankLoader::Service() {
                 m_BankSlotSound[req.Slot] = -1; // Whole bank loaded, so use `-1`
 
                 CMemoryMgr::Free(std::exchange(req.StreamBufPtr, nullptr));
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog20Load('D', (int)req.Bank, (int)req.Slot, -1); // BOOTLOG20
+#endif
                 // 0x4DFFF6: a finished request forgets its bank/slot/sound, else the duplicate test of LoadSoundBank/LoadSound would swallow a later request for the same bank
                 req.Bank    = SND_BANK_UNK;
                 req.Slot    = SND_BANK_SLOT_NONE;
@@ -355,6 +364,9 @@ void CAEMP3BankLoader::Service() {
             m_BankSlotSound[req.Slot] = req.SoundID;
 
             CMemoryMgr::Free(std::exchange(req.StreamBufPtr, nullptr));
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog20Load('D', (int)req.Bank, (int)req.Slot, (int)req.SoundID); // BOOTLOG20
+#endif
             // 0x4DFF11: same reset as the whole bank path
             req.Bank    = SND_BANK_UNK;
             req.Slot    = SND_BANK_SLOT_NONE;

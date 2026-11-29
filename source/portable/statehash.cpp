@@ -72,6 +72,7 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 #include "portable/sh20log.h"
 #include "portable/sh27log.h"
 #include "Tasks/TaskTypes/TaskSimpleHoldEntity.h"
+#include "Tasks/TaskTypes/TaskComplexGangFollower.h"
 #include "Tasks/TaskTypes/TaskComplexGotoDoorAndOpen.h"
 #include "Tasks/TaskTypes/TaskSimpleGoToPoint.h"
 #include "GameLogic.h"
@@ -1998,6 +1999,144 @@ void BootLog18SetPosn(const void* placeable, float x, float y, float z) {
         g_p18cmd.s ? g_p18cmd.s->m_szName : "-", st);
     std::fflush(P18File());
 }
+// BOOTLOG19 (log only, off by default, pure queries). Item 1: NOTSA_BOOTLOG_GANG19=<file> (ped pool slot NOTSA_BOOTLOG_GANG19_SLOT, default 21; recorded frames NOTSA_BOOTLOG_GANG19_REC=lo-hi default 860-908, task tree NOTSA_BOOTLOG_GANG19_TREE=lo-hi default 893-908):
+//   W rows = every write point of CTaskComplexGangFollower::m_Offset (tag = writer, old / new value, m_Arg3C, flags, leader, caller chain, compact task tree), seek rows E/N/C/S/P = CTaskComplexSeekEntity entry / CreateNextSubTask / ControlSubTask entries,
+//   seek position results and CreateSubTask(type) of that ped, T rows = task tree + gang follower fields at every frame end.
+// Item 2: NOTSA_BOOTLOG_OBJ19=<file> (object pool slot NOTSA_BOOTLOG_OBJ19_SLOT default 102, NOTSA_BOOTLOG_OBJ19_REC=lo-hi default 908-911): K rows = ScanSectorList entry for a sector that shares the object's repeat sector, Z rows = the visibility result of that object in ScanSectorList
+//   (site = Renderer.cpp line of the return), F rows = frame-end state of the object (sector, repeat-sector lists that contain it, other lists, pickup slot, scan code).
+static FILE* G19File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GANG19", f, init); }
+static int G19Slot() { static int s = -1; if (s < 0) { const char* e = std::getenv("NOTSA_BOOTLOG_GANG19_SLOT"); s = e ? std::atoi(e) : 21; } return s; }
+static bool G19RecIn(bool tree) {
+    static int lo[2] = { 860, 893 }, hi[2] = { 908, 908 }; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_GANG19_REC")) std::sscanf(e, "%d-%d", &lo[0], &hi[0]); if (const char* e = std::getenv("NOTSA_BOOTLOG_GANG19_TREE")) std::sscanf(e, "%d-%d", &lo[1], &hi[1]); }
+    const int k = tree ? 1 : 0; const int r = LoadLogRecFrame(); return g_recording && r >= lo[k] && r <= hi[k];
+}
+static bool G19Win() { return G19File() && G19RecIn(false); }
+static CPed* G19Ped() { auto* pp = GetPedPool(); const int s = G19Slot(); return pp && s >= 0 ? pp->GetAt(s) : nullptr; }
+static const char* G19TaskName(int t) { static char ring[8][64]; static unsigned n = 0; char* b = ring[n++ & 7]; const auto nm = EnumToString((eTaskType)t); std::snprintf(b, 64, "%d(%s)", t, nm ? *nm : "?"); return b; }
+static bool G19Owns(CPed* ped, const void* task) {
+    if (!ped) return false;
+    auto& tm = ped->GetTaskManager();
+    for (auto* t : tm.m_aPrimaryTasks) for (int d = 0; t && d < 16; d++, t = t->GetSubTask()) if (t == task) return true;
+    for (auto* t : tm.m_aSecondaryTasks) for (int d = 0; t && d < 16; d++, t = t->GetSubTask()) if (t == task) return true;
+    return false;
+}
+static void G19Gang(std::string& s, const CTaskComplexGangFollower* g) {
+    char b[700]; const auto F = [](float v) { return BootLog13F(v); };
+    auto* pp = GetPedPool(); const int ls = g->m_Leader && pp ? (int)pp->GetIndex(g->m_Leader) : -1;
+    std::snprintf(b, sizeof b, "{off=%s,%s,%s base=%s,%s,%s pedPosn=%s,%s,%s arg3C=%d f38=%s flag4=%d signal=%d useSeek=%d leaderIsPlayer=%d anims=%d leaderSlot=%d leaderMS=%d leaderPos=%s,%s,%s}",
+        F(g->m_Offset.x), F(g->m_Offset.y), F(g->m_Offset.z), F(g->m_BaseOffset.x), F(g->m_BaseOffset.y), F(g->m_BaseOffset.z), F(g->m_PedPosn.x), F(g->m_PedPosn.y), F(g->m_PedPosn.z),
+        (int)g->m_Arg3C, F(g->m_fArg38), (int)g->m_bFlag4, (int)g->m_bSignalAtLeader, (int)g->m_bUseSeekEntity, (int)g->m_bLeaderIsPlayer, (int)g->m_bAnimsReferenced, ls, g->m_Leader ? (int)g->m_Leader->m_nMoveState : -1,
+        g->m_Leader ? F(g->m_Leader->GetPosition().x) : "-", g->m_Leader ? F(g->m_Leader->GetPosition().y) : "-", g->m_Leader ? F(g->m_Leader->GetPosition().z) : "-");
+    s += b;
+}
+static void G19Tree(std::string& s, CPed* ped, bool detail) {
+    auto& tm = ped->GetTaskManager(); char b[96];
+    const auto chain = [&](const char* lbl, int i, CTask* t) {
+        if (!t) return;
+        std::snprintf(b, sizeof b, "%s%d:", lbl, i); s += b;
+        for (int d = 0; t && d < 16; d++, t = t->GetSubTask()) {
+            std::snprintf(b, sizeof b, "%s#%x", G19TaskName((int)t->GetTaskType()), (unsigned)NOTSA_PTR_ID32(t)); s += b;
+            if (detail && t->GetTaskType() == TASK_COMPLEX_GANG_FOLLOWER) G19Gang(s, static_cast<const CTaskComplexGangFollower*>(t));
+            s += " > ";
+        }
+        s += " ; ";
+    };
+    for (int i = 0; i < (int)tm.m_aPrimaryTasks.size(); i++) chain("P", i, tm.m_aPrimaryTasks[(size_t)i]);
+    for (int i = 0; i < (int)tm.m_aSecondaryTasks.size(); i++) chain("S", i, tm.m_aSecondaryTasks[(size_t)i]);
+}
+static void G19Pre(FILE* h, const char* kind, const char* tag) {
+    std::fprintf(h, "%s rec=%d fc=%u rand=%llu %s | ", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag);
+}
+void BootLog19Off(const void* task, const void* ped, const char* tag, float ox, float oy, float oz, float distSq) {
+    if (!task || !G19Win()) return;
+    const auto* g = static_cast<const CTaskComplexGangFollower*>(task); CPed* p21 = G19Ped();
+    const bool ctor = !std::strncmp(tag, "ctor", 4);
+    const bool owns = ped ? (p21 && ped == p21) : G19Owns(p21, task);
+    if (!owns && !ctor) return;
+    FILE* h = G19File(); char stk[500]; BootStack(stk, sizeof stk, 1);
+    G19Pre(h, "W", tag);
+    std::fprintf(h, "task=%x owner=%s old=%s,%s,%s ", (unsigned)NOTSA_PTR_ID32(task), ctor ? "?(ctor)" : "slot", BootLog13F(ox), BootLog13F(oy), BootLog13F(oz));
+    std::fprintf(h, "new=%s,%s,%s changed=%d distSq=%.9g ", BootLog13F(g->m_Offset.x), BootLog13F(g->m_Offset.y), BootLog13F(g->m_Offset.z),
+        (int)(std::bit_cast<uint32_t>(ox) != std::bit_cast<uint32_t>(g->m_Offset.x) || std::bit_cast<uint32_t>(oy) != std::bit_cast<uint32_t>(g->m_Offset.y) || std::bit_cast<uint32_t>(oz) != std::bit_cast<uint32_t>(g->m_Offset.z)), distSq);
+    std::string s; G19Gang(s, g); std::fprintf(h, "%s chain=%s", s.c_str(), stk);
+    if (!ctor && p21) { std::string t; G19Tree(t, p21, false); std::fprintf(h, " tree=%s", t.c_str()); }
+    std::fputc('\n', h); std::fflush(h);
+}
+static const char* g_g19seekTag = "";
+void BootLog19Seek(const char* tag, const void* ped, const void* task, const void* subTask, const void* entity, int seekInterval, int scanInterval, float maxD, float radius, float minD, float hDelta, int moveState, int flags, int scanOut, int seekOut) {
+    if (!G19Win() || !ped || ped != G19Ped()) return;
+    g_g19seekTag = tag; const auto* p = static_cast<const CPed*>(ped); FILE* h = G19File(); const auto F = [](float v) { return BootLog13F(v); };
+    const auto* st = static_cast<const CTask*>(subTask); auto* pp = GetPedPool(); const CEntity* en = static_cast<const CEntity*>(entity);
+    G19Pre(h, "E", tag);
+    std::fprintf(h, "seek=%x sub=%s entity=%s%d seekInterval=%d scanInterval=%d maxEntityDist2D=%s sq=%s moveStateRadius=%s minEntityDist2D=%s hDelta=%s moveState=%d bits(tired,face,achieved,tracking)=%d%d%d%d scanOutOfTime=%d seekOutOfTime=%d ",
+        (unsigned)NOTSA_PTR_ID32(task), st ? G19TaskName((int)st->GetTaskType()) : "none", en && en->GetIsTypePed() ? "ped" : "ent", en && en->GetIsTypePed() && pp ? (int)pp->GetIndex(const_cast<CPed*>(static_cast<const CPed*>(en))) : -1,
+        seekInterval, scanInterval, F(maxD), F(maxD * maxD), F(radius), F(minD), F(hDelta), moveState, flags & 1, (flags >> 1) & 1, (flags >> 2) & 1, (flags >> 3) & 1, scanOut, seekOut);
+    std::fprintf(h, "pedPos=%s,%s,%s pedMS=%d staticCounter=%d inVehicle=%d\n", F(p->GetPosition().x), F(p->GetPosition().y), F(p->GetPosition().z), (int)p->m_nMoveState, (int)const_cast<CPed*>(p)->GetIntelligence()->m_AnotherStaticCounter, (int)p->bInVehicle);
+    std::fflush(h);
+}
+void BootLog19SeekPos(const void* ped, const void* task, float x, float y, float z) {
+    if (!G19Win() || !ped || ped != G19Ped()) return;
+    const auto* p = static_cast<const CPed*>(ped); FILE* h = G19File(); const auto F = [](float v) { return BootLog13F(v); };
+    const float dx = p->GetPosition().x - x, dy = p->GetPosition().y - y; const CVector2D d2{ p->GetPosition().x - x, p->GetPosition().y - y };
+    G19Pre(h, "P", g_g19seekTag);
+    std::fprintf(h, "seek=%x seekPos=%s,%s,%s dist2DSq(xy)=%s dist2DSq(vec2)=%s\n", (unsigned)NOTSA_PTR_ID32(task), F(x), F(y), F(z), F(dy * dy + dx * dx), F(d2.SquaredMagnitude()));
+    std::fflush(h);
+}
+void BootLog19SeekSub(const void* ped, const void* task, int type) {
+    if (!G19Win() || !ped || ped != G19Ped()) return;
+    FILE* h = G19File(); char stk[300]; BootStack(stk, sizeof stk, 1); G19Pre(h, "C", g_g19seekTag);
+    std::fprintf(h, "seek=%x CreateSubTask(%s) chain=%s\n", (unsigned)NOTSA_PTR_ID32(task), G19TaskName(type), stk); std::fflush(h);
+}
+// item 2
+static FILE* O19File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OBJ19", f, init); }
+static int O19Slot() { static int s = -1; if (s < 0) { const char* e = std::getenv("NOTSA_BOOTLOG_OBJ19_SLOT"); s = e ? std::atoi(e) : 102; } return s; }
+static bool O19Win() {
+    static int lo = 908, hi = 911; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_OBJ19_REC")) std::sscanf(e, "%d-%d", &lo, &hi); }
+    if (!O19File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
+}
+static CObject* O19Obj() { auto* op = GetObjectPool(); const int s = O19Slot(); return op && s >= 0 ? op->GetAt(s) : nullptr; }
+static bool g_o19hit = false; static int g_o19sx = 0, g_o19sy = 0;
+static int O19Rep(int c) { return (int)((unsigned)c & 15u); }
+void BootLog19Sector(int sx, int sy) {
+    if (!O19Win()) return; CObject* o = O19Obj(); if (!o) return;
+    g_o19sx = sx; g_o19sy = sy;
+    const auto p = o->GetPosition(); const int ox = CWorld::GetSectorX(p.x), oy = CWorld::GetSectorY(p.y);
+    if (O19Rep(sx) != O19Rep(ox) || O19Rep(sy) != O19Rep(oy)) return;
+    FILE* h = O19File(); G19Pre(h, "K", "ScanSectorList:entry");
+    std::fprintf(h, "scanSector=%d,%d repeat=%d,%d objectSector=%d,%d objectPos=%s,%s,%s sameSector=%d\n", sx, sy, O19Rep(sx), O19Rep(sy), ox, oy, BootLog13F(p.x), BootLog13F(p.y), BootLog13F(p.z), (int)(sx == ox && sy == oy)); std::fflush(h);
+}
+void BootLog19Frame() {
+    if (FILE* h = G19File(); h && G19RecIn(true)) {
+        CPed* p = G19Ped(); auto* pp = GetPedPool();
+        G19Pre(h, "T", "frame_end");
+        if (!p) { std::fprintf(h, "slot=%d no ped\n", G19Slot()); } else {
+            std::string t; G19Tree(t, p, true);
+            std::fprintf(h, "slot=%d model=%d pos=%s,%s,%s moveState=%d staticCounter=%d inVehicle=%d tree=%s\n", (int)pp->GetIndex(p), (int)p->m_nModelIndex, BootLog13F(p->GetPosition().x), BootLog13F(p->GetPosition().y), BootLog13F(p->GetPosition().z), (int)p->m_nMoveState,
+                (int)p->GetIntelligence()->m_AnotherStaticCounter, (int)p->bInVehicle, t.c_str());
+        }
+        std::fflush(h);
+    }
+    if (FILE* h = O19File(); h && O19Win()) {
+        CObject* o = O19Obj(); G19Pre(h, "F", "frame_end");
+        if (!o) { std::fprintf(h, "slot=%d no object\n", O19Slot()); std::fflush(h); return; }
+        const auto p = o->GetPosition(); const int sx = CWorld::GetSectorX(p.x), sy = CWorld::GetSectorY(p.y);
+        std::string rl; int nrl = 0;
+        for (int y = 0; y < (int)MAX_REPEAT_SECTORS_Y; y++) for (int x = 0; x < (int)MAX_REPEAT_SECTORS_X; x++) { for (auto* q : CWorld::GetRepeatSector(x, y).Objects) { if (q == o) { char b[32]; std::snprintf(b, sizeof b, "(%d,%d)", x, y); rl += b; nrl++; } } }
+        bool inMoving = false, inCtl = false, inVis = false;
+        for (auto* q : CWorld::ms_listMovingEntityPtrs) { if (q == o) inMoving = true; }
+        for (auto* q : CWorld::ms_listObjectsWithControlCode) { if (q == o) inCtl = true; }
+        for (auto* q : CRenderer::GetVisibleEntityPtrs()) { if (q == o) inVis = true; }
+        int pk = -1; for (int i = 0; i < (int)CPickups::aPickUps.size(); i++) if (CPickups::aPickUps[(size_t)i].m_pObject == o) { pk = i; break; }
+        char pks[260] = "pickupSlot=-1";
+        if (pk >= 0) { const auto& pu = CPickups::aPickUps[(size_t)pk]; const CVector pp = pu.GetPosn(); std::snprintf(pks, sizeof pks, "pickupSlot=%d pickupType=%d pickupModel=%d pickupAmmo=%u pickupPos=%s,%s,%s", pk, (int)pu.m_nPickupType, (int)pu.m_nModelIndex, (unsigned)pu.m_nAmmo, BootLog13F(pp.x), BootLog13F(pp.y), BootLog13F(pp.z)); }
+        std::fprintf(h, "slot=%d model=%d pos=%s,%s,%s sector=%d,%d expectedRepeat=%d,%d inRepeatObjectLists=%d%s area=%d currArea=%d scanCodeCurrent=%d inMovingList=%d inObjectsWithControlCode=%d inVisibleEntityList=%d (nVisible=%d) isVisible=%d usesCol=%d static=%d offscreen=%d doNotRender=%d isPickup=%d hasPreRenderFx=%d %s\n",
+            O19Slot(), (int)o->m_nModelIndex, BootLog13F(p.x), BootLog13F(p.y), BootLog13F(p.z), sx, sy, O19Rep(sx), O19Rep(sy), nrl, rl.c_str(), (int)(uint8)o->GetAreaCode(), (int)CGame::currArea, (int)o->IsScanCodeCurrent(), (int)inMoving, (int)inCtl, (int)inVis,
+            (int)CRenderer::ms_nNoOfVisibleEntities, (int)o->GetIsVisible(), (int)o->GetUsesCollision(), (int)o->m_bIsStatic, (int)o->m_bOffscreen, (int)o->objectFlags.bDoNotRender, (int)o->objectFlags.bIsPickup, (int)o->m_bHasPreRenderEffects, pks);
+        std::fflush(h);
+    }
+}
 // NOTSA_BOOTLOG_CUT18=<file> (boot frames NOTSA_BOOTLOG_CUT18_FC=lo-hi, default 365-480, before rr_start): Z rows = every CObject with a clump seen by CRenderer::ScanSectorList (these come from the repeat-sector object list):
 //   pool slot, model, objType (4 = cutscene), position, area code, the visibility result with the Renderer.cpp line of the return that produced it, and the inputs of the RENDERER_STREAMME branch;
 //   C / O rows = once per CRenderer::ScanWorld, every cutscene object (CCutsceneMgr::ms_pCutsceneObjects) with its sector and whether it is in a repeat sector's object list.
@@ -2011,13 +2150,27 @@ static int g_c18site = 0;
 void BootLog18Site(int line) { g_c18site = line; }
 static bool C18IsClumpObject(const CEntity* e) { return e->GetIsTypeObject() && e->GetRwObject() && RwObjectGetType(e->GetRwObject()) == rpCLUMP; }
 int BootLog18ScanBegin(const void* entity, int, int) {
+    g_o19hit = false;
+    if (O19Win()) { const auto* e19 = static_cast<const CEntity*>(entity); if (e19->GetIsTypeObject() && static_cast<const CObject*>(e19) == O19Obj()) { g_o19hit = true; g_c18site = 0; return (int)CStreaming::GetInfo(e19->m_nModelIndex).m_LoadState; } } // BOOTLOG19
     if (!C18Win()) return -1;
     const auto* e = static_cast<const CEntity*>(entity); if (!C18IsClumpObject(e)) return -1;
     g_c18site = 0; return (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState;
 }
 static const char* C18VisName(int v) { return v == 0 ? "INVISIBLE" : v == 1 ? "VISIBLE" : v == 2 ? "CULLED" : v == 3 ? "STREAMME" : "?"; }
-void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel) {
-    if (before < 0 || !C18Win()) return;
+void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel, float fDistance) {
+    if (before < 0) return;
+    if (g_o19hit) { // BOOTLOG19 item 2: the object of NOTSA_BOOTLOG_OBJ19_SLOT in ScanSectorList
+        g_o19hit = false;
+        auto* e19 = const_cast<CEntity*>(static_cast<const CEntity*>(entity)); const auto p19 = e19->GetPosition(); FILE* h = O19File(); auto* mi = CModelInfo::GetModelInfo(e19->m_nModelIndex);
+        const float dx = p19.x - CRenderer::ms_vecCameraPosition.x, dy = p19.y - CRenderer::ms_vecCameraPosition.y;
+        G19Pre(h, "Z", "ScanSectorList:visibility");
+        std::fprintf(h, "scanSector=%d,%d objectSector=%d,%d slot=%d model=%d vis=%s(%d) site=Renderer.cpp:%d addedToRenderList=%d modelState=%d->%d modelRw=%d entRw=%d isVisible=%d onScreen=%d dontStream=%d streamingDontDelete=%d isPickup=%d area=%d currArea=%d inCurrentArea=%d drawDist=%s dist2d=%s fDistance=%s bRequestModel=%d\n",
+            g_o19sx, g_o19sy, (int)CWorld::GetSectorX(p19.x), (int)CWorld::GetSectorY(p19.y), O19Slot(), (int)e19->m_nModelIndex, vis == 0 ? "INVISIBLE" : vis == 1 ? "VISIBLE" : vis == 2 ? "CULLED" : vis == 3 ? "STREAMME" : "?", vis, g_c18site, (int)(vis == 1), before, (int)CStreaming::GetInfo(e19->m_nModelIndex).m_LoadState,
+            (int)(mi->GetRwObject() != nullptr), (int)(e19->GetRwObject() != nullptr), (int)e19->GetIsVisible(), (int)e19->GetIsOnScreen(), (int)e19->m_bDontStream, (int)e19->m_bStreamingDontDelete, (int)static_cast<const CObject*>(e19)->objectFlags.bIsPickup,
+            (int)(uint8)e19->GetAreaCode(), (int)CGame::currArea, (int)e19->IsInCurrentArea(), BootLog13F(mi->m_fDrawDistance), BootLog13F(std::sqrt(dx * dx + dy * dy)), BootLog13F(fDistance), (int)bRequestModel);
+        std::fflush(h);
+    }
+    if (!C18Win()) return;
     auto* e = const_cast<CEntity*>(static_cast<const CEntity*>(entity)); auto* o = static_cast<CObject*>(e);
     const auto p = e->GetPosition(); auto* mi = CModelInfo::GetModelInfo(e->m_nModelIndex);
     char nm[96]; Sh12Name((int)e->m_nModelIndex, nm, sizeof nm);
@@ -2243,6 +2396,7 @@ void OnFrame() {
     BootLog11Frame("frame_end"); // BOOTLOG11
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
+    BootLog19Frame(); // BOOTLOG19
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

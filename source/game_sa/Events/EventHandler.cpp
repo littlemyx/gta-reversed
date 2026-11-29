@@ -28,6 +28,9 @@
 #include "Tasks/TaskTypes/TaskComplexMoveBackAndJump.h"
 #include "Tasks/TaskTypes/TaskComplexJump.h"
 #include "Tasks/TaskTypes/TaskComplexGangFollower.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "Tasks/TaskTypes/TaskSimpleClimb.h"
 #include "Tasks/TaskTypes/TaskComplexLeaveCar.h"
 #include "Tasks/TaskTypes/TaskComplexPartnerChat.h"
@@ -2013,7 +2016,13 @@ void CEventHandler::ComputePedCollisionWithPedResponse(CEvent* e, CTask* tactive
                 static_cast<CTaskComplexSeekEntity<>*>(tSeek)->SetMaxEntityDist2D(dist + 0.1f);
 
                 if (dist < 8.f) {
+#ifdef NOTSA_STATEHASH
+                    const CVector bl19Old2016 = tGangFollower->m_Offset;
+#endif
                     tGangFollower->m_Offset = diff;
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog19Off(tGangFollower, ped, "EventHandler:2016(PedCollisionResponse)", bl19Old2016.x, bl19Old2016.y, bl19Old2016.z, dist);
+#endif
                 }
             }
             Finish(); // Either way we're done
@@ -2172,7 +2181,13 @@ void CEventHandler::ComputePedCollisionWithPlayerResponse(CEvent* e, CTask* tact
         static_cast<CTaskComplexSeekEntity<>*>(tSeek)->SetMaxEntityDist2D(dist + 0.1f);
 
         if (dist < 8.f) {
+#ifdef NOTSA_STATEHASH
+            const CVector bl19Old2175 = static_cast<CTaskComplexGangFollower*>(tGangFollower)->m_Offset;
+#endif
             static_cast<CTaskComplexGangFollower*>(tGangFollower)->m_Offset = diff;
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog19Off(tGangFollower, ped, "EventHandler:2175(ProcessGangFollower)", bl19Old2175.x, bl19Old2175.y, bl19Old2175.z, dist);
+#endif
         }
     };
 

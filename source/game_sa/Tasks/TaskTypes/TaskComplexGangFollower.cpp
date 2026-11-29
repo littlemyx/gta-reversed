@@ -20,6 +20,9 @@
 #include "TaskSimpleGoToPoint.h"
 #include "SeekEntity/TaskComplexSeekEntity.h"
 #include "TaskComplexFollowLeaderInFormation.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskComplexGangFollower::InjectHooks() {
     RH_ScopedVirtualClass(CTaskComplexGangFollower, 0x86F938, 11);
@@ -56,6 +59,9 @@ CTaskComplexGangFollower::CTaskComplexGangFollower(CPedGroup* pedGroup, CPed* pe
     m_bAnimsReferenced = false;
     m_bSignalAtLeader  = false;
     m_bLeaderIsPlayer  = m_Leader == FindPlayerPed(0);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog19Off(this, nullptr, "ctor", 0.f, 0.f, 0.f, 0.f);
+#endif
 }
 
 // 0x65EBB0
@@ -81,17 +87,30 @@ CVector CTaskComplexGangFollower::CalculateOffsetPosition() {
     const x87d dy = (x87d)leaderPos.y - (x87d)m_PedPosn.y;
     const x87d dz = (x87d)leaderPos.z - (x87d)m_PedPosn.z;
     const x87d distSq = (dz * dz + dy * dy) + dx * dx;
+#ifdef NOTSA_STATEHASH
+    const CVector bl19Old = m_Offset;
+    const char*   bl19Tag = "Calc:skip";
+#endif
 
     if (bLeaderMoving) {
         const auto& moving = CTaskComplexFollowLeaderInFormation::ms_offsets.MovingOffsets[m_Arg3C];
         m_Offset.FromMultiply3x3(*leader->m_matrix, CVector{moving.x, moving.y, 0.f});
         m_bFlag4 = false;
+#ifdef NOTSA_STATEHASH
+        bl19Tag = "Calc:moving";
+#endif
     } else if (distSq > 9.0 || !m_bFlag4) { // skipped only if `!(distSq > 9.0f)` (NaN-safe) and the flag is set
         m_PedPosn = leaderPos;
         const auto& standing = CTaskComplexFollowLeaderInFormation::ms_offsets.Offsets[m_Arg3C];
         m_Offset  = CVector{standing.x, standing.y, 0.f};
         m_bFlag4  = true;
+#ifdef NOTSA_STATEHASH
+        bl19Tag = "Calc:standing";
+#endif
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog19Off(this, nullptr, bl19Tag, bl19Old.x, bl19Old.y, bl19Old.z, (float)distSq);
+#endif
     return m_Offset;
 }
 
@@ -237,7 +256,13 @@ CTask* CTaskComplexGangFollower::ControlSubTask(CPed* ped) {
     const auto moveState = ped->GetIntelligence()->GetMoveStateFromGoToTask();
     const bool bIsMoving = moveState == PEDMOVE_WALK || moveState == PEDMOVE_RUN || moveState == PEDMOVE_SPRINT;
 
+#ifdef NOTSA_STATEHASH
+    const CVector bl19Before240 = m_Offset;
+#endif
     m_Offset = CalculateOffsetPosition();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog19Off(this, ped, "ControlSubTask:assign(Calculate)", bl19Before240.x, bl19Before240.y, bl19Before240.z, 0.f);
+#endif
 
     const CVector pedToLeader = m_Leader->GetPosition() - ped->GetPosition();
     const float   pedToLeaderDist2DSq = pedToLeader.y * pedToLeader.y + pedToLeader.x * pedToLeader.x;
@@ -295,7 +320,13 @@ CTask* CTaskComplexGangFollower::ControlSubTask(CPed* ped) {
             }
 
             if (bTooManyCollisions && pedToLeaderDist2DSq < 64.f && m_pSubTask->MakeAbortable(ped, ABORT_PRIORITY_URGENT, nullptr)) {
+#ifdef NOTSA_STATEHASH
+                const CVector bl19Before298 = m_Offset;
+#endif
                 m_Offset = CVector{pedToLeader.x, pedToLeader.y, 0.f};
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog19Off(this, ped, "ControlSubTask:tooManyCollisions", bl19Before298.x, bl19Before298.y, bl19Before298.z, pedToLeaderDist2DSq);
+#endif
                 return new CTaskSimpleStandStill{500, false, false, 8.f};
             }
         }

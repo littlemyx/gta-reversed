@@ -1104,6 +1104,7 @@ void CRenderer::ScanSectorList_ListModelsVisible(int32 sectorX, int32 sectorY) {
 void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10Sector(sectorX, sectorY);
+    notsa::rr::BootLog19Sector(sectorX, sectorY); // BOOTLOG19: only the real ScanSectorList entry
 #endif
     bool bRequestModel = false;
     float fDistanceX = CWorld::GetSectorPosX(sectorX) - ms_vecCameraPosition.x;
@@ -1187,7 +1188,7 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
                 break;
             }
 #ifdef NOTSA_STATEHASH
-            notsa::rr::BootLog18ScanEnd(entity, bl18Before, (int)visResult, bRequestModel);
+            notsa::rr::BootLog18ScanEnd(entity, bl18Before, (int)visResult, bRequestModel, fDistance);
 #endif
 
             if (!bInvisibleEntity)

@@ -85,8 +85,16 @@ void BootLog18SetPosn(const void* placeable, float x, float y, float z); //!< CP
 //! BOOTLOG18 NOTSA_BOOTLOG_CUT18=<file> (+ NOTSA_BOOTLOG_CUT18_FC=lo-hi boot frames, default 365-480): CRenderer::ScanSectorList rows for CObjects that have a clump, and one row per cutscene object per CRenderer::ScanWorld
 void BootLog18Site(int line);
 int BootLog18ScanBegin(const void* entity, int sectorX, int sectorY); //!< -1 = not logged, else the load state of the model before the visibility test
-void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel);
+void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel, float fDistance = 0.f);
 void BootLog18CsFrame();
+//! BOOTLOG19 (log only, off by default, pure queries). NOTSA_BOOTLOG_GANG19=<file> (+ _REC=lo-hi default 860-908: m_Offset writes of the gang follower task of ped pool slot NOTSA_BOOTLOG_GANG19_SLOT (default 21) and the seek subtask decisions;
+//! _TREE=lo-hi default 893-908: the task tree of that ped at every frame end). NOTSA_BOOTLOG_OBJ19=<file> (+ _SLOT default 102, _REC default 908-911): object of that pool slot: frame-end row (sector, repeat-sector lists, pickup slot) and its ScanSectorList result.
+void BootLog19Off(const void* task, const void* ped, const char* tag, float ox, float oy, float oz, float distSq); //!< a CTaskComplexGangFollower m_Offset write point (old value passed in)
+void BootLog19Seek(const char* tag, const void* ped, const void* task, const void* subTask, const void* entity, int seekInterval, int scanInterval, float maxD, float radius, float minD, float hDelta, int moveState, int flags, int scanOut, int seekOut);
+void BootLog19SeekPos(const void* ped, const void* task, float x, float y, float z); //!< CTaskComplexSeekEntity::GetSeekPos result
+void BootLog19SeekSub(const void* ped, const void* task, int type); //!< CTaskComplexSeekEntity::CreateSubTask(type)
+void BootLog19Sector(int sx, int sy); //!< CRenderer::ScanSectorList entry
+void BootLog19Frame();
 void BootLogStream(int modelId, int flags);
 //! BOOTLOG3 (NOTSA_BOOTLOG_LS2): kind Y = CPhysical ctor, Q = RequestModel, V = ConvertBufferToObject
 void BootLogLs2(char kind, int id, int flags);

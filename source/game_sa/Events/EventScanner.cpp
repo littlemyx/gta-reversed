@@ -113,6 +113,13 @@ void CNearbyFireScanner::InjectHooks() {
 
 // 0x605300
 CEventScanner::CEventScanner() {
+    // The exe's inlined member constructors (the CTaskTimer members are zeroed by their default member initializers here)
+    m_attractorScanner.field_0        = 1;       // 0x605322
+    m_attractorScanner.m_pEffectInUse = nullptr; // 0x605332
+    m_attractorScanner.m_pEntityInUse = nullptr; // 0x605335
+    m_attractorScanner.Clear();                  // 0x605338
+    m_pedAcquaintanceScanner.SetOnlyScriptPedAllowed(); // 0x605355: ScriptPed = 1, InVehicle = 0, ScriptedTask = 0
+
     m_nNextScanTime = CTimer::GetTimeInMS() + CGeneral::GetRandomNumberInRange(3000u); // Originally should be -3000.0f (float value)
 }
 

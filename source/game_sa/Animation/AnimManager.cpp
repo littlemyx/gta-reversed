@@ -341,6 +341,9 @@ int32 CAnimManager::RegisterAnimBlock(const char* name) {
         assert(ab->RefCnt == 0);
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog23Block("register", GetAnimationBlockIndex(ab), name);
+#endif
     return GetAnimationBlockIndex(ab);
 }
 
@@ -875,6 +878,9 @@ inline void CAnimManager::LoadAnimFile_ANP23(RwStream* s, const IFPSectionHeader
     const auto numAnims = RwStreamRead<uint32>(s);
 
     const auto [ablock, ablockId] = GetOrCreateAnimBlock(blockName, numAnims);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog23Block("loadANP23", ablockId, blockName);
+#endif
 
     NOTSA_LOG_DEBUG("Reading block ({})", blockName);
 

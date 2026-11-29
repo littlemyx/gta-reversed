@@ -1527,6 +1527,7 @@ void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool 
 // at boot fc 280-500 with the full caller chain and the scanning context. Pure queries only.
 // BOOTLOG11 (log only, off by default). NOTSA_BOOTLOG_SQ11=<file>, rows only while recording in boot fc 1066-1112 (s1 rec 102-148).
 static void Veh16Watch(char kind, int id, int flags);
+static void Ifp23(char kind, int id, const char* extra); static void Ifp23Snap(); // BOOTLOG23
 static FILE* Sq11File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SQ11", f, init); }
 static const char* g_sq11Site = "AddModelsToRequestList";
 struct Ls10Cnt { int rej[8] = {}; int req = 0; int big = 0; };
@@ -1673,6 +1674,7 @@ static void Sq11Script(char* b, size_t n) {
 }
 void BootLog11Site(const char* site) { g_sq11Site = site; }
 void BootLog11Frame(const char* where) {
+    if (where[0] == 'u') Ifp23Snap(); // BOOTLOG23
     FILE* h = Sq11Row(); if (!h) return;
     const bool lp = CRenderer::m_loadingPriority; const int nr = (int)CStreaming::ms_numModelsRequested;
     Sq11Pre(h, "F"); std::fprintf(h, "%s numModelsRequested=%d loadingPriority=%d veryBusy=%d numPriorityRequests=%u memUsed=0x%x ms_disableStreaming=%d cutscene=%d\n", where, nr, (int)lp, (int)(lp || nr > 5), (unsigned)CStreaming::ms_numPriorityRequests,
@@ -1695,6 +1697,7 @@ void BootLog11Prio(const char* site, int oldv, int newv) {
 }
 void BootLog11Conv(int id, const char* via) { // BOOTLOG13: C row = a model converted (loaded) with its state before the call
     Veh16Watch('C', id, 0);
+    Ifp23('C', id, via);
     FILE* h = Sq11Row(); if (!h) return;
     char nm[96]; Sh12Name(id, nm, sizeof nm); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
     Sq11Pre(h, "C"); std::fprintf(h, "id=%d %s via=%s state=%d flags=0x%x cdSize=%u memUsed=0x%x numModelsRequested=%d loadingPriority=%d chain=%s\n", id, nm, via, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).m_Flags,
@@ -1707,6 +1710,7 @@ void BootLog11Busy(bool result) {
 }
 void BootLog11Req(int id, int flags) {
     Veh16Watch('Q', id, flags);
+    { char e[32]; std::snprintf(e, sizeof e, "reqFlags=%#x", flags); Ifp23('Q', id, e); }
     FILE* h = Sq11Row(); if (!h) return;
     char nm[96]; Sh12Name(id, nm, sizeof nm); char eb[400] = "-"; if (g_l10.ent) L10Ent(eb, sizeof eb, g_l10.ent);
     char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
@@ -1714,6 +1718,7 @@ void BootLog11Req(int id, int flags) {
 }
 void BootLog11Remove(int id) {
     Veh16Watch('X', id, 0);
+    Ifp23('X', id, nullptr);
     FILE* h = Sq11Row(); if (!h) return;
     const auto st = CStreaming::GetInfo(id).m_LoadState; if (st == LOADSTATE_NOT_LOADED) return;
     char nm[96]; Sh12Name(id, nm, sizeof nm); char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
@@ -1804,6 +1809,7 @@ static void Anim12Watch(char* b, size_t n) {
     }
 }
 void BootLog12Anim(const char* what, int idx, int before, int after) {
+    { char e[96]; std::snprintf(e, sizeof e, "anim=%s refBefore=%d refAfter=%d", what, before, after); Ifp23('A', IFPToModelId(idx), e); } // BOOTLOG23
     FILE* h = Anim12Row(); if (!h) return;
     char w[200]; Anim12Watch(w, sizeof w); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
     const char* nm = (idx >= 0 && idx < (int)CAnimManager::GetAnimBlocks().size()) ? CAnimManager::GetAnimBlocks()[(size_t)idx].Name : "?";
@@ -2241,6 +2247,54 @@ void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMat
     std::fprintf(h, "C rec=%d fc=%u rand=%llu system=%p key=%08x name=%s pos=%s,%s,%s objectMatrix=%p callers=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), system, (unsigned)nameKey,
         Fx22Name(nameKey), BootLog13F(x), BootLog13F(y), BootLog13F(z), objectMatrix, st);
     std::fflush(h);
+}
+// BOOTLOG23 (log only, off by default). See statehash.h.
+static FILE* Ifp23File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IFP23", f, init); }
+static int g_ifp23Lo = RESOURCE_ID_IFP, g_ifp23Hi = RESOURCE_ID_RRR - 1, g_ifp23Rec = 2;
+static FILE* Ifp23Row(int id) {
+    static bool init = false;
+    if (!init) {
+        init = true;
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_IFP23_IDS")) std::sscanf(e, "%d-%d", &g_ifp23Lo, &g_ifp23Hi);
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_IFP23_REC")) std::sscanf(e, "%d", &g_ifp23Rec);
+    }
+    FILE* h = Ifp23File();
+    if (!h || LoadLogRecFrame() > g_ifp23Rec) return nullptr;
+    return (id < 0 || (id >= g_ifp23Lo && id <= g_ifp23Hi)) ? h : nullptr;
+}
+static void Ifp23Block(char* b, size_t n, int id) {
+    const int idx = id - RESOURCE_ID_IFP;
+    if (idx < 0 || idx >= (int)CAnimManager::GetAnimBlocks().size()) { std::snprintf(b, n, "block=-"); return; }
+    const auto& ab = CAnimManager::GetAnimBlocks()[(size_t)idx];
+    std::snprintf(b, n, "block=%d name=%.16s isLoaded=%d refCnt=%d numAnims=%d", idx, ab.Name, (int)ab.IsLoaded, (int)ab.RefCnt, (int)ab.NumAnims);
+}
+static void Ifp23(char kind, int id, const char* extra) {
+    FILE* h = Ifp23Row(id); if (!h) return;
+    char bk[160]; Ifp23Block(bk, sizeof bk, id); char sc[160]; Sq11Script(sc, sizeof sc); char stk[600]; Sq11Stack(stk, sizeof stk, 2);
+    const auto& si = CStreaming::GetInfo(id);
+    std::fprintf(h, "%c fc=%u rec=%d rand=%llu id=%d %s state=%d flags=0x%x numModelsRequested=%d %s script[%s] chain=%s\n", kind, (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), (unsigned long long)RandCount(), id,
+        extra ? extra : "-", (int)si.m_LoadState, (unsigned)si.m_Flags, (int)CStreaming::ms_numModelsRequested, bk, sc, stk);
+    std::fflush(h);
+}
+static void Ifp23Snap() {
+    static int last = -2; static bool boot = false;
+    const int r = LoadLogRecFrame();
+    if (r < 0 ? boot : r == last) return;
+    FILE* h = Ifp23Row(-1); if (!h) return;
+    if (r < 0) boot = true; else last = r;
+    int n = 0;
+    for (int id = g_ifp23Lo; id <= g_ifp23Hi; id++) {
+        const auto& si = CStreaming::GetInfo(id);
+        if (si.m_LoadState == LOADSTATE_NOT_LOADED) continue;
+        char bk[160]; Ifp23Block(bk, sizeof bk, id);
+        std::fprintf(h, "S fc=%u rec=%d id=%d state=%d flags=0x%x %s\n", (unsigned)CTimer::GetFrameCounter(), r, id, (int)si.m_LoadState, (unsigned)si.m_Flags, bk); n++;
+    }
+    std::fprintf(h, "S fc=%u rec=%d count=%d (ids %d-%d not NOT_LOADED)\n", (unsigned)CTimer::GetFrameCounter(), r, n, g_ifp23Lo, g_ifp23Hi);
+    std::fflush(h);
+}
+void BootLog23Block(const char* what, int idx, const char* name) {
+    char e[96]; std::snprintf(e, sizeof e, "%s blockName=%.24s", what, name ? name : "-");
+    Ifp23('B', IFPToModelId(idx), e);
 }
 void BootLog21ScanEnd() {
     if (!g_b21scan) return; g_b21scan = false; FILE* h = B21File(); if (!h) return;

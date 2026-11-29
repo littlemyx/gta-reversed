@@ -106,6 +106,11 @@ void BootLog22Fx(const void* emitter, const void* system, uint32_t nameKey, floa
 //! BOOTLOG22: _NAME=* logs every system. C rows (whole run, rec=-1 before rr_start) = FxManager_c::CreateFxSystem(bp, transform, ..) successes of the matching systems:
 //! system ptr, name, position, objectMatrix ptr and the caller chain (return addresses as offsets from StableId, hex; resolve with the .map).
 void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMatrix, float x, float y, float z);
+//! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
+//! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),
+//! A = anim block ref add/remove, B = anim block register / ANP23 load (block index -> id), all with the caller chain (offsets from StableId); S = snapshot of every id in range that is not
+//! NOT_LOADED (state, flags, block name, IsLoaded, RefCnt) at the first CStreaming::Update of boot and of every recorded frame 0..hi.
+void BootLog23Block(const char* what, int idx, const char* name);
 //! BOOTLOG20 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_AUD20=<file> (+ _REC=lo-hi, default 966-970): B/E rows = scope around CProjectileInfo::AddProjectile and CWeapon::FireProjectile (entry / exit with rand counts),
 //! P rows = branch points (tag + source line), A rows = audio state at CAEGlobalWeaponAudioEntity::ProjectileFire (bank loader state for the bank / slot about to be ensured).
 struct BootLog20Scope {

@@ -212,7 +212,7 @@ public:
     CTask* CreateNextSubTask(CPed* ped) override {
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog19Seek("Seek:CreateNextSubTask", ped, this, m_pSubTask, m_entityToSeek, m_seekInterval, m_scanInterval, m_maxEntityDist2D, m_moveStateRadius, m_minEntityDist2D, m_followNodeThresholdHeightChange, (int)m_moveState,
-            (int)m_bPlayTiredAnim | ((int)m_bFaceEntityWhenDone << 1) | ((int)m_bAchievedSeekEntity << 2) | ((int)m_bTrackingEntity << 3), (int)m_scanTimer.IsOutOfTime(), (int)m_seekTimer.IsOutOfTime());
+            (int)m_bPlayTiredAnim | ((int)m_bFaceEntityWhenDone << 1) | ((int)m_bAchievedSeekEntity << 2) | ((int)m_bTrackingEntity << 3), (int)CTaskTimer(m_scanTimer).IsOutOfTime() /* on a copy: IsOutOfTime restarts a stopped timer */, (int)m_seekTimer.IsOutOfTime());
 #endif
         if (!m_entityToSeek) { // exe 0x46F011 (Standard): no entity => `CreateSubTask(TASK_FINISHED)` before the sub-task type is even read
             return CreateSubTask(TASK_FINISHED, ped);
@@ -249,7 +249,7 @@ public:
     CTask* CreateFirstSubTask(CPed* ped) override {
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog19Seek("Seek:CreateFirstSubTask", ped, this, m_pSubTask, m_entityToSeek, m_seekInterval, m_scanInterval, m_maxEntityDist2D, m_moveStateRadius, m_minEntityDist2D, m_followNodeThresholdHeightChange, (int)m_moveState,
-            (int)m_bPlayTiredAnim | ((int)m_bFaceEntityWhenDone << 1) | ((int)m_bAchievedSeekEntity << 2) | ((int)m_bTrackingEntity << 3), (int)m_scanTimer.IsOutOfTime(), (int)m_seekTimer.IsOutOfTime());
+            (int)m_bPlayTiredAnim | ((int)m_bFaceEntityWhenDone << 1) | ((int)m_bAchievedSeekEntity << 2) | ((int)m_bTrackingEntity << 3), (int)CTaskTimer(m_scanTimer).IsOutOfTime() /* on a copy: IsOutOfTime restarts a stopped timer */, (int)m_seekTimer.IsOutOfTime());
 #endif
         m_scanTimer.StartUnguarded(m_scanInterval); // exe 0x46F6A6: no `>= 0` test
         if (m_seekInterval != -1) { // exe 0x46F6BC: `cmp eax, -1`, not `>= 0`
@@ -276,7 +276,7 @@ public:
     CTask* ControlSubTask(CPed* ped) override {
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog19Seek("Seek:ControlSubTask", ped, this, m_pSubTask, m_entityToSeek, m_seekInterval, m_scanInterval, m_maxEntityDist2D, m_moveStateRadius, m_minEntityDist2D, m_followNodeThresholdHeightChange, (int)m_moveState,
-            (int)m_bPlayTiredAnim | ((int)m_bFaceEntityWhenDone << 1) | ((int)m_bAchievedSeekEntity << 2) | ((int)m_bTrackingEntity << 3), (int)m_scanTimer.IsOutOfTime(), (int)m_seekTimer.IsOutOfTime());
+            (int)m_bPlayTiredAnim | ((int)m_bFaceEntityWhenDone << 1) | ((int)m_bAchievedSeekEntity << 2) | ((int)m_bTrackingEntity << 3), (int)CTaskTimer(m_scanTimer).IsOutOfTime() /* on a copy: IsOutOfTime restarts a stopped timer */, (int)m_seekTimer.IsOutOfTime());
 #endif
         // Boat in contact with both peds (that is, in case m_entityToSeek is a ped)
         const auto commonBoat = [this, ped]() -> CBoat* {

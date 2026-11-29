@@ -26,6 +26,8 @@
 #include <intrin.h>
 #endif
 #include <set>
+#include <typeinfo>
+#include "Audio/Managers/AESoundManager.h"
 #include <bit>
 #include <cmath>
 #include <cstdarg>
@@ -1528,6 +1530,7 @@ void BootLog9Vis(FILE* f, const char* tag, const CVector& p, float radius, bool 
 // BOOTLOG11 (log only, off by default). NOTSA_BOOTLOG_SQ11=<file>, rows only while recording in boot fc 1066-1112 (s1 rec 102-148).
 static void Veh16Watch(char kind, int id, int flags);
 static void Ifp23(char kind, int id, const char* extra); static void Ifp23Snap(); // BOOTLOG23
+static void Snd24Frame(); // BOOTLOG24
 static FILE* Sq11File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SQ11", f, init); }
 static const char* g_sq11Site = "AddModelsToRequestList";
 struct Ls10Cnt { int rej[8] = {}; int req = 0; int big = 0; };
@@ -1675,6 +1678,7 @@ static void Sq11Script(char* b, size_t n) {
 void BootLog11Site(const char* site) { g_sq11Site = site; }
 void BootLog11Frame(const char* where) {
     if (where[0] == 'u') Ifp23Snap(); // BOOTLOG23
+    if (where[0] == 'u') Snd24Frame(); // BOOTLOG24: CAudioEngine::Service (and so CAESoundManager::Service) does not run under the NoAudio pin
     FILE* h = Sq11Row(); if (!h) return;
     const bool lp = CRenderer::m_loadingPriority; const int nr = (int)CStreaming::ms_numModelsRequested;
     Sq11Pre(h, "F"); std::fprintf(h, "%s numModelsRequested=%d loadingPriority=%d veryBusy=%d numPriorityRequests=%u memUsed=0x%x ms_disableStreaming=%d cutscene=%d\n", where, nr, (int)lp, (int)(lp || nr > 5), (unsigned)CStreaming::ms_numPriorityRequests,
@@ -2295,6 +2299,54 @@ static void Ifp23Snap() {
 void BootLog23Block(const char* what, int idx, const char* name) {
     char e[96]; std::snprintf(e, sizeof e, "%s blockName=%.24s", what, name ? name : "-");
     Ifp23('B', IFPToModelId(idx), e);
+}
+// BOOTLOG24 (log only, off by default). See statehash.h.
+static FILE* Snd24File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SND24", f, init); }
+static int g_snd24Lo = 2340, g_snd24Hi = 2349; static std::set<int> g_snd24List;
+static bool Snd24Init() {
+    static bool init = false;
+    if (!init) {
+        init = true;
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_SND24_REC")) std::sscanf(e, "%d-%d", &g_snd24Lo, &g_snd24Hi);
+        const char* l = std::getenv("NOTSA_BOOTLOG_SND24_LIST"); if (!l || !*l) l = "0,2348";
+        for (const char* p = l; *p;) { g_snd24List.insert(std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    return true;
+}
+static void Snd24Owner(char* b, size_t n, const CAEAudioEntity* ae) {
+    if (!ae) { std::snprintf(b, n, "ae=- owner=-"); return; }
+    const char* cls = typeid(*ae).name(); if (std::strncmp(cls, "class ", 6) == 0) cls += 6;
+    char ow[48] = "-";
+    if (const CEntity* e = ae->m_Entity) { const uint32_t id = StableId(e); std::snprintf(ow, sizeof ow, "%c:%u:%d", (id >> 24) == 1 ? 'p' : (id >> 24) == 2 ? 'v' : (id >> 24) == 3 ? 'o' : '?', id & 0xFFFFFFu, (int)e->m_nModelIndex); }
+    std::snprintf(b, n, "ae=%s owner=%s", cls, ow);
+}
+static void Snd24Count(const CAESound* s, int n, int& used, int& phys) { used = phys = 0; for (int i = 0; i < n; i++) if (s[i].m_IsInUse) { used++; if (s[i].m_IsPhysicallyPlaying) phys++; } }
+void BootLog24Snap(const void* sounds, int n) {
+    FILE* h = Snd24File(); if (!h || !g_recording || !Snd24Init()) return;
+    const int r = LoadLogRecFrame();
+    const bool list = g_snd24List.count(r) != 0;
+    const auto* s = static_cast<const CAESound*>(sounds); int used, phys; Snd24Count(s, n, used, phys);
+    static int lastUsed = -1, lastRec = -9;
+    if (r == lastRec) return; // once per recorded frame (Service or the streaming frame hook, whichever comes first)
+    if (!(r == 0 || (r >= g_snd24Lo && r <= g_snd24Hi) || list || used != lastUsed)) return;
+    lastUsed = used; lastRec = r;
+    std::fprintf(h, "N rec=%d fc=%u rand=%llu inUse=%d physical=%d slots=%d\n", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), used, phys, n);
+    if (list) for (int i = 0; i < n; i++) {
+        if (!s[i].m_IsInUse) continue;
+        char ow[200]; Snd24Owner(ow, sizeof ow, s[i].m_AudioEntity);
+        std::fprintf(h, "L rec=%d slot=%d bank=%d sound=%d event=%d physical=%d %s\n", r, i, (int)s[i].m_BankSlot, (int)s[i].m_SoundID, (int)s[i].m_Event, (int)s[i].m_IsPhysicallyPlaying, ow);
+    }
+    std::fflush(h);
+}
+static void Snd24Frame() { BootLog24Snap(AESoundManager.m_VirtuallyPlayingSoundList, (int)MAX_NUM_SOUNDS); }
+void BootLog24Req(const void* sound, int slot, const void* sounds, int n) {
+    FILE* h = Snd24File(); if (!h || !g_recording || !Snd24Init()) return;
+    const int r = LoadLogRecFrame(); if (r < g_snd24Lo || r > g_snd24Hi) return;
+    const auto* q = static_cast<const CAESound*>(sound); int used, phys; Snd24Count(static_cast<const CAESound*>(sounds), n, used, phys);
+    char ow[200]; Snd24Owner(ow, sizeof ow, q->m_AudioEntity); char stk[600]; Sq11Stack(stk, sizeof stk, 1);
+    std::fprintf(h, "R rec=%d fc=%u rand=%llu bank=%d sound=%d event=%d slot=%d %s inUseBefore=%d %s chain=%s\n", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)q->m_BankSlot, (int)q->m_SoundID, (int)q->m_Event,
+        slot, slot < 0 ? "REFUSED(table full)" : "granted", used, ow, stk);
+    std::fflush(h);
 }
 void BootLog21ScanEnd() {
     if (!g_b21scan) return; g_b21scan = false; FILE* h = B21File(); if (!h) return;

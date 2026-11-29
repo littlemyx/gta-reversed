@@ -99,6 +99,9 @@ void CAESoundManager::PauseManually(uint8 bPause) {
 
 // 0x4F0000
 void CAESoundManager::Service() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog24Snap(m_VirtuallyPlayingSoundList, (int)MAX_NUM_SOUNDS); // BOOTLOG24
+#endif
     // Clear sounds uncancellable status for this frame
     std::fill_n(m_PrioritisedSoundList, m_NumAllocatedPhysicalChannels, -1);
 
@@ -351,6 +354,9 @@ CAESound* CAESoundManager::RequestNewSound(CAESound* pSound) {
     auto   s = GetFreeSound(&sidx);
     NOTSA_AUDIO_STAT(reqOk); // NOTSA: NOTSA_AUDIO_STATS (reqOk counts all requests, reqRefused those that found the table full)
     if (!s) { NOTSA_AUDIO_STAT(reqRefused); }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog24Req(pSound, s ? (int)sidx : -1, m_VirtuallyPlayingSoundList, (int)MAX_NUM_SOUNDS); // BOOTLOG24 (table state before the slot is taken)
+#endif
     if (s) {
         *s = *pSound;
         pSound->UnregisterWithPhysicalEntity();

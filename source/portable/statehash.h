@@ -111,6 +111,12 @@ void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMat
 //! A = anim block ref add/remove, B = anim block register / ANP23 load (block index -> id), all with the caller chain (offsets from StableId); S = snapshot of every id in range that is not
 //! NOT_LOADED (state, flags, block name, IsLoaded, RefCnt) at the first CStreaming::Update of boot and of every recorded frame 0..hi.
 void BootLog23Block(const char* what, int idx, const char* name);
+//! BOOTLOG24 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_SND24=<file> (+ _REC=lo-hi, default 2340-2349; _LIST=a,b,.. recorded frames with a full slot list, default 0,2348):
+//! N = once per recorded frame (CStreaming::Update entry; CAESoundManager::Service never runs under the NoAudio pin): in-use / physically playing count of the 300 virtual sound slots
+//! (rec 0, every frame of the window, and every frame whose count changed), L = one row per in-use slot on the _LIST frames
+//! (index, bank slot, sound id, event, physical, audio entity class + owner entity), R = CAESoundManager::RequestNewSound (bank, sound, event, granted slot or -1 = table full, in-use count, caller chain).
+void BootLog24Snap(const void* sounds, int n);
+void BootLog24Req(const void* sound, int slot, const void* sounds, int n);
 //! BOOTLOG20 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_AUD20=<file> (+ _REC=lo-hi, default 966-970): B/E rows = scope around CProjectileInfo::AddProjectile and CWeapon::FireProjectile (entry / exit with rand counts),
 //! P rows = branch points (tag + source line), A rows = audio state at CAEGlobalWeaponAudioEntity::ProjectileFire (bank loader state for the bank / slot about to be ensured).
 struct BootLog20Scope {

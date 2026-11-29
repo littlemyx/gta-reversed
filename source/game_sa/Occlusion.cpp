@@ -3,6 +3,9 @@
 #include "Occlusion.h"
 #include "Occluder.h"
 #include "ActiveOccluder.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void COcclusion::InjectHooks() {
     RH_ScopedClass(COcclusion);
@@ -129,6 +132,9 @@ bool COcclusion::IsPositionOccluded(CVector pos, float radius) {
 // 0x7201C0
 void COcclusion::ProcessBeforeRendering() {
     NumActiveOccluders = 0;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog25Begin(CGame::CanSeeOutSideFromCurrArea(), ListWalkThroughFA, PreviousListWalkThroughFA, FarAwayList, NearbyList); // BOOTLOG25
+#endif
 
     // Update nearby and far-away lists
     if (CGame::CanSeeOutSideFromCurrArea()) {
@@ -139,6 +145,9 @@ void COcclusion::ProcessBeforeRendering() {
 
                 // If the occluder is now near move it into the (nearby) list
                 if (occluder.NearCamera()) { // 0x72022E
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog25Ev('m', ListWalkThroughFA); // BOOTLOG25
+#endif
                     if (PreviousListWalkThroughFA == -1) {
                         FarAwayList = occluder.GetNext();
                     } else {
@@ -146,6 +155,9 @@ void COcclusion::ProcessBeforeRendering() {
                     }
                     ListWalkThroughFA = occluder.SetNext(std::exchange(NearbyList, ListWalkThroughFA));
                 } else {
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog25Ev('f', ListWalkThroughFA); // BOOTLOG25
+#endif
                     PreviousListWalkThroughFA = std::exchange(ListWalkThroughFA, occluder.GetNext());
                 }
             }
@@ -157,6 +169,9 @@ void COcclusion::ProcessBeforeRendering() {
                 auto& occluder = Occluders[i];
 
                 // 0x720323 - Process this occluder
+#ifdef NOTSA_STATEHASH
+                const auto occl25Before = NumActiveOccluders; // BOOTLOG25
+#endif
                 if (NumActiveOccluders < ActiveOccluders.size()) {
                     if (occluder.ProcessOneOccluder(&ActiveOccluders[NumActiveOccluders])) {
                         NumActiveOccluders++;
@@ -165,6 +180,9 @@ void COcclusion::ProcessBeforeRendering() {
 
                 // If the occluder is now far away move it into the faraway list
                 if (!occluder.NearCamera()) { // 0x72035A (inverted!)
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog25Ev('x', i); if (NumActiveOccluders != occl25Before) notsa::rr::BootLog25Ev('p', i); // BOOTLOG25
+#endif
                     if (prev == -1) {
                         NearbyList = occluder.GetNext();
                     } else {
@@ -172,6 +190,9 @@ void COcclusion::ProcessBeforeRendering() {
                     }
                     i = occluder.SetNext(std::exchange(FarAwayList, i));
                 } else { // 0x7203D6
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog25Ev('n', i); if (NumActiveOccluders != occl25Before) notsa::rr::BootLog25Ev('p', i); // BOOTLOG25
+#endif
                     prev = std::exchange(i, occluder.GetNext());
                 }
             }
@@ -194,11 +215,17 @@ void COcclusion::ProcessBeforeRendering() {
             if (NumActiveOccluders < ActiveOccluders.size()) { // 0x720403: `cmp edi, 0x1c / jge` skips, it does not stop the loop
                 if (InteriorOccluders[i].ProcessOneOccluder(&ActiveOccluders[NumActiveOccluders])) {
                     NumActiveOccluders++;
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog25Ev('i', (int)i); // BOOTLOG25
+#endif
                 }
             }
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog25Mid(ListWalkThroughFA, (int)NumActiveOccluders); // BOOTLOG25
+#endif
     // 0x72043A - Remove occluded occluders: for each occluder (in order) look for a CLOSER one (signed int16 compare) that it hides behind;
     // if found it is erased by shifting the rest down (`rep movsd`) and the same index is examined again
     for (int32 o = 0; o < (int32)NumActiveOccluders; o++) {
@@ -219,4 +246,7 @@ void COcclusion::ProcessBeforeRendering() {
             break;
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog25End((int)NumActiveOccluders); // BOOTLOG25
+#endif
 }

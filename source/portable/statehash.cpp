@@ -2348,6 +2348,40 @@ void BootLog24Req(const void* sound, int slot, const void* sounds, int n) {
         slot, slot < 0 ? "REFUSED(table full)" : "granted", used, ow, stk);
     std::fflush(h);
 }
+// BOOTLOG25 (log only, off by default). See statehash.h.
+static FILE* Occl25File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCCL", f, init); }
+static int g_occl25Lo = 3140, g_occl25Hi = 3180;
+static struct { bool on = false, outside = false; int call = 0, rec = -1, walk0 = -1, prev0 = -1, far0 = -1, near0 = -1, walk1 = -1, steps = 0, toNear = 0, toFar = 0, active0 = 0; std::string ev; } g_occl25;
+void BootLog25Begin(bool outside, int walk, int prevWalk, int farList, int nearList) {
+    static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_OCCL_REC")) std::sscanf(e, "%d-%d", &g_occl25Lo, &g_occl25Hi); }
+    auto& o = g_occl25; o.call++; o.on = false;
+    FILE* h = Occl25File(); if (!h) return;
+    o.rec = LoadLogRecFrame(); if (o.rec > g_occl25Hi) return;
+    o.on = true; o.outside = outside; o.walk0 = walk; o.prev0 = prevWalk; o.far0 = farList; o.near0 = nearList; o.walk1 = walk; o.steps = o.toNear = o.toFar = o.active0 = 0; o.ev.clear();
+}
+void BootLog25Ev(char kind, int id) {
+    auto& o = g_occl25; if (!o.on) return;
+    if (kind == 'f' || kind == 'm') o.steps++;
+    if (kind == 'm') o.toNear++;
+    if (kind == 'x') o.toFar++;
+    if (o.rec < g_occl25Lo) return;
+    char b[24];
+    if (kind == 'p') std::snprintf(b, sizeof b, "+p"); else std::snprintf(b, sizeof b, " %d%c", id, kind);
+    o.ev += b;
+}
+void BootLog25Mid(int walk, int numActive) { auto& o = g_occl25; if (!o.on) return; o.walk1 = walk; o.active0 = numActive; }
+void BootLog25End(int numActive) {
+    auto& o = g_occl25; if (!o.on) return; o.on = false;
+    FILE* h = Occl25File(); if (!h) return;
+    std::fprintf(h, "W rec=%d fc=%u call=%d %s walk=%d->%d steps=%d toNear=%d toFar=%d active=%d->%d\n", o.rec, (unsigned)CTimer::GetFrameCounter(), o.call, o.outside ? "out" : "int", o.walk0, o.walk1, o.steps, o.toNear, o.toFar, o.active0, numActive);
+    if (o.rec >= g_occl25Lo) {
+        const auto cp = TheCamera.GetPosition();
+        std::fprintf(h, "P rec=%d fc=%u call=%d rand=%llu far=%d near=%d walk=%d prev=%d cam=%.9g,%.9g,%.9g events:%s | active=%d->%d\n", o.rec, (unsigned)CTimer::GetFrameCounter(), o.call, (unsigned long long)RandCount(), o.far0, o.near0, o.walk0, o.prev0,
+            (double)cp.x, (double)cp.y, (double)cp.z, o.ev.c_str(), o.active0, numActive);
+    }
+    std::fflush(h);
+}
 void BootLog21ScanEnd() {
     if (!g_b21scan) return; g_b21scan = false; FILE* h = B21File(); if (!h) return;
     int tx = 26, ty = 74; bool fromObj = false;

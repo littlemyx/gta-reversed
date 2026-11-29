@@ -117,6 +117,15 @@ void BootLog23Block(const char* what, int idx, const char* name);
 //! (index, bank slot, sound id, event, physical, audio entity class + owner entity), R = CAESoundManager::RequestNewSound (bank, sound, event, granted slot or -1 = table full, in-use count, caller chain).
 void BootLog24Snap(const void* sounds, int n);
 void BootLog24Req(const void* sound, int slot, const void* sounds, int n);
+//! BOOTLOG25 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_OCCL=<file> (+ _REC=lo-hi, default 3140-3180):
+//! W = one row per COcclusion::ProcessBeforeRendering call for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi:
+//! call number, outside/interior, far-away walk index at entry and exit (ListWalkThroughFA), steps walked, moves far->near / near->far, NumActiveOccluders before / after the removal pass;
+//! P = for every call in the window: list heads, the far-away walk (id, f = stays far, m = moved to nearby), the nearby walk (id, n = stays, x = moved to far, +p = ProcessOneOccluder passed),
+//! interior passes (i), NumActiveOccluders before / after the removal pass, camera position.
+void BootLog25Begin(bool outside, int walk, int prevWalk, int farList, int nearList);
+void BootLog25Ev(char kind, int id);
+void BootLog25Mid(int walk, int numActive);
+void BootLog25End(int numActive);
 //! BOOTLOG20 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_AUD20=<file> (+ _REC=lo-hi, default 966-970): B/E rows = scope around CProjectileInfo::AddProjectile and CWeapon::FireProjectile (entry / exit with rand counts),
 //! P rows = branch points (tag + source line), A rows = audio state at CAEGlobalWeaponAudioEntity::ProjectileFire (bank loader state for the bank / slot about to be ensured).
 struct BootLog20Scope {

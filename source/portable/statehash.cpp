@@ -2205,6 +2205,27 @@ void BootLog21Scan(const void* pts, const void* frustum) {
     std::fflush(h); g_b21sec.clear(); g_b21scan = true;
 }
 void BootLog21Sector(int sx, int sy) { if (g_b21scan) g_b21sec.emplace_back(sx, sy); }
+// BOOTLOG22 (log only, off by default). See statehash.h.
+static FILE* Fx22File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FX22", f, init); }
+void BootLog22Fx(const void* emitter, const void* system, uint32_t nameKey, float curTime, float dt, float count, double visibility, double rateMult, float intensity, float camDist, float minWind, float maxWind, float minRain, float maxRain) {
+    static int lo = 2, hi = 27; static uint32_t key = 0; static bool init = false;
+    if (!init) {
+        init = true;
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_FX22_REC")) std::sscanf(e, "%d-%d", &lo, &hi);
+        const char* nm = std::getenv("NOTSA_BOOTLOG_FX22_NAME");
+        key = CKeyGen::GetUppercaseKey(nm && *nm ? nm : "cigarette_smoke");
+    }
+    FILE* h = Fx22File();
+    if (!h || !g_recording || nameKey != key) return;
+    const int r = LoadLogRecFrame();
+    if (r < lo || r > hi) return;
+    const bool gates = !(CWeather::Wind < minWind) && !(CWeather::Wind > maxWind) && !(CWeather::Rain < minRain) && !(CWeather::Rain > maxRain);
+    const int n = (gates && !(intensity < 1.0f)) ? (int)intensity : 0;
+    std::fprintf(h, "F rec=%d fc=%u rand=%llu emitter=%p system=%p key=%08x curTime=%s dt=%s count=%s visibility=%.17g rateMult=%.17g camDist=%s intensityAfter=%s wind=%s rain=%s gates=%d created=%d\n",
+        r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), emitter, system, (unsigned)nameKey, BootLog13F(curTime), BootLog13F(dt), BootLog13F(count), visibility, rateMult,
+        BootLog13F(camDist), BootLog13F(intensity), BootLog13F(CWeather::Wind), BootLog13F(CWeather::Rain), (int)gates, n);
+    std::fflush(h);
+}
 void BootLog21ScanEnd() {
     if (!g_b21scan) return; g_b21scan = false; FILE* h = B21File(); if (!h) return;
     int tx = 26, ty = 74; bool fromObj = false;

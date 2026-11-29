@@ -7,6 +7,9 @@
 #include "FxEmitterBP.h"
 #include "FxEmitterPrt.h"
 #include "FxFtol.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void FxEmitter_c::InjectHooks() {
     RH_ScopedVirtualClass(FxEmitter_c, 0x85A7A4, 6);
@@ -139,6 +142,10 @@ void FxEmitter_c::CreateParticles(float currentTime, float deltaTime) {
     }
 
     m_fEmissionIntensity = (float)((x87d)emission.m_fCount * visibility * rateMult + m_fEmissionIntensity);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog22Fx(this, m_System, m_System->m_SystemBP->GetNameKey(), currentTime, deltaTime, emission.m_fCount, (double)visibility, (double)rateMult, m_fEmissionIntensity, camDist,
+                           emission.m_fMinWind, emission.m_fMaxWind, emission.m_fMinRain, emission.m_fMaxRain);
+#endif
 
     // NaN semantics: the original only bails out on an ordered "less than" / "greater than"
     if (   !(CWeather::Wind < emission.m_fMinWind)

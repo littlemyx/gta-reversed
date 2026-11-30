@@ -957,6 +957,9 @@ void CGame::Process() {
         g_waterCreatureMan.Update(CTimer::GetTimeStepInSeconds());
     }
     SH10_MARK("CWaterLevel::PreRenderWater");
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog30Frame("prerender"); // BOOTLOG30 (log only)
+#endif
     CWaterLevel::PreRenderWater();
     SH10_END();
     SH10_CAM("endOfCGameProcess");

@@ -1,6 +1,12 @@
 #include "StdInc.h"
 #include "MBlur.h"
 #include "portable/sh20log.h" // SH24
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define WAT30(tag) notsa::rr::BootLog30Wat(tag, 0.f, nullptr) // BOOTLOG30 (log only)
+#else
+#define WAT30(...)
+#endif
 #include "EntryExitManager.h"
 #include "Garages.h"
 #include "PedClothesDesc.h"
@@ -463,6 +469,7 @@ void CGameLogic::RestorePlayerStuffDuringResurrection(CPlayerPed* player, CVecto
     AudioEngine.StopPoliceScanner(true);
     CWaterLevel::FindNearestWaterAndItsFlow();
     TheCamera.m_fDistanceToWater = 99999.9f; // exe 0x4423AA: 0x47C34FF3
+    WAT30("gl.restart");
 }
 
 // @brief Set wanted level to 4 if player is in a forbidden territory.

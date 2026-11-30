@@ -12,6 +12,15 @@
 #define BUOY28(...)
 #endif
 #ifdef NOTSA_STATEHASH
+#define PHY31(tag) notsa::rr::Phy31Scope phy31Scope_{ tag, this } // BOOTLOG31 (log only)
+#define PHY31A(tag, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, nullptr, names, { __VA_ARGS__ } }
+#define PHY31B(tag, other, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, other, names, { __VA_ARGS__ } }
+#else
+#define PHY31(...)
+#define PHY31A(...)
+#define PHY31B(...)
+#endif
+#ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
 #endif
 
@@ -3503,6 +3512,7 @@ void CVehicle::ProcessWheel(CVector& wheelFwd, CVector& wheelRight,
                             int8 wheelId, float* wheelSpeed,
                             tWheelState* wheelState, uint16 wheelStatus
 ) {
+    PHY31A("v.wheel", "thrust,brake,adh,id", thrust, brake, adhesion, (float)wheelId);
     NOTSA_GLOBAL_LOCAL(bBraking, 0xC1CDAE, (bool), {}); // false
     NOTSA_GLOBAL_LOCAL(bDriving, 0xC1CDAD, (bool), {}); // false
     NOTSA_GLOBAL_LOCAL(bAlreadySkidding, 0xC1CDAC, (bool), {}); // false

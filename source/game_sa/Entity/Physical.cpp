@@ -16,6 +16,16 @@
 #define COL29(...)
 #define COL29PTS(...)
 #endif
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define PHY31(tag) notsa::rr::Phy31Scope phy31Scope_{ tag, this } // BOOTLOG31 (log only)
+#define PHY31A(tag, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, nullptr, names, { __VA_ARGS__ } }
+#define PHY31B(tag, other, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, other, names, { __VA_ARGS__ } }
+#else
+#define PHY31(...)
+#define PHY31A(...)
+#define PHY31B(...)
+#endif
 #include "CarCtrl.h"
 #include "Glass.h"
 #include "TaskSimpleClimb.h"
@@ -302,6 +312,7 @@ CRect CPhysical::GetBoundRect() const {
 // 0x5485E0
 void CPhysical::ProcessControl()
 {
+    PHY31("p.ctl");
     if (!GetIsTypePed())
         physicalFlags.bSubmergedInWater = false;
 
@@ -330,6 +341,7 @@ void CPhysical::ProcessControl()
 
 // 0x54DFB0
 void CPhysical::ProcessCollision() {
+    PHY31("p.col");
     ZoneScoped;
     SH21_SCOPE(this, "CPhysical::ProcessCollision");
 
@@ -549,6 +561,7 @@ void CPhysical::ProcessCollision() {
 
 // 0x54DB10
 void CPhysical::ProcessShift() {
+    PHY31("p.shift");
     ZoneScoped;
 
     CRect boundingBox = GetBoundRect();
@@ -801,6 +814,7 @@ void CPhysical::ApplyMoveForce(float x, float y, float z)
 // 0x5429F0
 void CPhysical::ApplyMoveForce(CVector force)
 {
+    PHY31A("p.mf", "f", force.x, force.y, force.z);
     if (!physicalFlags.bInfiniteMass && !physicalFlags.bDisableMoveForce) {
         if (physicalFlags.bDisableZ)
             force.z = 0.0f;
@@ -810,6 +824,7 @@ void CPhysical::ApplyMoveForce(CVector force)
 
 // 0x542A50
 void CPhysical::ApplyTurnForce(CVector force, CVector point) {
+    PHY31A("p.tf", "f,p", force.x, force.y, force.z, point.x, point.y, point.z);
     if (physicalFlags.bDisableTurnForce) {
         return;
     }
@@ -832,6 +847,7 @@ void CPhysical::ApplyTurnForce(CVector force, CVector point) {
 // 0x542B50
 void CPhysical::ApplyForce(CVector vecForce, CVector point, bool bUpdateTurnSpeed)
 {
+    PHY31A("p.force", "f,p,upd", vecForce.x, vecForce.y, vecForce.z, point.x, point.y, point.z, bUpdateTurnSpeed ? 1.f : 0.f);
     PhysicalApplyForceImpl(*this, vecForce, point, m_vecMoveSpeed, m_vecTurnSpeed, bUpdateTurnSpeed);
 }
 
@@ -858,6 +874,7 @@ CVector CPhysical::GetSpeed(CVector point)
 
 void CPhysical::ApplyMoveSpeed()
 {
+    PHY31("p.ams");
     SH21_Z(this, "ApplyMoveSpeed", 0);
     if (physicalFlags.bDontApplySpeed || physicalFlags.bDisableMoveForce)
         ResetMoveSpeed();
@@ -874,6 +891,7 @@ void CPhysical::ApplyMoveSpeed()
 // 0x542E20
 void CPhysical::ApplyTurnSpeed()
 {
+    PHY31("p.ats");
     SH21_Z(this, "ApplyTurnSpeed", 0);
     if (physicalFlags.bDontApplySpeed) {
         ResetTurnSpeed();
@@ -897,6 +915,7 @@ void CPhysical::ApplyTurnSpeed()
 // 0x542FE0
 void CPhysical::ApplyGravity()
 {
+    PHY31("p.grav");
     if (physicalFlags.bApplyGravity && !physicalFlags.bDisableMoveForce) {
         if (physicalFlags.bInfiniteMass) {
             // timeStep * mass * -0.008f stays on the x87 stack until the float store
@@ -914,6 +933,7 @@ void CPhysical::ApplyGravity()
 // 0x5430A0
 void CPhysical::ApplyFrictionMoveForce(CVector moveForce)
 {
+    PHY31A("p.fmf", "f", moveForce.x, moveForce.y, moveForce.z);
     if (!physicalFlags.bInfiniteMass && !physicalFlags.bDisableMoveForce)
     {
         if (physicalFlags.bDisableZ)
@@ -962,12 +982,14 @@ void CPhysical::ApplyFrictionTurnForce(CVector force, CVector point) { // NOTE: 
 // 0x543220
 void CPhysical::ApplyFrictionForce(CVector vecMoveForce, CVector point)
 {
+    PHY31A("p.ff", "f,p", vecMoveForce.x, vecMoveForce.y, vecMoveForce.z, point.x, point.y, point.z);
     PhysicalApplyForceImpl(*this, vecMoveForce, point, m_vecFrictionMoveSpeed, m_vecFrictionTurnSpeed, true);
 }
 
 // 0x5433B0
 void CPhysical::SkipPhysics()
 {
+    PHY31("p.skip");
     if (!GetIsTypePed() && !GetIsTypeVehicle())
         physicalFlags.bSubmergedInWater = false;
 
@@ -1052,6 +1074,7 @@ bool CPhysical::GetHasCollidedWithAnyObject()
 
 // 0x5435C0
 bool CPhysical::ApplyCollision(CEntity* entity, const CColPoint& colPoint, float& damageIntensity) {
+    PHY31B("p.col1", entity, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("col1", this, entity, &colPoint, &damageIntensity);
     if (physicalFlags.bDisableTurnForce) {
         float fSpeedDotProduct = m_vecMoveSpeed.Dot(colPoint.m_vecNormal);
@@ -1106,6 +1129,7 @@ bool CPhysical::ApplyCollision(CEntity* entity, const CColPoint& colPoint, float
 // 0x543890
 bool CPhysical::ApplySoftCollision(CEntity* entity, const CColPoint& colPoint, float& outDamageIntensity)
 {
+    PHY31B("p.soft1", entity, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("soft1", this, entity, &colPoint, &outDamageIntensity);
     if (physicalFlags.bDisableTurnForce)
     {
@@ -1197,6 +1221,7 @@ bool CPhysical::ApplySoftCollision(CEntity* entity, const CColPoint& colPoint, f
 
 // 0x543C90
 bool CPhysical::ApplySpringCollision(float fSuspensionForceLevel, CVector& direction, CVector& collisionPoint, float fSpringLength, float fSuspensionBias, float& fSpringForceDampingLimit) {
+    PHY31A("p.spr", "lvl,dir,pt,len,bias,lim", fSuspensionForceLevel, direction.x, direction.y, direction.z, collisionPoint.x, collisionPoint.y, collisionPoint.z, fSpringLength, fSuspensionBias, fSpringForceDampingLimit);
     const x87d fSpringStress = (x87d)1.0 - (x87d)fSpringLength; // x87 stack, unrounded
     if (fSpringStress <= 0.0)
         return true;
@@ -1214,6 +1239,7 @@ bool CPhysical::ApplySpringCollision(float fSuspensionForceLevel, CVector& direc
 
 // 0x543D60
 bool CPhysical::ApplySpringCollisionAlt(float fSuspensionForceLevel, CVector& direction, CVector& collisionPoint, float fSpringLength, float fSuspensionBias, CVector& normal, float& fSpringForceDampingLimit) {
+    PHY31A("p.spralt", "lvl,dir,pt,len,bias,n,lim", fSuspensionForceLevel, direction.x, direction.y, direction.z, collisionPoint.x, collisionPoint.y, collisionPoint.z, fSpringLength, fSuspensionBias, normal.x, normal.y, normal.z, fSpringForceDampingLimit);
     const x87d fSpringStress = (x87d)1.0 - (x87d)fSpringLength;
     if (fSpringStress <= 0.0)
         return true;
@@ -1237,6 +1263,7 @@ bool CPhysical::ApplySpringCollisionAlt(float fSuspensionForceLevel, CVector& di
 
 // 0x543E90
 bool CPhysical::ApplySpringDampening(float fDampingForce, float fSpringForceDampingLimit, CVector& direction, CVector& collisionPoint, CVector& collisionPos) {
+    PHY31A("p.damp", "damp,lim,dir,pt,pos", fDampingForce, fSpringForceDampingLimit, direction.x, direction.y, direction.z, collisionPoint.x, collisionPoint.y, collisionPoint.z, collisionPos.x, collisionPos.y, collisionPos.z);
     // dot products accumulate (y + z) + x in extended precision, then are spilled to float
     const float fCollisionPosDotProduct = (float)(((x87d)collisionPos.y * direction.y + (x87d)collisionPos.z * direction.z) + (x87d)direction.x * collisionPos.x);
     const CVector vecCollisionPointSpeed = GetSpeed(collisionPoint);
@@ -1281,6 +1308,7 @@ bool CPhysical::ApplySpringDampening(float fDampingForce, float fSpringForceDamp
 
 // Unused
 bool CPhysical::ApplySpringDampeningOld(float dampingForce, float arg1 /*unused*/, CVector& direction, CVector& collisionPoint, CVector& collisionPos) {
+    PHY31A("p.dampold", "damp,arg1,dir,pt,pos", dampingForce, arg1, direction.x, direction.y, direction.z, collisionPoint.x, collisionPoint.y, collisionPoint.z, collisionPos.x, collisionPos.y, collisionPos.z);
     // Spilled to a float in the original
     const float collisionPosDotDir = (float)(((x87d)collisionPos.y * direction.y + (x87d)collisionPos.z * direction.z) + (x87d)direction.x * collisionPos.x);
 
@@ -1560,6 +1588,7 @@ bool CPhysical::CanPhysicalBeDamaged(eWeaponType weapon, bool* bDamagedDueToFire
 // 0x544C40
 void CPhysical::ApplyAirResistance()
 {
+    PHY31("p.air");
     // `!(airResistance > 0.1f)` (fcomp / `jne`: NaN goes to the speed-dependent branch)
     if (!(m_fAirResistance > 0.1f) || GetIsTypeVehicle())
     {
@@ -1597,6 +1626,7 @@ void CPhysical::ApplyAirResistance()
 // 0x544D50
 bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float& damageIntensity, CVector& outVecMoveSpeed, CVector& outVecTurnSpeed)
 {
+    PHY31B("p.alt", entity, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("alt", this, entity, &colPoint, &damageIntensity, nullptr, &outVecMoveSpeed, &outVecTurnSpeed);
     if (m_pAttachedTo)
     {
@@ -1827,6 +1857,7 @@ static float ExeMagnitude3(float a, float b, float c); // defined below
 
 bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
 {
+    PHY31A("p.fric1", "fr,pt,n,depth", fFriction, colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("fric1", this, nullptr, &colPoint, &fFriction);
     if (physicalFlags.bDisableCollisionForce)
     {
@@ -1927,6 +1958,7 @@ static float ExeMagnitude3(float a, float b, float c) {
 // 0x545980: the exe inlines the speed magnitudes as sqrt((a + b) + c) in float, with a per-branch term order (x,z,y in the first, third and fourth branch; z,y,x in the second), and multiplies by a reciprocal in every branch
 bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& colPoint)
 {
+    PHY31B("p.fric2", entity, "fr,pt,n,depth", fFriction, colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("fric2", this, entity, &colPoint, &fFriction);
     if (physicalFlags.bDisableTurnForce && entity->physicalFlags.bDisableTurnForce)
     {
@@ -2133,6 +2165,7 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
 // 0x546670
 bool CPhysical::ProcessShiftSectorList(int32 sectorX, int32 sectorY)
 {
+    PHY31A("p.ssl", "sx,sy", (float)sectorX, (float)sectorY);
     CBaseModelInfo* mi = CModelInfo::GetModelInfo(m_nModelIndex);
     float fBoundingSphereRadius = mi->GetColModel()->GetBoundRadius();
     float fMaxColPointDepth = 0.0f;
@@ -2508,6 +2541,7 @@ void CPhysical::PositionAttachedEntity()
 // 0x547B80
 void CPhysical::ApplySpeed()
 {
+    PHY31("p.speed");
     auto* object = AsObject();
     float fOldTimeStep = CTimer::GetTimeStep();
     if (physicalFlags.bDisableZ) {
@@ -2722,6 +2756,7 @@ void CPhysical::UnsetIsInSafePosition()
 // 0x5483D0
 void CPhysical::ApplyFriction()
 {
+    PHY31("p.fric0");
     if (physicalFlags.bDisableZ)
     {
         const CVector& vecPosition = GetPosition();
@@ -2754,6 +2789,7 @@ void CPhysical::ApplyFriction()
 // 0x548680
 bool CPhysical::ApplyCollision(CEntity* theEntity, CColPoint& colPoint, float& thisDamageIntensity, float& entityDamageIntensity)
 {
+    PHY31B("p.col2", theEntity, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("col2", this, theEntity, &colPoint, &thisDamageIntensity, &entityDamageIntensity);
     auto* entity = theEntity->AsPhysical();
     auto* entityObject = entity->AsObject();
@@ -3499,6 +3535,7 @@ bool CPhysical::ApplyCollision(CEntity* theEntity, CColPoint& colPoint, float& t
 // 0x54A2C0
 bool CPhysical::ApplySoftCollision(CPhysical* physical, CColPoint& colPoint, float& thisDamageIntensity, float& entityDamageIntensity)
 {
+    PHY31B("p.soft2", physical, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("soft2", this, physical, &colPoint, &thisDamageIntensity, &entityDamageIntensity);
     auto* entityObject = physical->AsObject();
     auto* entityPed = physical->AsPed();
@@ -4134,6 +4171,7 @@ bool CPhysical::ApplySoftCollision(CPhysical* physical, CColPoint& colPoint, flo
 // 0x54BA60
 bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
 {
+    PHY31A("p.csl", "sx,sy", (float)sectorX, (float)sectorY);
     static NOTSA_GLOBAL_ALIAS(colPoints, 0xB73710, (std::array<CColPoint, 32>), CPhysical::s_SectorListColPoints);
 
     bool bResult = false;
@@ -4922,6 +4960,7 @@ void CPhysical::AttachEntityToEntity(CPhysical* entityAttachTo, CVector* vecAtta
 // 0x54D920
 bool CPhysical::CheckCollision()
 {
+    PHY31("p.chk");
     SetCollisionProcessed(false);
     if (GetIsTypePed())
     {

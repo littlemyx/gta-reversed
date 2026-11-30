@@ -36,6 +36,9 @@
 #include <cstring>
 
 #include "Pools/Pools.h"
+#include "Game.h"
+#include "Camera.h"
+#include "WaterLevel.h"
 #include "Tasks/TaskTypes/TaskComplexCarDrive.h"
 #include "Tasks/TaskTypes/TaskComplexDriveWander.h"
 #include "Tasks/TaskTypes/TaskSimpleCarDrive.h"
@@ -2412,6 +2415,90 @@ void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<flo
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG30 / BOOTLOG31 (log only, off by default). See statehash.h.
+static std::vector<std::pair<int, int>> Boot30Ranges(const char* env, const char* def) {
+    std::vector<std::pair<int, int>> ranges; const char* e = std::getenv(env); if (!e || !*e) e = def;
+    for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    return ranges;
+}
+static bool Boot30In(const std::vector<std::pair<int, int>>& ranges, int r) { for (const auto& g : ranges) if (r >= g.first && r <= g.second) return true; return false; }
+static void Boot30F(FILE* h, const char* n, float f) { std::fprintf(h, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(f), (double)f); }
+static void Boot30V(FILE* h, const char* n, const CVector& v) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(v.x), std::bit_cast<uint32_t>(v.y), std::bit_cast<uint32_t>(v.z), (double)v.x, (double)v.y, (double)v.z); }
+static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
+static void Wat30State(FILE* h) {
+    Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);
+    Boot30F(h, "flowx", CWaterLevel::m_CurrentDesiredFlow.x); Boot30F(h, "flowy", CWaterLevel::m_CurrentDesiredFlow.y);
+    Boot30V(h, "cam", TheCamera.GetPosition());
+    std::fprintf(h, " area=%d canSeeOut=%d", (int)CGame::currArea, CGame::CanSeeOutSideFromCurrArea() ? 1 : 0);
+}
+void BootLog30Wat(const char* tag, float closestDist, const void* ra) {
+    FILE* h = Wat30File(); if (!h || !g_recording) return;
+    std::fprintf(h, "W rec=%d fc=%u rand=%llu %s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag);
+    Wat30State(h); Boot30F(h, "closest", closestDist);
+    std::fprintf(h, " ra=%p self=%p\n", ra, (const void*)&BootLog26Ra); std::fflush(h);
+}
+void BootLog30Frame(const char* tag) {
+    FILE* h = Wat30File(); if (!h || !g_recording) return;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_WAT30_REC", "60-70,570-580,1590-1605");
+    const int r = LoadLogRecFrame(); if (!Boot30In(ranges, r)) return;
+    std::fprintf(h, "F rec=%d fc=%u rand=%llu %s fc%%32=%u", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, (unsigned)CTimer::GetFrameCounter() % 32u);
+    Wat30State(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog30Bird(int numToCreate) {
+    FILE* h = Wat30File(); if (!h || !g_recording) return;
+    std::fprintf(h, "B rec=%d fc=%u rand=%llu birds n=%d region=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), numToCreate, (int)CWeather::WeatherRegion);
+    Wat30State(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+static FILE* Phy31File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PHY31", f, init); }
+static int s_phy31Depth = 0;
+static bool Phy31Match(const CEntity* e) {
+    static std::vector<int> models; static bool init = false;
+    if (!init) { init = true; const char* m = std::getenv("NOTSA_BOOTLOG_PHY31_MODEL"); if (!m || !*m) m = "441,435"; for (const char* p = m; *p;) { models.push_back(std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; } }
+    if (!e || !e->GetIsTypeVehicle()) return false;
+    for (int x : models) if (x == (int)e->GetModelIndex()) return true;
+    return false;
+}
+static void Phy31Ent(FILE* h, const char* p, const CEntity* e) {
+    if (!e) return;
+    int id = -1;
+    if (e->GetIsTypePed()) id = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeVehicle()) id = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeObject()) id = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e)));
+    std::fprintf(h, " %s=t%d:id%d:m%d:st%d", p, (int)e->GetType(), id, (int)e->GetModelIndex(), e->m_bIsStatic ? 1 : 0);
+    if (e->GetType() == ENTITY_TYPE_PED || e->GetType() == ENTITY_TYPE_VEHICLE || e->GetType() == ENTITY_TYPE_OBJECT) {
+        const auto* ph = static_cast<const CPhysical*>(e);
+        std::fprintf(h, ":fk%d", (int)ph->m_nFakePhysics);
+        const std::string n = p;
+        Boot30V(h, (n + ".ms").c_str(), ph->m_vecMoveSpeed); Boot30V(h, (n + ".ts").c_str(), ph->m_vecTurnSpeed);
+        Boot30V(h, (n + ".pos").c_str(), e->GetPosition());
+        if (e->m_matrix) { Boot30V(h, (n + ".fwd").c_str(), e->GetForward()); Boot30V(h, (n + ".up").c_str(), e->GetUp()); }
+        Boot30V(h, (n + ".fms").c_str(), ph->m_vecFrictionMoveSpeed); Boot30V(h, (n + ".fts").c_str(), ph->m_vecFrictionTurnSpeed);
+        Boot30V(h, (n + ".frc").c_str(), ph->m_vecForce); Boot30V(h, (n + ".trq").c_str(), ph->m_vecTorque);
+        Boot30V(h, (n + ".com").c_str(), ph->m_vecCentreOfMass);
+        Boot30F(h, (n + ".mass").c_str(), ph->m_fMass); Boot30F(h, (n + ".tmass").c_str(), ph->m_fTurnMass);
+    }
+}
+static int Phy31Seq() { static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; } return seq++; }
+static void Phy31Row(const Phy31Scope& s, const char* io, const char* names, std::initializer_list<float> v) {
+    FILE* h = Phy31File();
+    std::fprintf(h, "Y rec=%d fc=%u seq=%d d=%d rand=%llu %s.%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Phy31Seq(), s_phy31Depth, (unsigned long long)RandCount(), s.tag, io);
+    if (names) {
+        std::fprintf(h, " args(%s)=", names);
+        bool first = true;
+        for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
+    }
+    Phy31Ent(h, "A", s.e); Phy31Ent(h, "B", s.e2);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+Phy31Scope::Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2, const char* names, std::initializer_list<float> v)
+    : tag(tag), e(e), e2(e2), on(false) {
+    if (!Phy31File() || !g_recording) return;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PHY31_REC", "2673-2676,1036-1039");
+    if (!Boot30In(ranges, LoadLogRecFrame()) || !(Phy31Match(e) || Phy31Match(e2))) return;
+    on = true; Phy31Row(*this, "in", names, v); s_phy31Depth++;
+}
+Phy31Scope::~Phy31Scope() { if (on) { s_phy31Depth--; Phy31Row(*this, "out", nullptr, {}); } }
+
 // BOOTLOG29 (log only, off by default). See statehash.h.
 static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
 static const CColPoint* s_col29LastCp = nullptr;

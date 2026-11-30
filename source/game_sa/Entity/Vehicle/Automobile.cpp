@@ -8,6 +8,16 @@
 
 #include <bit> // popcnt
 #include <numbers>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define PHY31(tag) notsa::rr::Phy31Scope phy31Scope_{ tag, this } // BOOTLOG31 (log only)
+#define PHY31A(tag, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, nullptr, names, { __VA_ARGS__ } }
+#define PHY31B(tag, other, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, other, names, { __VA_ARGS__ } }
+#else
+#define PHY31(...)
+#define PHY31A(...)
+#define PHY31B(...)
+#endif
 
 #include "Automobile.h"
 #include "ModelIndices.h"
@@ -411,6 +421,7 @@ CAutomobile::~CAutomobile() {
 // 0x6B1880
 void CAutomobile::ProcessControl()
 {
+    PHY31("a.ctl");
     uint32 extraHandlingFlags = 0;
     if (vehicleFlags.bUseCarCheats) {
         extraHandlingFlags |= EXTRA_HANDLING_PERFECT;
@@ -1171,6 +1182,7 @@ CVector CAutomobile::AddMovingCollisionSpeed(CVector& point) {
 
 // 0x6B4800
 bool CAutomobile::ProcessAI(uint32& extraHandlingFlags) {
+    PHY31("a.ai");
     CColModel* colModel = GetColModel();
     CCollisionData* colData = colModel->m_pColData;
     int8 recordingId = this->m_autoPilot.m_vehicleRecordingId;
@@ -1503,6 +1515,7 @@ void CAutomobile::ResetSuspension()
 // 0x6A8500
 void CAutomobile::ProcessFlyingCarStuff()
 {
+    PHY31("a.fly");
     if (GetStatus() == STATUS_PLAYER || GetStatus() == STATUS_REMOTE_CONTROLLED || GetStatus() == STATUS_PHYSICS) {
         if (CCheat::IsActive(CHEAT_CARS_FLY)
             && m_vecMoveSpeed.Magnitude() > 0.0f
@@ -1550,6 +1563,7 @@ void CAutomobile::DoHoverSuspensionRatios()
 
 // 0x6AFB10
 void CAutomobile::ProcessSuspension() {
+    PHY31("a.susp");
     float springLength[4]{};
     float wheelSpringForceDampingLimits[4]{};
     for (int32 i = 0; i < 4; i++) {
@@ -1973,6 +1987,7 @@ void CAutomobile::ProcessControlCollisionCheck(bool applySpeed) {
 
 // 0x6AD690
 void CAutomobile::ProcessControlInputs(uint8 playerNum) {
+    PHY31("a.inp");
     const auto plyrpad = CPad::GetPad((int32)playerNum);
     const auto plyrdriver = m_pDriver; // I guess in case of the RC Bandit for example the player isn't sitting in the plyrveh, but can control it, so this might be null!
 
@@ -4729,6 +4744,7 @@ void CAutomobile::DoSoftGroundResistance(uint32& extraHandlingFlags) {
 // 0x6A4EC0
 void CAutomobile::ProcessCarWheelPair(eCarWheel leftWheel, eCarWheel rightWheel, float steerAngle, CVector* contactSpeeds, CVector* contactPoints, float traction, float acceleration, float brake, bool bFront)
 {
+    PHY31A("a.wp", "l,r,steer,trac,acc,brk,front", (float)leftWheel, (float)rightWheel, steerAngle, traction, acceleration, brake, bFront ? 1.f : 0.f);
     bool driveWheels = false; // TODO: Refactor please
     if (bFront && gHandlingDataMgr.HasFrontWheelDrive(m_pHandlingData->m_nVehicleId))
         driveWheels = true;
@@ -5325,6 +5341,7 @@ CObject* CAutomobile::SpawnFlyingComponent(eCarNodes nodeIndex, uint32 collision
 // 0x6A8C00
 void CAutomobile::ProcessBuoyancy()
 {
+    PHY31("a.buoy");
     // Unused code in sa function: the three CTimeCycle::GetAmbient*_Obj() results (0x6A8C21..0x6A8C2F) are dropped (pure getters), but the call to the
     // CRT rand() at 0x6A8C36 (result dropped) still advances the one RNG - without it every later draw of the frame is shifted (REPLAY-DIFF A-B, frame 4)
     (void)CGeneral::GetRandomNumber(); // 0x6A8C36

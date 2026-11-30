@@ -4,6 +4,17 @@
 #include <sstream>
 #include <numbers>
 #include <bit>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#if defined(_MSC_VER)
+#include <intrin.h>
+#define WAT30(tag, closest) notsa::rr::BootLog30Wat(tag, closest, _ReturnAddress()) // BOOTLOG30 (log only)
+#else
+#define WAT30(tag, closest) notsa::rr::BootLog30Wat(tag, closest, __builtin_return_address(0))
+#endif
+#else
+#define WAT30(...)
+#endif
 NOTSA_GLOBAL_EXTERN(SIN_LUT, (std::array<float, 256>)); // Maths.cpp (owner); only named by the detached alias below, address mode keeps the StaticRef
 #define TRIANGLE_ARGS_OUT X1, Y1, P1, X2, Y2, P2, X3, Y3, P3
 
@@ -1172,6 +1183,7 @@ void CWaterLevel::FindNearestWaterAndItsFlow() {
         TheCamera.m_fHeightOfNearestWater = 0.f;
         m_CurrentDesiredFlow.y            = 0.f;
         m_CurrentDesiredFlow.x            = 0.f;
+        WAT30("fn.outside", 0.f);
         return;
     }
 
@@ -1238,6 +1250,7 @@ void CWaterLevel::FindNearestWaterAndItsFlow() {
 
     TheCamera.m_fDistanceToWater      = closestWavyDist;
     TheCamera.m_fHeightOfNearestWater = nearestWaterZ;
+    WAT30("fn", closestDist);
 }
 
 // 0x6E5BB0

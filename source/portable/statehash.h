@@ -142,6 +142,22 @@ void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<flo
 //! ApplyCollisionAlt, ApplyFriction (2-sided; the 1-sided one only for the col point logged last): both entities (type, pool index, model,
 //! moveSpeed, turnSpeed, mass, turnMass, static, fakePhysics, flags), the col point and the damage intensities / friction / Alt out speeds.
 void BootLog29Pts(CEntity* a, CEntity* b, const CColPoint* cps, int n);
+//! BOOTLOG30 (log only, off by default, pure reads). NOTSA_BOOTLOG_WAT30=<file> (+ _REC=lo-hi[,lo-hi..], default 60-70,570-580,1590-1605):
+//! W rows = every write of TheCamera.m_fDistanceToWater over the whole recording (CWaterLevel::FindNearestWaterAndItsFlow exits, the
+//! CGameLogic restart override) with the caller's return address; B rows = the CBirds::Update biome read (whole recording);
+//! F rows = the value every frame of the windows, before CWaterLevel::PreRenderWater.
+void BootLog30Wat(const char* tag, float closestDist, const void* ra);
+void BootLog30Frame(const char* tag);
+void BootLog30Bird(int numToCreate);
+//! BOOTLOG31 (log only, off by default, pure reads). NOTSA_BOOTLOG_PHY31=<file> (+ _REC=lo-hi[,lo-hi..], default 2673-2676,1036-1039;
+//! _MODEL=m[,m..], default 441,435): entry (.in, with the arguments) / exit (.out) of the CPhysical / CAutomobile / CTrailer / CVehicle::ProcessWheel
+//! physics steps of a vehicle of one of the models (as `this` or as the other entity) inside the recorded-frame windows, with
+//! moveSpeed / turnSpeed / position / forward / up / friction speeds / force / torque / centre of mass / mass / turnMass of the entity.
+struct Phy31Scope {
+    const char* tag; const CEntity* e; const CEntity* e2; bool on;
+    Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2 = nullptr, const char* names = nullptr, std::initializer_list<float> v = {});
+    ~Phy31Scope();
+};
 struct Col29Scope {
     const char* tag; CEntity* a; CEntity* b; const CColPoint* cp; const float* f1; const float* f2; const CVector* v1; const CVector* v2; bool on;
     Col29Scope(const char* tag, CEntity* a, CEntity* b, const CColPoint* cp, const float* f1 = nullptr, const float* f2 = nullptr, const CVector* v1 = nullptr, const CVector* v2 = nullptr);

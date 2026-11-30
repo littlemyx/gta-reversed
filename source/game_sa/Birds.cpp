@@ -2,6 +2,9 @@
 
 #include "Birds.h"
 #include "Clouds.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 /*
 These spawn in a formation like this:
@@ -154,6 +157,9 @@ void CBirds::Update() {
 
         eBirdsBiome biome = eBirdsBiome::BIOME_WATER;
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog30Bird(iNumBirdsToCreate); // BOOTLOG30 (log only)
+#endif
         if (!(TheCamera.m_fDistanceToWater < 30.0F)) { // 0x7123C9: `test ah, 5; jp` - water only for distance < 30 (30.0 and NaN are land)
             if (CWeather::WeatherRegion == eWeatherRegion::WEATHER_REGION_DESERT) {
                 biome = eBirdsBiome::BIOME_DESERT;

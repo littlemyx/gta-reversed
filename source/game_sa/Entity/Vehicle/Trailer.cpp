@@ -2,6 +2,16 @@
 
 #include "Trailer.h"
 #include "VehicleRecording.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define PHY31(tag) notsa::rr::Phy31Scope phy31Scope_{ tag, this } // BOOTLOG31 (log only)
+#define PHY31A(tag, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, nullptr, names, { __VA_ARGS__ } }
+#define PHY31B(tag, other, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, other, names, { __VA_ARGS__ } }
+#else
+#define PHY31(...)
+#define PHY31A(...)
+#define PHY31B(...)
+#endif
 
 // define?
 constexpr float BAGGAGE_TRAILER_TOWED_RATIO = -1000.0f;
@@ -244,6 +254,7 @@ void CTrailer::ResetSuspension() {
 
 // 0x6CF6A0
 void CTrailer::ProcessSuspension() {
+    PHY31("t.susp");
     CAutomobile::ProcessSuspension();
     if (m_fTrailerTowedRatio == BAGGAGE_TRAILER_TOWED_RATIO) {
         return;
@@ -314,6 +325,7 @@ void CTrailer::ProcessSuspension() {
 
 // 0x6CFFD0
 int32 CTrailer::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoints) {
+    PHY31B("t.pec", entity, nullptr);
     if (m_fTrailerTowedRatio == BAGGAGE_TRAILER_TOWED_RATIO) {
         return CAutomobile::ProcessEntityCollision(entity, outColPoints);
     }
@@ -435,6 +447,7 @@ int32 CTrailer::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoints)
 
 // 0x6CED20
 void CTrailer::ProcessControl() {
+    PHY31("t.ctl");
     CAutomobile::ProcessControl();
     if ((m_nFlags & 0x40) == 0 && m_fTrailerTowedRatio != BAGGAGE_TRAILER_TOWED_RATIO) {
         const float timeStep = CTimer::GetTimeStep();
@@ -465,6 +478,7 @@ void CTrailer::ProcessControl() {
 
 // 0x6CF590
 bool CTrailer::ProcessAI(uint32& extraHandlingFlags) {
+    PHY31("t.ai");
     const auto returnValue = CAutomobile::ProcessAI(extraHandlingFlags);
 
     if (GetStatus() == STATUS_ABANDONED && (m_fTrailerTowedRatio > 0.5f || m_fTrailerTowedRatio == BAGGAGE_TRAILER_TOWED_RATIO)) {

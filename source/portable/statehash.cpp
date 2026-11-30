@@ -2284,73 +2284,6 @@ void BootLog32Prt(const char* tag, const void* prt, const void* system, uint32_t
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
-// BOOTLOG34 / BOOTLOG35 (log only, off by default). See statehash.h.
-static FILE* Los34File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS34", f, init); }
-static FILE* Cau35File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CAU35", f, init); }
-static bool Boot34In(const char* env, const char* def, std::vector<std::pair<int, int>>& ranges, bool& init) {
-    if (!init) {
-        init = true;
-        const char* e = std::getenv(env); const char* d = e && *e ? e : def;
-        for (const char* p = d; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
-    }
-    const int r = LoadLogRecFrame();
-    for (const auto& g : ranges) if (r >= g.first && r <= g.second) return true;
-    return false;
-}
-static void Boot34Ent(FILE* h, const char* p, const CEntity* e) {
-    if (!e) { std::fprintf(h, " %s=-", p); return; }
-    int id = -1;
-    if (e->GetIsTypePed()) id = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
-    else if (e->GetIsTypeVehicle()) id = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e)));
-    else if (e->GetIsTypeObject()) id = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e)));
-    std::fprintf(h, " %s=t%d:id%d:m%d:sid%08x", p, (int)e->GetType(), id, (int)e->GetModelIndex(), (unsigned)StableId(e));
-    Boot30V(h, (std::string(p) + ".pos").c_str(), e->GetPosition());
-}
-static void Boot34Cp(FILE* h, const CColPoint& cp) {
-    Boot30V(h, "cp.pt", cp.m_vecPoint); Boot30V(h, "cp.n", cp.m_vecNormal);
-    std::fprintf(h, " cp.sA=%d cp.pA=%d cp.sB=%d cp.pB=%d", (int)cp.m_nSurfaceTypeA, (int)cp.m_nPieceTypeA, (int)cp.m_nSurfaceTypeB, (int)cp.m_nPieceTypeB);
-    Boot30F(h, "cp.depth", cp.m_fDepth);
-}
-void BootLog34Los(const CVector& from, const CVector& to, bool hit, const CColPoint& cp, const CEntity* e, float fraction, int flags, const void* ra) {
-    static std::vector<std::pair<int, int>> ranges; static bool init = false, finit = false, all = false; static CVector f0{ 645.98f, -603.78f, 14.92f }; static float nearD = 2.f;
-    FILE* h = Los34File();
-    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_LOS34_REC", "4425-4428", ranges, init)) return;
-    if (!finit) {
-        finit = true;
-        if (const char* s = std::getenv("NOTSA_BOOTLOG_LOS34_FROM")) { if (s[0] == '*') all = true; else std::sscanf(s, "%f,%f,%f", &f0.x, &f0.y, &f0.z); }
-        if (const char* s = std::getenv("NOTSA_BOOTLOG_LOS34_NEAR")) std::sscanf(s, "%f", &nearD);
-    }
-    if (!all && (from - f0).Magnitude() > nearD) return;
-    std::fprintf(h, "L rec=%d fc=%u rand=%llu hit=%d flags=%03x", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)hit, (unsigned)flags);
-    Boot30V(h, "from", from); Boot30V(h, "to", to); Boot30F(h, "fraction", fraction); Boot30F(h, "dist", hit ? fraction * (to - from).Magnitude() : 0.f);
-    Boot34Ent(h, "E", hit ? e : nullptr);
-    if (hit) Boot34Cp(h, cp);
-    std::fprintf(h, " ra=%p self=%p\n", ra, (const void*)&BootLog26Ra); std::fflush(h);
-}
-void BootLog34Impact(const CEntity* firedBy, const CEntity* victim, const CVector& from, const CVector& to, const CColPoint& cp, int incremental, const void* ra) {
-    static std::vector<std::pair<int, int>> ranges; static bool init = false;
-    FILE* h = Los34File();
-    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_LOS34_REC", "4425-4428", ranges, init)) return;
-    std::fprintf(h, "I rec=%d fc=%u rand=%llu inc=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), incremental);
-    Boot34Ent(h, "F", firedBy); Boot34Ent(h, "V", victim); Boot30V(h, "from", from); Boot30V(h, "to", to); Boot34Cp(h, cp);
-    std::fprintf(h, " ra=%p self=%p\n", ra, (const void*)&BootLog26Ra); std::fflush(h);
-}
-void BootLog35Cau(const char* tag, const CEntity* a, const CEntity* b, int sA, int sB, const char* names, std::initializer_list<float> v, const void* ra) {
-    static std::vector<std::pair<int, int>> ranges; static bool init = false;
-    FILE* h = Cau35File();
-    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_CAU35_REC", "7015-7018", ranges, init)) return;
-    std::fprintf(h, "C rec=%d fc=%u rand=%llu %s sA=%d sB=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, sA, sB);
-    Boot34Ent(h, "A", a); Boot34Ent(h, "B", b);
-    const char* n = names;
-    for (float f : v) {
-        const char* c = n ? std::strchr(n, ',') : nullptr;
-        const int len = n ? (c ? (int)(c - n) : (int)std::strlen(n)) : 0;
-        std::fprintf(h, " %.*s=%08x/%.9g", len, n ? n : "", std::bit_cast<uint32_t>(f), (double)f);
-        n = c ? c + 1 : nullptr;
-    }
-    if (ra) std::fprintf(h, " ra=%p self=%p", ra, (const void*)&BootLog26Ra);
-    std::fprintf(h, "\n"); std::fflush(h);
-}
 // BOOTLOG33 (log only, off by default). See statehash.h.
 static FILE* Hud33File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_HUD33", f, init); }
 static void Hud33Str(char* d, size_t n, const GxtChar* s) {
@@ -2553,6 +2486,73 @@ static std::vector<std::pair<int, int>> Boot30Ranges(const char* env, const char
 static bool Boot30In(const std::vector<std::pair<int, int>>& ranges, int r) { for (const auto& g : ranges) if (r >= g.first && r <= g.second) return true; return false; }
 static void Boot30F(FILE* h, const char* n, float f) { std::fprintf(h, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(f), (double)f); }
 static void Boot30V(FILE* h, const char* n, const CVector& v) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(v.x), std::bit_cast<uint32_t>(v.y), std::bit_cast<uint32_t>(v.z), (double)v.x, (double)v.y, (double)v.z); }
+// BOOTLOG34 / BOOTLOG35 (log only, off by default). See statehash.h.
+static FILE* Los34File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS34", f, init); }
+static FILE* Cau35File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CAU35", f, init); }
+static bool Boot34In(const char* env, const char* def, std::vector<std::pair<int, int>>& ranges, bool& init) {
+    if (!init) {
+        init = true;
+        const char* e = std::getenv(env); const char* d = e && *e ? e : def;
+        for (const char* p = d; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    const int r = LoadLogRecFrame();
+    for (const auto& g : ranges) if (r >= g.first && r <= g.second) return true;
+    return false;
+}
+static void Boot34Ent(FILE* h, const char* p, const CEntity* e) {
+    if (!e) { std::fprintf(h, " %s=-", p); return; }
+    int id = -1;
+    if (e->GetIsTypePed()) id = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeVehicle()) id = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeObject()) id = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e)));
+    std::fprintf(h, " %s=t%d:id%d:m%d:sid%08x", p, (int)e->GetType(), id, (int)e->GetModelIndex(), (unsigned)StableId(e));
+    Boot30V(h, (std::string(p) + ".pos").c_str(), e->GetPosition());
+}
+static void Boot34Cp(FILE* h, const CColPoint& cp) {
+    Boot30V(h, "cp.pt", cp.m_vecPoint); Boot30V(h, "cp.n", cp.m_vecNormal);
+    std::fprintf(h, " cp.sA=%d cp.pA=%d cp.sB=%d cp.pB=%d", (int)cp.m_nSurfaceTypeA, (int)cp.m_nPieceTypeA, (int)cp.m_nSurfaceTypeB, (int)cp.m_nPieceTypeB);
+    Boot30F(h, "cp.depth", cp.m_fDepth);
+}
+void BootLog34Los(const CVector& from, const CVector& to, bool hit, const CColPoint& cp, const CEntity* e, float fraction, int flags, const void* ra) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false, finit = false, all = false; static CVector f0{ 645.98f, -603.78f, 14.92f }; static float nearD = 2.f;
+    FILE* h = Los34File();
+    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_LOS34_REC", "4425-4428", ranges, init)) return;
+    if (!finit) {
+        finit = true;
+        if (const char* s = std::getenv("NOTSA_BOOTLOG_LOS34_FROM")) { if (s[0] == '*') all = true; else std::sscanf(s, "%f,%f,%f", &f0.x, &f0.y, &f0.z); }
+        if (const char* s = std::getenv("NOTSA_BOOTLOG_LOS34_NEAR")) std::sscanf(s, "%f", &nearD);
+    }
+    if (!all && (from - f0).Magnitude() > nearD) return;
+    std::fprintf(h, "L rec=%d fc=%u rand=%llu hit=%d flags=%03x", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), (int)hit, (unsigned)flags);
+    Boot30V(h, "from", from); Boot30V(h, "to", to); Boot30F(h, "fraction", fraction); Boot30F(h, "dist", hit ? fraction * (to - from).Magnitude() : 0.f);
+    Boot34Ent(h, "E", hit ? e : nullptr);
+    if (hit) Boot34Cp(h, cp);
+    std::fprintf(h, " ra=%p self=%p\n", ra, (const void*)&BootLog26Ra); std::fflush(h);
+}
+void BootLog34Impact(const CEntity* firedBy, const CEntity* victim, const CVector& from, const CVector& to, const CColPoint& cp, int incremental, const void* ra) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    FILE* h = Los34File();
+    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_LOS34_REC", "4425-4428", ranges, init)) return;
+    std::fprintf(h, "I rec=%d fc=%u rand=%llu inc=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), incremental);
+    Boot34Ent(h, "F", firedBy); Boot34Ent(h, "V", victim); Boot30V(h, "from", from); Boot30V(h, "to", to); Boot34Cp(h, cp);
+    std::fprintf(h, " ra=%p self=%p\n", ra, (const void*)&BootLog26Ra); std::fflush(h);
+}
+void BootLog35Cau(const char* tag, const CEntity* a, const CEntity* b, int sA, int sB, const char* names, std::initializer_list<float> v, const void* ra) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    FILE* h = Cau35File();
+    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_CAU35_REC", "7015-7018", ranges, init)) return;
+    std::fprintf(h, "C rec=%d fc=%u rand=%llu %s sA=%d sB=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, sA, sB);
+    Boot34Ent(h, "A", a); Boot34Ent(h, "B", b);
+    const char* n = names;
+    for (float f : v) {
+        const char* c = n ? std::strchr(n, ',') : nullptr;
+        const int len = n ? (c ? (int)(c - n) : (int)std::strlen(n)) : 0;
+        std::fprintf(h, " %.*s=%08x/%.9g", len, n ? n : "", std::bit_cast<uint32_t>(f), (double)f);
+        n = c ? c + 1 : nullptr;
+    }
+    if (ra) std::fprintf(h, " ra=%p self=%p", ra, (const void*)&BootLog26Ra);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

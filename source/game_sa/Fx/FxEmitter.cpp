@@ -213,6 +213,10 @@ FxEmitterPrt_c* FxEmitter_c::CreateParticle(const EmissionInfo_t& emissionInfo, 
 
     particle->m_fCurrentLife = 0.0f;
     particle->m_fTotalLife = (float)(((Rnd() * K2E4 - (x87d)1.0) * (x87d)emissionInfo.m_fLifeBias + (x87d)emissionInfo.m_fLife) * (x87d)fxMults.m_fLife); // 0x4A25C7
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog32Prt("new", particle, m_System, m_System->m_SystemBP->GetNameKey(), "total,cur,timeSince,life,lifeBias,multLife", // BOOTLOG32 (log only)
+        { particle->m_fTotalLife, particle->m_fCurrentLife, timeSince, emissionInfo.m_fLife, emissionInfo.m_fLifeBias, fxMults.m_fLife });
+#endif
     particle->m_System = m_System;
 
     particle->m_MultColor = CRGBA{fxMults.m_Color};
@@ -296,7 +300,13 @@ FxEmitterPrt_c* FxEmitter_c::CreateParticle(const EmissionInfo_t& emissionInfo, 
     }
 
     particle->m_Velocity += m_System->m_VelAdd;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog32Pre(true); // BOOTLOG32 (log only)
+#endif
     static_cast<FxEmitterBP_c*>(m_PrimBP)->UpdateParticle(timeSince, particle);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog32Pre(false);
+#endif
     m_PrimBP->m_Particles.AddItem(particle);
 
     return particle;

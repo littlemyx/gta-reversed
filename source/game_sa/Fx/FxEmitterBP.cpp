@@ -6,6 +6,9 @@
 #include "FxEmitterPrt.h"
 #include "FxInfo.h"
 #include "FxInfoManager.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "Particle.h"
 #include "FxTools.h"
@@ -288,7 +291,14 @@ bool FxEmitterBP_c::UpdateParticle(float deltaTime, FxEmitterPrt_c* emitter) {
 
     const auto dt = (float)sys->m_nTimeMult * 0.001f * deltaTime;
 
+#ifdef NOTSA_STATEHASH
+    const float prt32Before = prt->m_fCurrentLife; // BOOTLOG32 (log only)
+#endif
     prt->m_fCurrentLife = dt + prt->m_fCurrentLife;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog32Prt("upd", prt, sys, sys->m_SystemBP->GetNameKey(), "before,dt,after,total,deltaTime,timeMult,dead",
+        { prt32Before, dt, prt->m_fCurrentLife, prt->m_fTotalLife, deltaTime, (float)sys->m_nTimeMult, (prt->m_fCurrentLife >= prt->m_fTotalLife) ? 1.f : 0.f });
+#endif
     // 0x4A21F8: dead iff `life >= total` (ordered): `fcom` + `test ah, 1` takes the "alive" arm for NaN
     if (prt->m_fCurrentLife >= prt->m_fTotalLife) {
         return true; // Dead
@@ -376,6 +386,9 @@ void FxEmitterBP_c::Update(float deltaTime) {
         }
 
         if (it->m_System->m_nPlayStatus != eFxSystemPlayStatus::T2 && UpdateParticle(deltaTime, it->AsFxEmitterPrt())) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog32Prt("rm.dead", it, it->m_System, it->m_System->m_SystemBP->GetNameKey(), "cur,total", { it->AsFxEmitterPrt()->m_fCurrentLife, it->AsFxEmitterPrt()->m_fTotalLife }); // BOOTLOG32 (log only)
+#endif
             auto* const next = m_Particles.GetNext(it);
             m_Particles.RemoveItem(it);
             g_fxMan.ReturnParticle(it->AsFxEmitterPrt());
@@ -662,6 +675,9 @@ void FxEmitterBP_c::Render(RwCamera* camera, uint32 txdHashKey, float brightness
 bool FxEmitterBP_c::FreePrtFromPrim(FxSystem_c* system) {
     for (auto* it = m_Particles.GetHead(); it; it = m_Particles.GetNext(it)) {
         if (it->m_System == system) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog32Prt("rm.freeup", it, it->m_System, it->m_System->m_SystemBP->GetNameKey(), "cur,total", { it->AsFxEmitterPrt()->m_fCurrentLife, it->AsFxEmitterPrt()->m_fTotalLife }); // BOOTLOG32 (log only)
+#endif
             m_Particles.RemoveItem(it);
             g_fxMan.ReturnParticle(it->AsFxEmitterPrt());
             return true;

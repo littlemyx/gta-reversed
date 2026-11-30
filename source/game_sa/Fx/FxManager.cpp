@@ -7,6 +7,11 @@
 #include "StdInc.h"
 
 #include "FxManager.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#include "FxEmitterPrt.h"
+#include "FxSystem.h"
+#endif
 #ifdef NOTSA_PORTABLE
 #include "portable/path_resolve.h"
 #include "portable/sh7log.h"
@@ -111,6 +116,9 @@ void FxManager_c::DestroyFxSystem(FxSystem_c* system) {
             it = particles.GetNext(it); // Iterator will be invalidated, so get next here immediately
 
             if (prt->m_System == system) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog32Prt("rm.destroy", prt, system, system->m_SystemBP->GetNameKey(), "cur,total", { prt->AsFxEmitterPrt()->m_fCurrentLife, prt->AsFxEmitterPrt()->m_fTotalLife }); // BOOTLOG32 (log only)
+#endif
                 prim->m_Particles.RemoveItem(prt);
                 m_FxEmitterParticles.AddItem(prt);
             }

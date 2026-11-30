@@ -2255,6 +2255,33 @@ void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMat
         Fx22Name(nameKey), BootLog13F(x), BootLog13F(y), BootLog13F(z), objectMatrix, st);
     std::fflush(h);
 }
+// BOOTLOG32 (log only, off by default). See statehash.h.
+static FILE* Prt32File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRT32", f, init); }
+static bool s_prt32Pre = false;
+void BootLog32Pre(bool on) { s_prt32Pre = on; }
+void BootLog32Prt(const char* tag, const void* prt, const void* system, uint32_t nameKey, const char* names, std::initializer_list<float> v) {
+    static int lo = 9600, hi = 9650; static uint32_t key = 0; static bool init = false;
+    if (!init) {
+        init = true;
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_PRT32_REC")) std::sscanf(e, "%d-%d", &lo, &hi);
+        const char* nm = std::getenv("NOTSA_BOOTLOG_PRT32_NAME");
+        key = (nm && nm[0] == '*' && !nm[1]) ? 0 : CKeyGen::GetUppercaseKey(nm && *nm ? nm : "cigarette_smoke");
+    }
+    FILE* h = Prt32File();
+    if (!h || !g_recording || (key && nameKey != key)) return;
+    const int r = LoadLogRecFrame();
+    if (r < lo || r > hi) return;
+    std::fprintf(h, "Q rec=%d fc=%u rand=%llu %s%s prt=%p system=%p name=%s", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag,
+        (s_prt32Pre && std::strcmp(tag, "upd") == 0) ? ".pre" : "", prt, system, Fx22Name(nameKey));
+    const char* n = names;
+    for (float f : v) {
+        const char* c = n ? std::strchr(n, ',') : nullptr;
+        const int len = n ? (c ? (int)(c - n) : (int)std::strlen(n)) : 0;
+        std::fprintf(h, " %.*s=%08x/%.9g", len, n ? n : "", std::bit_cast<uint32_t>(f), (double)f);
+        n = c ? c + 1 : nullptr;
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG23 (log only, off by default). See statehash.h.
 static FILE* Ifp23File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IFP23", f, init); }
 static int g_ifp23Lo = RESOURCE_ID_IFP, g_ifp23Hi = RESOURCE_ID_RRR - 1, g_ifp23Rec = 2;

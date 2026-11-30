@@ -108,6 +108,12 @@ void BootLog22Fx(const void* emitter, const void* system, uint32_t nameKey, floa
 //! BOOTLOG22: _NAME=* logs every system. C rows (whole run, rec=-1 before rr_start) = FxManager_c::CreateFxSystem(bp, transform, ..) successes of the matching systems:
 //! system ptr, name, position, objectMatrix ptr and the caller chain (return addresses as offsets from StableId, hex; resolve with the .map).
 void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMatrix, float x, float y, float z);
+//! BOOTLOG32 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_PRT32=<file> (+ _REC=lo-hi, default 9600-9650; _NAME=<fx system name>
+//! or *, default cigarette_smoke): one Q row per particle event of that system inside the recorded-frame window, each with the particle pointer:
+//! new (FxEmitter_c::CreateParticle right after the life draw), upd / upd.pre (FxEmitterBP_c::UpdateParticle; .pre = the timeSince pre-ageing call
+//! inside CreateParticle, whose result the exe ignores), rm.dead / rm.freeup / rm.destroy (the particle leaves its prim: died in Update, FreePrtFromPrim, DestroyFxSystem).
+void BootLog32Prt(const char* tag, const void* prt, const void* system, uint32_t nameKey, const char* names, std::initializer_list<float> v);
+void BootLog32Pre(bool on);
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),
 //! A = anim block ref add/remove, B = anim block register / ANP23 load (block index -> id), all with the caller chain (offsets from StableId); S = snapshot of every id in range that is not

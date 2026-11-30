@@ -38,6 +38,8 @@
 #include "Pools/Pools.h"
 #include "Game.h"
 #include "Camera.h"
+#include "Hud.h"
+#include "Messages.h"
 #include "WaterLevel.h"
 #include "Tasks/TaskTypes/TaskComplexCarDrive.h"
 #include "Tasks/TaskTypes/TaskComplexDriveWander.h"
@@ -2282,6 +2284,39 @@ void BootLog32Prt(const char* tag, const void* prt, const void* system, uint32_t
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG33 (log only, off by default). See statehash.h.
+static FILE* Hud33File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_HUD33", f, init); }
+static void Hud33Str(char* d, size_t n, const GxtChar* s) {
+    size_t i = 0;
+    if (s) for (; i + 1 < n && s[i]; i++) { const unsigned char c = (unsigned char)s[i]; d[i] = (c >= 32 && c < 127 && c != '"') ? (char)c : '.'; }
+    d[i] = 0;
+}
+static void Hud33Row(const char* tag, const char* sfx, int v, const char* script) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false; static uint32_t seq = 0;
+    if (!init) {
+        init = true;
+        const char* e = std::getenv("NOTSA_BOOTLOG_HUD33_REC");
+        const char* d = e && *e ? e : "4185-4210,4415-4426";
+        for (const char* p = d; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    FILE* h = Hud33File();
+    if (!h || !g_recording) return;
+    const int r = LoadLogRecFrame();
+    bool in = false; for (const auto& g : ranges) if (r >= g.first && r <= g.second) in = true;
+    if (!in) return;
+    char help[25], last[25], bm[25];
+    Hud33Str(help, sizeof help, CHud::m_pHelpMessage); Hud33Str(last, sizeof last, CHud::m_pLastHelpMessage);
+    const tMessage& m = CMessages::BriefMessages[0];
+    Hud33Str(bm, sizeof bm, m.IsValid() ? m.Text : nullptr);
+    std::fprintf(h, "H rec=%d fc=%u seq=%u t=%u %s%s v=%d script=%.8s st=%d timer=%d fade=%d perm=%d quick=%d helpTime=%.9g ws=%d help=\"%s\" last=\"%s\" bm0=%d bm0.vis=%u bm0.at=%u bm0.text=\"%s\"\n",
+        r, (unsigned)CTimer::GetFrameCounter(), seq++, (unsigned)CTimer::GetTimeInMS(), tag, sfx, v, script ? script : "-", (int)CHud::m_nHelpMessageState, (int)CHud::m_nHelpMessageTimer,
+        (int)CHud::m_nHelpMessageFadeTimer, (int)CHud::m_bHelpMessagePermanent, (int)CHud::m_bHelpMessageQuick, (double)CHud::m_fHelpMessageTime, (int)TheCamera.m_bWideScreenOn, help, last,
+        (int)m.IsValid(), (unsigned)m.VisibleTime, (unsigned)m.CreatedAtMS, bm);
+    std::fflush(h);
+}
+void BootLog33Hud(const char* tag, int v, const char* script) { Hud33Row(tag, "", v, script); }
+Hud33Scope::Hud33Scope(const char* t) : tag(t) { Hud33Row(tag, ".in", -1, nullptr); }
+Hud33Scope::~Hud33Scope() { Hud33Row(tag, ".out", -1, nullptr); }
 // BOOTLOG23 (log only, off by default). See statehash.h.
 static FILE* Ifp23File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IFP23", f, init); }
 static int g_ifp23Lo = RESOURCE_ID_IFP, g_ifp23Hi = RESOURCE_ID_RRR - 1, g_ifp23Rec = 2;

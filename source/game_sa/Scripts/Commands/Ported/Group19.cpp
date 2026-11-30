@@ -11,6 +11,9 @@
 
 #include "World.h"
 #include "Game.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "Messages.h"
 #include "IplStore.h"
 #include "Shopping.h"
@@ -166,8 +169,12 @@ void SetEntityQuaternion(CEntity& entity, float x, float y, float z, float w) {
 // ============================================================================ g19 (ProcessCommands1900To1999 @0x46B460)
 
 //! 1903 IS_MESSAGE_BEING_DISPLAYED (case @0x46B571): => compare flag: the first brief message slot (0xC1A7F0) has text
-bool IsMessageBeingDisplayed() {
-    return CMessages::BriefMessages[0].IsValid();
+bool IsMessageBeingDisplayed([[maybe_unused]] CRunningScript& S) {
+    const bool r = CMessages::BriefMessages[0].IsValid();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog33Hud("s.msg", r, S.m_szName);
+#endif
+    return r;
 }
 
 //! 1904 SET_CHAR_IS_TARGET_PRIORITY (case @0x46B597): char, flag. Third ped flag dword (+0x470) bit 29 (bThisPedIsATargetPriority) = flag != 0. No null check.

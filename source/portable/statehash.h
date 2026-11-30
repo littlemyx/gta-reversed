@@ -114,6 +114,11 @@ void BootLog22Create(const void* system, uint32_t nameKey, const void* objectMat
 //! inside CreateParticle, whose result the exe ignores), rm.dead / rm.freeup / rm.destroy (the particle leaves its prim: died in Update, FreePrtFromPrim, DestroyFxSystem).
 void BootLog32Prt(const char* tag, const void* prt, const void* system, uint32_t nameKey, const char* names, std::initializer_list<float> v);
 void BootLog32Pre(bool on);
+// BOOTLOG33 (log only, off by default): NOTSA_BOOTLOG_HUD33=<file> (+_REC=lo-hi[,lo-hi..], default 4185-4210,4415-4426) = H rows of the HUD help message state and the
+// first brief message slot: CHud::DrawHelpText / CMessages::Process entry+exit (Hud33Scope) and the IS_MESSAGE_BEING_DISPLAYED / IS_HELP_MESSAGE_BEING_DISPLAYED
+// results with the calling script name. seq orders the rows inside a frame (script vs render)
+void BootLog33Hud(const char* tag, int v, const char* script);
+struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),
 //! A = anim block ref add/remove, B = anim block register / ANP23 load (block index -> id), all with the caller chain (offsets from StableId); S = snapshot of every id in range that is not

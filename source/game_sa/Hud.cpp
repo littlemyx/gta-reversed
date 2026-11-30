@@ -18,6 +18,9 @@
 #include "UserDisplay.h"
 #include "AudioEngine.h"
 #include "Fx/FxFtol.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 namespace {
 // NOTSA: `CTimer::GetTimeStepInMS()` divides by 50 which is NOT bit-identical to the original `ts * 0.02f * 1000.0f` (differs in the last bit for ~27% of inputs)
@@ -918,6 +921,9 @@ float CHud::DrawFadeState(DRAW_FADE_STATE fadingElement, int32 forceFadingIn) {
 
 // 0x58B6E0
 void CHud::DrawHelpText() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Hud33Scope hud33{ "help" };
+#endif
     if (!m_pHelpMessage[0]) {
         m_nHelpMessageState = 0;
         return;

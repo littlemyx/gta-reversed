@@ -3,6 +3,9 @@
 #include "Messages.h"
 #include "Hud.h"
 #include <ControllerConfigManager.h>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 constexpr auto MSG_BUF_SZ = 400u;
 
@@ -531,6 +534,9 @@ void CMessages::InsertPlayerControlKeysInString(GxtChar* string) {
 // Processing messages. This is called from CWorld::Process
 // 0x69EE60
 void CMessages::Process() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Hud33Scope hud33{ "msg.proc" };
+#endif
     // Returns true when the front message expired and the queue advanced (the exe clears the front, moves the following live messages one slot down and stamps the new front)
     const auto ProcessMessagesArray = [](auto&& msgs) {
         auto& f = msgs.front();

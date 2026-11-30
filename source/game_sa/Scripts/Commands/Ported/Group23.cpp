@@ -11,6 +11,9 @@
 #include <utility>
 
 #include "World.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "Hud.h"
 #include "HudColours.h"
 #include "Darkel.h"
@@ -204,8 +207,12 @@ void SetHeathazeEffect(int32 flag) {
 }
 
 //! 2302 IS_HELP_MESSAGE_BEING_DISPLAYED (case @0x476323): => compare flag `CHud::HelpMessageDisplayed()` (0x588B50)
-bool IsHelpMessageBeingDisplayed() {
-    return CHud::HelpMessageDisplayed();
+bool IsHelpMessageBeingDisplayed([[maybe_unused]] CRunningScript& S) {
+    const bool r = CHud::HelpMessageDisplayed();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog33Hud("s.help", r, S.m_szName);
+#endif
+    return r;
 }
 
 //! 2303 HAS_OBJECT_BEEN_DAMAGED_BY_WEAPON (case @0x476346): object, weapon type => compare flag

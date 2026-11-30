@@ -9,6 +9,9 @@
 #include "AEAudioStats.h"
 
 #include "AECollisionAudioEntity.CollisionLookup.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CAECollisionAudioEntity::InjectHooks() {
     RH_ScopedVirtualClass(CAECollisionAudioEntity, 0x862E64, 1);
@@ -203,6 +206,9 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity* entityA, CEntit
         }
 
         const auto soundID = ChooseCollisionSoundID(sound); // 0x4DB275
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog35Cau("os.id", entity1, entity2, (int)sound, (int)other, "pass,soundID,impulse", { (float)pass, (float)(int16)soundID, impulseMagnitude });
+#endif
         if ((int16)soundID == -1) {
             continue;
         }
@@ -219,6 +225,9 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity* entityA, CEntit
             progress = 100;
         }
         const auto startAt = (int16)(100 - progress); // 0x4DB2F6
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog35Cau("os.start", entity1, entity2, (int)sound, (int)other, "pass,offset,progress,startAt", { (float)pass, offset, (float)progress, (float)startAt });
+#endif
         if (startAt >= 100) {
             continue;
         }
@@ -231,6 +240,9 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity* entityA, CEntit
             volume += CAEAudioUtility::AudioLog10((float)(100 - (int32)startAt) / (float)(100 - maxStartAt)) * 20.f;
             playTime = (int16)(uint16)maxStartAt;
         }
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog35Cau("os.vol", entity1, entity2, (int)sound, (int)other, "pass,volume,playTime,maxStartAt", { (float)pass, volume, (float)playTime, (float)maxStartAt });
+#endif
         if (volume <= -100.f) { // 0x4DB373: `fcomp -100.0; jnp` (unordered plays)
             continue;
         }
@@ -245,6 +257,9 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity* entityA, CEntit
             .FrequencyVariance = 0.02f,
             .PlayTime          = playTime, // 0x4DB388: `push ecx`
         });
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog35Cau("os.played", entity1, entity2, (int)sound, (int)other, "pass,sound", { (float)pass, snd ? 1.f : 0.f });
+#endif
         m_CollisionSoundIDHistory[sound] = soundID; // 0x4DB3E2
         if (snd) {
             AddCollisionSoundToList(entity1, entity2, surfaceA, surfaceB, snd, COLLISION_SOUND_ONE_SHOT);
@@ -645,6 +660,10 @@ void CAECollisionAudioEntity::ReportCollision(
     bool           isForceOneShot,
     bool           isForceLooping
 ) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog35Cau("rc.in", entityA, entityB, (int)surfaceA, (int)surfaceB, "bank,canAdd,relVelSq,impulse,numActive",
+        { (float)AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS), (float)CanAddNewSound(), relVelSq, impulseForce, (float)m_NumActiveCollisionSounds });
+#endif
     if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS)) {
         return;
     }
@@ -704,6 +723,10 @@ void CAECollisionAudioEntity::ReportCollision(
 
     surfaceA = GetSurfaceToUse(entityA, surfaceA, entityB, surfaceB);
     surfaceB = GetSurfaceToUse(entityB, surfaceB, entityA, surfaceA);
+#ifdef NOTSA_STATEHASH
+    { int32 dbgIdx = 0; const auto dbgSt = isForceOneShot ? -1 : (int)GetCollisionSoundStatus(entityA, entityB, surfaceA, surfaceB, dbgIdx);
+      notsa::rr::BootLog35Cau("rc.surf", entityA, entityB, (int)surfaceA, (int)surfaceB, "oneShot,forceLoop,status,entry", { (float)isForceOneShot, (float)isForceLooping, (float)dbgSt, (float)dbgIdx }); }
+#endif
 
     if (isForceOneShot) { // 0x4DBC68
         PlayOneShotCollisionSound(entityA, entityB, surfaceA, surfaceB, impulseForce, pos);

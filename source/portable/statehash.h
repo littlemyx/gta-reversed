@@ -118,6 +118,15 @@ void BootLog32Pre(bool on);
 // first brief message slot: CHud::DrawHelpText / CMessages::Process entry+exit (Hud33Scope) and the IS_MESSAGE_BEING_DISPLAYED / IS_HELP_MESSAGE_BEING_DISPLAYED
 // results with the calling script name. seq orders the rows inside a frame (script vs render)
 void BootLog33Hud(const char* tag, int v, const char* script);
+// BOOTLOG34 (log only, off by default): NOTSA_BOOTLOG_LOS34=<file> (+_REC=lo-hi[,..] default 4425-4428; _FROM=x,y,z|* default 645.98,-603.78,14.92; _NEAR=d default 2)
+// L rows = CWorld::ProcessLineOfSight result for lines starting within _NEAR of _FROM (from, to, flags, hit, fraction, dist, col point, entity, ra);
+// I rows = CWeapon::DoBulletImpact entry (firedBy, victim, start, end, hit col point, incrementalHit) in the window
+class CColPoint;
+void BootLog34Los(const CVector& from, const CVector& to, bool hit, const CColPoint& cp, const CEntity* e, float fraction, int flags, const void* ra);
+void BootLog34Impact(const CEntity* firedBy, const CEntity* victim, const CVector& from, const CVector& to, const CColPoint& cp, int incremental, const void* ra);
+// BOOTLOG35 (log only, off by default): NOTSA_BOOTLOG_CAU35=<file> (+_REC=lo-hi[,..] default 7015-7018) = C rows through CAudioEngine::ReportCollision ->
+// CAECollisionAudioEntity::ReportCollision -> PlayOneShotCollisionSound / looping branches: tag, entities A/B, surfaces A/B, named values, rand (RandCount)
+void BootLog35Cau(const char* tag, const CEntity* a, const CEntity* b, int sA, int sB, const char* names, std::initializer_list<float> v, const void* ra = nullptr);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),

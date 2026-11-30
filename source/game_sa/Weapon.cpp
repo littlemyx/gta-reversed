@@ -23,6 +23,7 @@
 #include "TaskSimpleUseGun.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#include <intrin.h>
 #endif
 
 //float& PELLET_COL_SCALE_RATIO_MULT = *(float*)0x8D6128; // 1.3
@@ -501,6 +502,9 @@ float CWeapon::TargetWeaponRangeMultiplier(CEntity* target, CEntity* weaponOwner
 
 // 0x73B550
 void CWeapon::DoBulletImpact(CEntity* firedBy, CEntity* victim, const CVector& startPoint, const CVector& endPoint, const CColPoint& hitCP, int32 incrementalHit) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog34Impact(firedBy, victim, startPoint, endPoint, hitCP, incrementalHit, _ReturnAddress());
+#endif
     const auto firedByPed = firedBy && firedBy->GetIsTypePed() // exe 0x73B586: firedBy may be null here
         ? firedBy->AsPed()
         : nullptr;

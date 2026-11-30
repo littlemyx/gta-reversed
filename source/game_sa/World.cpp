@@ -7,6 +7,7 @@
 #include "StdInc.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#include <intrin.h>
 #endif
 
 #include "World.h"
@@ -3365,6 +3366,10 @@ bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CC
             }
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog34Los(origin, target, touchDist < 1.f, outColPoint, outEntity, touchDist,
+        (int)buildings | (int)vehicles << 1 | (int)peds << 2 | (int)objects << 3 | (int)dummies << 4 | (int)doSeeThroughCheck << 5 | (int)doCameraIgnoreCheck << 6 | (int)doShootThroughCheck << 7, _ReturnAddress());
+#endif
     if (touchDist < 1.f) {
         assert(outEntity); // If there was a collision there must be an entity as well!
         return true;

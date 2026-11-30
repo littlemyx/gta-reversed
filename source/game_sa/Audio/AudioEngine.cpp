@@ -1,6 +1,10 @@
 #include "StdInc.h"
 
 #include "AudioEngine.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#include <intrin.h>
+#endif
 
 #include "AEAudioHardware.h"
 #include "AEAmbienceTrackManager.h"
@@ -220,6 +224,9 @@ void CAudioEngine::Shutdown() {
 
 // 0x506EB0
 void CAudioEngine::ReportCollision(CEntity* entity1, CEntity* entity2, eSurfaceType surf1, eSurfaceType surf2, const CVector& point, const CVector* normal, float fCollisionImpact1, float fCollisionImpact2, bool playOnlyOneShotCollisionSound, bool unknown) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog35Cau("ae", entity1, entity2, (int)surf1, (int)surf2, "impulse,relVelSq,oneShot,forceLoop", { fCollisionImpact1, fCollisionImpact2, (float)playOnlyOneShotCollisionSound, (float)unknown }, _ReturnAddress());
+#endif
     m_CollisionAE.ReportCollision(entity1, entity2, surf1, surf2, point, normal, fCollisionImpact1, fCollisionImpact2, playOnlyOneShotCollisionSound, unknown);
 }
 

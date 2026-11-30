@@ -3,8 +3,15 @@
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
 #define CAM26(tag, names, ...) notsa::rr::BootLog26Cam(tag, names, { __VA_ARGS__ }) // BOOTLOG26 (log only)
+#ifdef _MSC_VER
+#include <intrin.h>
+#define CAM26RA(tag) notsa::rr::BootLog26Ra(tag, _ReturnAddress()) // BOOTLOG27 (log only)
+#else
+#define CAM26RA(tag) notsa::rr::BootLog26Ra(tag, __builtin_return_address(0))
+#endif
 #else
 #define CAM26(...)
+#define CAM26RA(...)
 #endif
 #include "Camera.h"
 #include "portable/sh7log.h"
@@ -1004,6 +1011,7 @@ void CCamera::SetCamPositionForFixedMode(const CVector& fixedModeSource, const C
     m_vecFixedModeSource = fixedModeSource;
     m_vecFixedModeUpOffSet = fixedModeUpOffset;
     m_bGarageFixedCamPositionSet = false;
+    CAM26RA("setfix.ra"); CAM26("setfix", "srcx,srcy,srcz,upx,upy,upz", fixedModeSource.x, fixedModeSource.y, fixedModeSource.z, fixedModeUpOffset.x, fixedModeUpOffset.y, fixedModeUpOffset.z);
 }
 
 // 0x50BF00
@@ -1295,6 +1303,7 @@ void CCamera::UpdateTargetEntity() {
 
 // 0x50C7C0
 void CCamera::TakeControl(CEntity* target, eCamMode modeToGoTo, eSwitchType switchType, int32 whoIsInControlOfTheCamera) {
+    CAM26RA("take.ra"); CAM26("take", "mode,switch,who,curWho,entModel", (float)modeToGoTo, (float)switchType, (float)whoIsInControlOfTheCamera, (float)m_nWhoIsInControlOfTheCamera, (float)(target ? target->m_nModelIndex : -1));
     if (!m_bCinemaCamera) {
         if (whoIsInControlOfTheCamera == 2 && m_nWhoIsInControlOfTheCamera == 1) {
             return;
@@ -1334,6 +1343,7 @@ void CCamera::TakeControl(CEntity* target, eCamMode modeToGoTo, eSwitchType swit
 
 // 0x50C8B0
 void CCamera::TakeControlNoEntity(const CVector& fixedModeVector, eSwitchType switchType, int32 whoIsInControlOfTheCamera) {
+    CAM26RA("takeNE.ra"); CAM26("takeNE", "vx,vy,vz,switch,who,curWho", fixedModeVector.x, fixedModeVector.y, fixedModeVector.z, (float)switchType, (float)whoIsInControlOfTheCamera, (float)m_nWhoIsInControlOfTheCamera);
     if (whoIsInControlOfTheCamera == 2 && m_nWhoIsInControlOfTheCamera == 1)
         return;
 
@@ -4692,6 +4702,7 @@ void CCamera::CamControl() {
         cam.m_vecCamFixedModeSource   = m_vecFixedModeSource;
         cam.m_vecCamFixedModeUpOffSet = m_vecFixedModeUpOffSet;
         cam.m_bCamLookingAtVector     = bLookingAtVector;
+        CAM26("ctl.copyfix", "activeIdx,fixx,fixy,fixz,lookVec,entModel", (float)m_nActiveCam, m_vecFixedModeSource.x, m_vecFixedModeSource.y, m_vecFixedModeSource.z, bLookingAtVector ? 1.f : 0.f, (float)(m_pTargetEntity ? m_pTargetEntity->m_nModelIndex : -1));
         cam.m_vecLastAboveWaterCamPosition = m_aCams[(m_nActiveCam + 1) % 2].m_vecLastAboveWaterCamPosition;
     };
 
@@ -5174,6 +5185,7 @@ void CCamera::CamControl() {
         }
     }
 
+    CAM26("ctl.end", "activeIdx,initMode,finalMode,newMode,modeToGoTo,who,inGarage,garageSet,fixx,fixy,fixz,entModel,justSw", (float)m_nActiveCam, (float)initialMode, (float)GetActiveCam().m_nMode, (float)gNewCamMode, (float)m_nModeToGoTo, (float)m_nWhoIsInControlOfTheCamera, m_bPlayerIsInGarage ? 1.f : 0.f, m_bGarageFixedCamPositionSet ? 1.f : 0.f, m_vecFixedModeSource.x, m_vecFixedModeSource.y, m_vecFixedModeSource.z, (float)(m_pTargetEntity ? m_pTargetEntity->m_nModelIndex : -1), m_bJust_Switched ? 1.f : 0.f);
     // Play the "cam mode changed" sound
     const auto finalMode = GetActiveCam().m_nMode;
     if (initialMode != static_cast<int16>(finalMode) || bRestoredWithJumpCut || finalMode == MODE_FOLLOWPED || finalMode == MODE_CAM_ON_A_STRING) {
@@ -5326,6 +5338,7 @@ void CCamera::StartTransitionWhenNotFinishedInter(eCamMode newCamMode) {
  * @see CCam
  */
 void CCamera::StartTransition(eCamMode newCamMode) {
+    CAM26RA("trans.ra"); CAM26("trans", "newMode,activeIdx,activeMode", (float)newCamMode, (float)m_nActiveCam, (float)m_aCams[m_nActiveCam].m_nMode);
     CCam& activeCam             = m_aCams[m_nActiveCam];
     const auto activeCamMode    = activeCam.m_nMode;
 

@@ -2384,6 +2384,19 @@ void BootLog25End(int numActive) {
 }
 // BOOTLOG26 (log only, off by default). See statehash.h.
 static FILE* Cam26File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CAM26", f, init); }
+static bool Cam26In(int& r) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!init) {
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_CAM26_REC"); if (!e || !*e) e = "3224-3227,3357-3362";
+        for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); return in;
+}
+void BootLog26Ra(const char* tag, const void* ra) {
+    FILE* h = Cam26File(); int r = 0; if (!h || !g_recording || !Cam26In(r)) return;
+    std::fprintf(h, "R rec=%d fc=%u rand=%llu %s ra=%p self=%p\n", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, ra, (const void*)&BootLog26Ra);
+    std::fflush(h);
+}
 void BootLog26Cam(const char* tag, const char* names, std::initializer_list<float> v) {
     FILE* h = Cam26File(); if (!h || !g_recording) return;
     static std::vector<std::pair<int, int>> ranges; static bool init = false;

@@ -3,8 +3,15 @@
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
 #define CAM26(tag, names, ...) notsa::rr::BootLog26Cam(tag, names, { __VA_ARGS__ }) // BOOTLOG26 (log only)
+#ifdef _MSC_VER
+#include <intrin.h>
+#define CAM26RA(tag) notsa::rr::BootLog26Ra(tag, _ReturnAddress()) // BOOTLOG27 (log only)
+#else
+#define CAM26RA(tag) notsa::rr::BootLog26Ra(tag, __builtin_return_address(0))
+#endif
 #else
 #define CAM26(...)
+#define CAM26RA(...)
 #endif
 #include <numbers>
 
@@ -1463,6 +1470,7 @@ void CCam::Process() {
     if (m_nMode != MODE_BEHINDCAR && m_nMode != MODE_CAM_ON_A_STRING && m_nMode != MODE_BEHINDBOAT && m_nMode != MODE_1STPERSON && m_nMode != MODE_TWOPLAYER_IN_CAR_AND_SHOOTING) {
         CPostEffects::m_bSpeedFXUserFlagCurrentFrame = false;
     }
+    CAM26("proc.pre", "camIdx,activeIdx,mode,tgtx,tgty,tgtz,orient,frx,fry,frz,srcx,srcy,srcz,fixx,fixy,fixz,entModel,entType,lookVec,fvx,fvy,fvz,justSw", (float)(this - TheCamera.m_aCams.data()), (float)TheCamera.m_nActiveCam, (float)m_nMode, target.x, target.y, target.z, orientation, m_vecFront.x, m_vecFront.y, m_vecFront.z, m_vecSource.x, m_vecSource.y, m_vecSource.z, m_vecCamFixedModeSource.x, m_vecCamFixedModeSource.y, m_vecCamFixedModeSource.z, (float)(m_pCamTargetEntity ? m_pCamTargetEntity->m_nModelIndex : -1), (float)(m_pCamTargetEntity ? (int)m_pCamTargetEntity->GetType() : -1), m_bCamLookingAtVector ? 1.f : 0.f, m_vecCamFixedModeVector.x, m_vecCamFixedModeVector.y, m_vecCamFixedModeVector.z, TheCamera.m_bJust_Switched ? 1.f : 0.f);
     s_firstPersonFlag = false;
 
     switch (m_nMode) {
@@ -1605,6 +1613,7 @@ void CCam::Process() {
         m_nDirectionWasLooking = gCameraDirection;
     }
 
+    CAM26("proc.post", "camIdx,mode,frx,fry,frz,srcx,srcy,srcz,fudx,fudy,fudz,moveLin,trackLin", (float)(this - TheCamera.m_aCams.data()), (float)m_nMode, m_vecFront.x, m_vecFront.y, m_vecFront.z, m_vecSource.x, m_vecSource.y, m_vecSource.z, m_vecTargetCoorsForFudgeInter.x, m_vecTargetCoorsForFudgeInter.y, m_vecTargetCoorsForFudgeInter.z, TheCamera.m_bVecMoveLinearProcessed ? 1.f : 0.f, TheCamera.m_bVecTrackLinearProcessed ? 1.f : 0.f);
     if (TheCamera.m_bFOVLerpProcessed) {
         m_fFOV                         = TheCamera.m_fFOVNew;
         TheCamera.m_bFOVLerpProcessed = false;
@@ -1619,6 +1628,7 @@ void CCam::Process() {
         GetVectorsReadyForRW();
         TheCamera.m_bVecTrackLinearProcessed = false;
     }
+    CAM26("proc.exit", "camIdx,frx,fry,frz,srcx,srcy,srcz,tlx,tly,tlz", (float)(this - TheCamera.m_aCams.data()), m_vecFront.x, m_vecFront.y, m_vecFront.z, m_vecSource.x, m_vecSource.y, m_vecSource.z, TheCamera.m_vecTrackLinear.x, TheCamera.m_vecTrackLinear.y, TheCamera.m_vecTrackLinear.z);
 }
 
 namespace {
@@ -4931,6 +4941,7 @@ void CCam::Process_Fixed(const CVector& target, float orientation, float speedVa
 
         CWorld::pIgnoreEntity = savedIgnoreEntity;
     }
+    CAM26("fix.out", "tgtx,tgty,tgtz,fixx,fixy,fixz,upx,upy,upz,frx,fry,frz,srcx,srcy,srcz,colOn", target.x, target.y, target.z, m_vecCamFixedModeSource.x, m_vecCamFixedModeSource.y, m_vecCamFixedModeSource.z, m_vecCamFixedModeUpOffSet.x, m_vecCamFixedModeUpOffSet.y, m_vecCamFixedModeUpOffSet.z, m_vecFront.x, m_vecFront.y, m_vecFront.z, m_vecSource.x, m_vecSource.y, m_vecSource.z, gAllowScriptedFixedCameraCollision ? 1.f : 0.f);
 }
 
 namespace {

@@ -128,6 +128,9 @@ void BootLog25Begin(bool outside, int walk, int prevWalk, int farList, int nearL
 //! C rows inside the recorded-frame windows: tag + named float values (hex bits / decimal) at the steps of CCam::Process_FollowCar_SA (car.*),
 //! CCam::Process_FollowPed_SA (ped.*) and CCamera::CameraColDetAndReact (col.*); seq = row number within the game frame.
 void BootLog26Cam(const char* tag, const char* names, std::initializer_list<float> v);
+//! BOOTLOG27 (log only): same file / windows as BootLog26Cam; R row = tag + return address ra and the address of this function (self),
+//! so RVA(ra) = ra - self + RVA(notsa::rr::BootLog26Ra) from the exe map.
+void BootLog26Ra(const char* tag, const void* ra);
 void BootLog25Ev(char kind, int id);
 void BootLog25Mid(int walk, int numActive);
 void BootLog25End(int numActive);

@@ -2412,6 +2412,70 @@ void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<flo
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG29 (log only, off by default). See statehash.h.
+static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
+static const CColPoint* s_col29LastCp = nullptr;
+static bool Col29Window(int& r) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!init) {
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_COL29_REC"); if (!e || !*e) e = "5032-5033,5037-5038";
+        for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    if (!Col29File() || !g_recording) return false;
+    r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); return in;
+}
+static bool Col29Kind(const CEntity* e) { return e && (e->GetIsTypePed() || e->GetIsTypeVehicle()); }
+static bool Col29Pair(const CEntity* a, const CEntity* b) { return a && b && ((a->GetIsTypePed() && b->GetIsTypeVehicle()) || (a->GetIsTypeVehicle() && b->GetIsTypePed())); }
+static void Col29F(FILE* h, const char* n, float f) { std::fprintf(h, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(f), (double)f); }
+static void Col29V(FILE* h, const char* n, const CVector& v) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(v.x), std::bit_cast<uint32_t>(v.y), std::bit_cast<uint32_t>(v.z), (double)v.x, (double)v.y, (double)v.z); }
+static void Col29Ent(FILE* h, const char* p, CEntity* e) {
+    if (!e) { std::fprintf(h, " %s=none", p); return; }
+    int id = -1;
+    if (e->GetIsTypePed()) id = (int)GetPedPool()->GetIndex(static_cast<CPed*>(e));
+    else if (e->GetIsTypeVehicle()) id = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(e));
+    std::fprintf(h, " %s=t%d:id%d:m%d:st%d", p, (int)e->GetType(), id, (int)e->GetModelIndex(), e->m_bIsStatic ? 1 : 0);
+    if (e->GetType() == ENTITY_TYPE_PED || e->GetType() == ENTITY_TYPE_VEHICLE || e->GetType() == ENTITY_TYPE_OBJECT) {
+        const auto* ph = static_cast<CPhysical*>(e);
+        std::fprintf(h, ":fk%d:imm%d:dcf%d:inf%d", (int)ph->m_nFakePhysics, ph->IsImmovable() ? 1 : 0, ph->physicalFlags.bDisableCollisionForce ? 1 : 0, ph->physicalFlags.bInfiniteMass ? 1 : 0);
+        std::string n = std::string(p);
+        Col29V(h, (n + ".ms").c_str(), ph->m_vecMoveSpeed); Col29V(h, (n + ".ts").c_str(), ph->m_vecTurnSpeed);
+        Col29F(h, (n + ".mass").c_str(), ph->m_fMass); Col29F(h, (n + ".tmass").c_str(), ph->m_fTurnMass);
+        Col29V(h, (n + ".pos").c_str(), e->GetPosition());
+    }
+}
+static void Col29Cp(FILE* h, const CColPoint* cp) {
+    if (!cp) return;
+    Col29V(h, "cp.pt", cp->m_vecPoint); Col29V(h, "cp.n", cp->m_vecNormal); Col29F(h, "cp.depth", cp->m_fDepth);
+    std::fprintf(h, " cp.surf=%d/%d cp.piece=%d/%d", (int)cp->m_nSurfaceTypeA, (int)cp->m_nSurfaceTypeB, (int)cp->m_nPieceTypeA, (int)cp->m_nPieceTypeB);
+}
+static int Col29Seq() { static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; } return seq++; }
+void BootLog29Pts(CEntity* a, CEntity* b, const CColPoint* cps, int n) {
+    int r = 0; if (!Col29Window(r) || !Col29Pair(a, b)) return;
+    FILE* h = Col29File();
+    std::fprintf(h, "P rec=%d fc=%u seq=%d rand=%llu n=%d", r, (unsigned)CTimer::GetFrameCounter(), Col29Seq(), (unsigned long long)RandCount(), n);
+    Col29Ent(h, "A", a); Col29Ent(h, "B", b); std::fprintf(h, "\n");
+    for (int i = 0; i < n; i++) { std::fprintf(h, "P   i=%d", i); Col29Cp(h, &cps[i]); std::fprintf(h, "\n"); }
+    std::fflush(h);
+}
+static void Col29Row(const Col29Scope& s, const char* io) {
+    int r = 0; Col29Window(r); FILE* h = Col29File();
+    std::fprintf(h, "A rec=%d fc=%u seq=%d rand=%llu %s.%s", r, (unsigned)CTimer::GetFrameCounter(), Col29Seq(), (unsigned long long)RandCount(), s.tag, io);
+    Col29Ent(h, "A", s.a); Col29Ent(h, "B", s.b); Col29Cp(h, s.cp);
+    if (s.f1) Col29F(h, "f1", *s.f1);
+    if (s.f2) Col29F(h, "f2", *s.f2);
+    if (s.v1) Col29V(h, "v1", *s.v1);
+    if (s.v2) Col29V(h, "v2", *s.v2);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+Col29Scope::Col29Scope(const char* tag, CEntity* a, CEntity* b, const CColPoint* cp, const float* f1, const float* f2, const CVector* v1, const CVector* v2)
+    : tag(tag), a(a), b(b), cp(cp), f1(f1), f2(f2), v1(v1), v2(v2), on(false) {
+    int r = 0; if (!Col29Window(r)) return;
+    on = b ? Col29Pair(a, b) : (Col29Kind(a) && cp && cp == s_col29LastCp);
+    if (!on) return;
+    if (b) s_col29LastCp = cp;
+    Col29Row(*this, "in");
+}
+Col29Scope::~Col29Scope() { if (on) Col29Row(*this, "out"); }
 void BootLog26Ra(const char* tag, const void* ra) {
     FILE* h = Cam26File(); int r = 0; if (!h || !g_recording || !Cam26In(r)) return;
     std::fprintf(h, "R rec=%d fc=%u rand=%llu %s ra=%p self=%p\n", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, ra, (const void*)&BootLog26Ra);

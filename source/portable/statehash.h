@@ -21,6 +21,7 @@
 #include <string>
 
 class CBike; class CObject; // BOOTLOG13
+class CEntity; class CColPoint; class CVector;
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
 bool Active();
@@ -135,6 +136,17 @@ void BootLog26Ra(const char* tag, const void* ra);
 //! B rows inside the recorded-frame windows: tag + named float values (hex bits / decimal) at the steps of cBuoyancy::ProcessBuoyancyBoat (bb.*),
 //! CVehicle::ProcessBoatControl (bc.*) and CBoat::ProcessControl (bt.*); seq = row number within the game frame.
 void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<float> v);
+//! BOOTLOG29 (log only, off by default, pure reads). NOTSA_BOOTLOG_COL29=<file> (+ _REC=lo-hi[,lo-hi..], default 5032-5033,5037-5038):
+//! ped x vehicle collision steps inside the recorded-frame windows. P rows = the col points ProcessEntityCollision returned in
+//! CPhysical::ProcessCollisionSectorList; A rows = entry (.in) / exit (.out) of CPhysical::ApplyCollision / ApplySoftCollision (1- and 2-sided),
+//! ApplyCollisionAlt, ApplyFriction (2-sided; the 1-sided one only for the col point logged last): both entities (type, pool index, model,
+//! moveSpeed, turnSpeed, mass, turnMass, static, fakePhysics, flags), the col point and the damage intensities / friction / Alt out speeds.
+void BootLog29Pts(CEntity* a, CEntity* b, const CColPoint* cps, int n);
+struct Col29Scope {
+    const char* tag; CEntity* a; CEntity* b; const CColPoint* cp; const float* f1; const float* f2; const CVector* v1; const CVector* v2; bool on;
+    Col29Scope(const char* tag, CEntity* a, CEntity* b, const CColPoint* cp, const float* f1 = nullptr, const float* f2 = nullptr, const CVector* v1 = nullptr, const CVector* v2 = nullptr);
+    ~Col29Scope();
+};
 void BootLog25Ev(char kind, int id);
 void BootLog25Mid(int walk, int numActive);
 void BootLog25End(int numActive);

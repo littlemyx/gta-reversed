@@ -9,6 +9,13 @@
 #include "Physical.h"
 #include "portable/statehash.h"
 #include "portable/sh20log.h" // SH21 debug logs (NOTSA_STATEHASH only)
+#ifdef NOTSA_STATEHASH
+#define COL29(...) notsa::rr::Col29Scope col29Scope_{ __VA_ARGS__ } // BOOTLOG29 (log only)
+#define COL29PTS(...) notsa::rr::BootLog29Pts(__VA_ARGS__)
+#else
+#define COL29(...)
+#define COL29PTS(...)
+#endif
 #include "CarCtrl.h"
 #include "Glass.h"
 #include "TaskSimpleClimb.h"
@@ -1045,6 +1052,7 @@ bool CPhysical::GetHasCollidedWithAnyObject()
 
 // 0x5435C0
 bool CPhysical::ApplyCollision(CEntity* entity, const CColPoint& colPoint, float& damageIntensity) {
+    COL29("col1", this, entity, &colPoint, &damageIntensity);
     if (physicalFlags.bDisableTurnForce) {
         float fSpeedDotProduct = m_vecMoveSpeed.Dot(colPoint.m_vecNormal);
         if (fSpeedDotProduct < 0.0f)
@@ -1098,6 +1106,7 @@ bool CPhysical::ApplyCollision(CEntity* entity, const CColPoint& colPoint, float
 // 0x543890
 bool CPhysical::ApplySoftCollision(CEntity* entity, const CColPoint& colPoint, float& outDamageIntensity)
 {
+    COL29("soft1", this, entity, &colPoint, &outDamageIntensity);
     if (physicalFlags.bDisableTurnForce)
     {
         ApplyCollision(entity, colPoint, outDamageIntensity);
@@ -1588,6 +1597,7 @@ void CPhysical::ApplyAirResistance()
 // 0x544D50
 bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float& damageIntensity, CVector& outVecMoveSpeed, CVector& outVecTurnSpeed)
 {
+    COL29("alt", this, entity, &colPoint, &damageIntensity, nullptr, &outVecMoveSpeed, &outVecTurnSpeed);
     if (m_pAttachedTo)
     {
         if (m_pAttachedTo->GetIsTypePhysical()
@@ -1817,6 +1827,7 @@ static float ExeMagnitude3(float a, float b, float c); // defined below
 
 bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
 {
+    COL29("fric1", this, nullptr, &colPoint, &fFriction);
     if (physicalFlags.bDisableCollisionForce)
     {
         return false;
@@ -1916,6 +1927,7 @@ static float ExeMagnitude3(float a, float b, float c) {
 // 0x545980: the exe inlines the speed magnitudes as sqrt((a + b) + c) in float, with a per-branch term order (x,z,y in the first, third and fourth branch; z,y,x in the second), and multiplies by a reciprocal in every branch
 bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& colPoint)
 {
+    COL29("fric2", this, entity, &colPoint, &fFriction);
     if (physicalFlags.bDisableTurnForce && entity->physicalFlags.bDisableTurnForce)
     {
         float fThisSpeedDotProduct = DotProduct(&m_vecMoveSpeed, &colPoint.m_vecNormal);
@@ -2742,6 +2754,7 @@ void CPhysical::ApplyFriction()
 // 0x548680
 bool CPhysical::ApplyCollision(CEntity* theEntity, CColPoint& colPoint, float& thisDamageIntensity, float& entityDamageIntensity)
 {
+    COL29("col2", this, theEntity, &colPoint, &thisDamageIntensity, &entityDamageIntensity);
     auto* entity = theEntity->AsPhysical();
     auto* entityObject = entity->AsObject();
     auto* entityVehicle = entity->AsVehicle();
@@ -3486,6 +3499,7 @@ bool CPhysical::ApplyCollision(CEntity* theEntity, CColPoint& colPoint, float& t
 // 0x54A2C0
 bool CPhysical::ApplySoftCollision(CPhysical* physical, CColPoint& colPoint, float& thisDamageIntensity, float& entityDamageIntensity)
 {
+    COL29("soft2", this, physical, &colPoint, &thisDamageIntensity, &entityDamageIntensity);
     auto* entityObject = physical->AsObject();
     auto* entityPed = physical->AsPed();
     auto* entityVehicle = physical->AsVehicle();
@@ -4214,6 +4228,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
                 if (!bCollisionDisabled) // if collision is enabled then
                 {
                     int32 totalColPointsToProcess = ProcessEntityCollision(physicalEntity, &colPoints[0]);
+                    COL29PTS(this, physicalEntity, &colPoints[0], totalColPointsToProcess);
                     if (physicalFlags.bForceHitReturnFalse && !bCollidedEntityCollisionIgnored && totalColPointsToProcess > 0) {
                         return true;
                     }
@@ -4233,6 +4248,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
                 CVector vecTurnSpeed = CVector(0.0f, 0.0f, 0.0f);
 
                 int32 totalColPointsToProcess = ProcessEntityCollision(physicalEntity, &colPoints[0]);
+                COL29PTS(this, physicalEntity, &colPoints[0], totalColPointsToProcess);
                 if (totalColPointsToProcess > 0) {
                     if (GetHasContacted()) {
                         if (totalColPointsToProcess > 0) {
@@ -4370,6 +4386,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
 
                 int32 totalAcceptableColPoints = 0;
                 int32 totalColPointsToProcess = ProcessEntityCollision(physicalEntity, &colPoints[0]);
+                COL29PTS(this, physicalEntity, &colPoints[0], totalColPointsToProcess);
                 if (totalColPointsToProcess <= 0)
                     continue;
 

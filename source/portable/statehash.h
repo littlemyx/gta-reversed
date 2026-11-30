@@ -121,7 +121,6 @@ void BootLog33Hud(const char* tag, int v, const char* script);
 // BOOTLOG34 (log only, off by default): NOTSA_BOOTLOG_LOS34=<file> (+_REC=lo-hi[,..] default 4425-4428; _FROM=x,y,z|* default 645.98,-603.78,14.92; _NEAR=d default 2)
 // L rows = CWorld::ProcessLineOfSight result for lines starting within _NEAR of _FROM (from, to, flags, hit, fraction, dist, col point, entity, ra);
 // I rows = CWeapon::DoBulletImpact entry (firedBy, victim, start, end, hit col point, incrementalHit) in the window
-class CColPoint;
 void BootLog34Los(const CVector& from, const CVector& to, bool hit, const CColPoint& cp, const CEntity* e, float fraction, int flags, const void* ra);
 void BootLog34Impact(const CEntity* firedBy, const CEntity* victim, const CVector& from, const CVector& to, const CColPoint& cp, int incremental, const void* ra);
 // BOOTLOG35 (log only, off by default): NOTSA_BOOTLOG_CAU35=<file> (+_REC=lo-hi[,..] default 7015-7018) = C rows through CAudioEngine::ReportCollision ->

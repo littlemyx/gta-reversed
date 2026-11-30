@@ -1,4 +1,10 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define BUOY28(tag, names, ...) notsa::rr::BootLog28Buoy(tag, names, { __VA_ARGS__ }) // BOOTLOG28 (log only)
+#else
+#define BUOY28(...)
+#endif
 
 #include "Boat.h"
 #include "CarCtrl.h"
@@ -533,6 +539,7 @@ void CBoat::SetModelIndex(uint32 index) {
 
 // 0x6F1770
 void CBoat::ProcessControl() {
+    BUOY28("bt.in", "model,posx,posy,posz,mvx,mvy,mvz,tsx,tsy,tsz,touchW,submerged,inWater,engInWater,lockedXY,buoyConst", (float)m_nModelIndex, GetPosition().x, GetPosition().y, GetPosition().z, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, physicalFlags.bTouchingWater ? 1.f : 0.f, physicalFlags.bSubmergedInWater ? 1.f : 0.f, m_nBoatFlags.bBoatInWater ? 1.f : 0.f, m_nBoatFlags.bBoatEngineInWater ? 1.f : 0.f, m_nBoatFlags.bLockedToXY ? 1.f : 0.f, m_fBuoyancyConstant);
     m_vehicleAudio.Service();
     PruneWakeTrail();
     CVehicle::ProcessDelayedExplosion();
@@ -694,8 +701,10 @@ void CBoat::ProcessControl() {
 
     auto bPostCollision = m_fDamageIntensity > 0.0F && m_vecLastCollisionImpactVelocity.z > 0.1F;
     const auto bHitWall = GetHasHitWall(); // 0x6F1EF9: read BEFORE CPhysical::ProcessControl (which rewrites the flag)
+    BUOY28("bt.pre", "mvx,mvy,mvz,tsx,tsy,tsz,hitWall,postCol", m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, bHitWall ? 1.f : 0.f, bPostCollision ? 1.f : 0.f);
     CPhysical::ProcessControl();
     ProcessBoatControl(m_BoatHandling, &m_PrevVolume, bHitWall, bPostCollision);
+    BUOY28("bt.post", "posx,posy,posz,mvx,mvy,mvz,tsx,tsy,tsz,inWater,submerged", GetPosition().x, GetPosition().y, GetPosition().z, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, m_nBoatFlags.bBoatInWater ? 1.f : 0.f, physicalFlags.bSubmergedInWater ? 1.f : 0.f);
 
     if (m_nModelIndex == MODEL_SKIMMER) { // 0x6F1F5B: the cheat test is only reached for non-skimmers
         // 0x6F1F8F: the speed test compares against the DOUBLE 0.05 (0x859068)

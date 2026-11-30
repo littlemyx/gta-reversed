@@ -2392,6 +2392,26 @@ static bool Cam26In(int& r) {
     }
     r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); return in;
 }
+// BOOTLOG28 (log only, off by default). See statehash.h.
+static FILE* Buoy28File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_BUOY28", f, init); }
+void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<float> v) {
+    FILE* h = Buoy28File(); if (!h || !g_recording) return;
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!init) {
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_BUOY28_REC"); if (!e || !*e) e = "4880-4887";
+        for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    const int r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); if (!in) return;
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "B rec=%d fc=%u seq=%d rand=%llu %s", r, fc, seq++, (unsigned long long)RandCount(), tag);
+    const char* n = names;
+    for (const float f : v) {
+        const char* e = n; while (*e && *e != ',') e++;
+        std::fprintf(h, " %.*s=%08x/%.9g", (int)(e - n), n, std::bit_cast<uint32_t>(f), (double)f);
+        n = *e ? e + 1 : e;
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 void BootLog26Ra(const char* tag, const void* ra) {
     FILE* h = Cam26File(); int r = 0; if (!h || !g_recording || !Cam26In(r)) return;
     std::fprintf(h, "R rec=%d fc=%u rand=%llu %s ra=%p self=%p\n", r, (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, ra, (const void*)&BootLog26Ra);

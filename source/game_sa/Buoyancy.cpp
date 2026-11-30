@@ -1,4 +1,10 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define BUOY28(tag, names, ...) notsa::rr::BootLog28Buoy(tag, names, { __VA_ARGS__ }) // BOOTLOG28 (log only)
+#else
+#define BUOY28(...)
+#endif
 
 #include "Buoyancy.h"
 
@@ -70,6 +76,7 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle* vehicle, float fBuoyancy, CVector*
     PreCalcSetup(vehicle, fBuoyancy);
     float fBoundingHeight = m_vecBoundingMax.z - m_vecBoundingMin.z;
     auto fBoatHeightRatio = 1.0F / (fBoundingHeight * 9.0F);
+    BUOY28("bb.in", "model,posx,posy,posz,rx,ry,rz,fx,fy,fz,ux,uy,uz,water,buoyConst,buoy,minx,miny,minz,maxx,maxy,maxz,offx,offy,offz,initZ,mvx,mvy,mvz,tsx,tsy,tsz,touchW,underW,ratio,timeStep,mass,turnMass", (float)vehicle->GetModelIndex(), entityPosition.x, entityPosition.y, entityPosition.z, m_EntityMatrix.GetRight().x, m_EntityMatrix.GetRight().y, m_EntityMatrix.GetRight().z, m_EntityMatrix.GetForward().x, m_EntityMatrix.GetForward().y, m_EntityMatrix.GetForward().z, m_EntityMatrix.GetUp().x, m_EntityMatrix.GetUp().y, m_EntityMatrix.GetUp().z, m_fWaterLevel, fBuoyancy, m_fBuoyancy, m_vecBoundingMin.x, m_vecBoundingMin.y, m_vecBoundingMin.z, m_vecBoundingMax.x, m_vecBoundingMax.y, m_vecBoundingMax.z, m_vecCenterOffset.x, m_vecCenterOffset.y, m_vecCenterOffset.z, m_vecInitialZPos.z, vehicle->m_vecMoveSpeed.x, vehicle->m_vecMoveSpeed.y, vehicle->m_vecMoveSpeed.z, vehicle->m_vecTurnSpeed.x, vehicle->m_vecTurnSpeed.y, vehicle->m_vecTurnSpeed.z, vehicle->physicalFlags.bTouchingWater ? 1.f : 0.f, bUnderwater ? 1.f : 0.f, fBoatHeightRatio, CTimer::GetTimeStep(), vehicle->m_fMass, vehicle->m_fTurnMass);
 
     // 0x6C30D0: the exe accumulates the sample coordinates (x += offset.x per outer step, y += offset.y per inner step)
     float fAccX = m_vecBoundingMin.x;
@@ -107,6 +114,7 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle* vehicle, float fBuoyancy, CVector*
                 break;
             }
 
+            BUOY28("bb.pt", "ix,iy,x,y,offx,offy,offz,state,nx,ny,nz,volMul", (float)iXMult, (float)iYMult, fCurrentX, fCurrentY, vecCurPoint.x, vecCurPoint.y, vecCurPoint.z, (float)(int)eState, vecWaveNormal.x, vecWaveNormal.y, vecWaveNormal.z, fPointVolMultiplier);
             if (eState == tWaterLevel::COMPLETELY_ABOVE_WATER)
                 continue;
 
@@ -123,6 +131,7 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle* vehicle, float fBuoyancy, CVector*
             fWavePower = std::max(fWavePower, 0.0F);
             fWavePower *= fPointContribution;
             vecBuoyancyForce->z += fWavePower;
+            BUOY28("bb.pf", "ix,iy,sumDist,pointContrib,spx,spy,spz,wavePower,forceZ,immersion,tpx,tpy,tpz,inWater", (float)iXMult, (float)iYMult, fAddedDistToSurface, fPointContribution, vecSpeedAtPoint.x, vecSpeedAtPoint.y, vecSpeedAtPoint.z, fWavePower, vecBuoyancyForce->z, m_fEntityWaterImmersion, m_vecTurnPoint.x, m_vecTurnPoint.y, m_vecTurnPoint.z, m_bInWater ? 1.f : 0.f);
 
             if (!bUnderwater) {
                 auto vecTurnForceAtPoint = vecWaveNormal * fWavePower;
@@ -133,6 +142,7 @@ bool cBuoyancy::ProcessBuoyancyBoat(CVehicle* vehicle, float fBuoyancy, CVector*
     }
 
     m_fEntityWaterImmersion *= fBoatHeightRatio;
+    BUOY28("bb.out", "immersion,tpLx,tpLy,tpLz,tpx,tpy,tpz,forcex,forcey,forcez,inWater,procBoat,tsx,tsy,tsz,mvx,mvy,mvz", m_fEntityWaterImmersion, m_vecTurnPoint.x, m_vecTurnPoint.y, m_vecTurnPoint.z, vecBuoyancyTurnPoint->x, vecBuoyancyTurnPoint->y, vecBuoyancyTurnPoint->z, vecBuoyancyForce->x, vecBuoyancyForce->y, vecBuoyancyForce->z, m_bInWater ? 1.f : 0.f, m_bProcessingBoat ? 1.f : 0.f, vehicle->m_vecTurnSpeed.x, vehicle->m_vecTurnSpeed.y, vehicle->m_vecTurnSpeed.z, vehicle->m_vecMoveSpeed.x, vehicle->m_vecMoveSpeed.y, vehicle->m_vecMoveSpeed.z);
     *vecBuoyancyTurnPoint = m_EntityMatrix.TransformVector(m_vecTurnPoint);
 
     if (m_bProcessingBoat)

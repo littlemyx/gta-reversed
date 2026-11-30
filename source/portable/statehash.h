@@ -131,6 +131,10 @@ void BootLog26Cam(const char* tag, const char* names, std::initializer_list<floa
 //! BOOTLOG27 (log only): same file / windows as BootLog26Cam; R row = tag + return address ra and the address of this function (self),
 //! so RVA(ra) = ra - self + RVA(notsa::rr::BootLog26Ra) from the exe map.
 void BootLog26Ra(const char* tag, const void* ra);
+//! BOOTLOG28 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_BUOY28=<file> (+ _REC=lo-hi[,lo-hi..], default 4880-4887):
+//! B rows inside the recorded-frame windows: tag + named float values (hex bits / decimal) at the steps of cBuoyancy::ProcessBuoyancyBoat (bb.*),
+//! CVehicle::ProcessBoatControl (bc.*) and CBoat::ProcessControl (bt.*); seq = row number within the game frame.
+void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<float> v);
 void BootLog25Ev(char kind, int id);
 void BootLog25Mid(int walk, int numActive);
 void BootLog25End(int numActive);

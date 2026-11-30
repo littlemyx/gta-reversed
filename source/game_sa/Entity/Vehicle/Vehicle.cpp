@@ -7,6 +7,12 @@
 #include "StdInc.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#define BUOY28(tag, names, ...) notsa::rr::BootLog28Buoy(tag, names, { __VA_ARGS__ }) // BOOTLOG28 (log only)
+#else
+#define BUOY28(...)
+#endif
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
 #endif
 
 #include <optional>
@@ -5139,6 +5145,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
     CVector vecBuoyancyTurnPoint{};
     CVector vecBuoyancyForce{};
     if (!mod_Buoyancy.ProcessBuoyancyBoat(this, m_fBuoyancyConstant, &vecBuoyancyTurnPoint, &vecBuoyancyForce, bCollidedWithWorld)) {
+    BUOY28("bc.fail", "model,mvx,mvy,mvz", (float)m_nModelIndex, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z);
         physicalFlags.bSubmergedInWater = false;
         if (IsSubBoat()) {
             AsBoat()->m_nBoatFlags.bBoatInWater = false;
@@ -5146,6 +5153,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         return;
     }
 
+    BUOY28("bc.in", "model,forcex,forcey,forcez,tpx,tpy,tpz,immersion,mvx,mvy,mvz,tsx,tsy,tsz,lastImm,hitWall,postCol", (float)m_nModelIndex, vecBuoyancyForce.x, vecBuoyancyForce.y, vecBuoyancyForce.z, vecBuoyancyTurnPoint.x, vecBuoyancyTurnPoint.y, vecBuoyancyTurnPoint.z, mod_Buoyancy.m_fEntityWaterImmersion, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, *fLastWaterImmersionDepth, bCollidedWithWorld ? 1.f : 0.f, bPostCollision ? 1.f : 0.f);
     bool bOnWater = false;
     // 0x6DBD84: `fcomp; test ah,5; jp` - >= and NaN; the product ts*mass*0.0008f stays unrounded on the x87 stack
     if (!((x87d)CTimer::GetTimeStep() * m_fMass * 0.0008F < vecBuoyancyForce.z)) {
@@ -5191,11 +5199,13 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
     ) {
         vecUsedBuoyancyForce *= 0.03F;
     }
+    BUOY28("bc.mf0", "usedx,usedy,usedz,mvx,mvy,mvz,tsx,tsy,tsz,submerged", vecUsedBuoyancyForce.x, vecUsedBuoyancyForce.y, vecUsedBuoyancyForce.z, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, physicalFlags.bSubmergedInWater ? 1.f : 0.f);
     CPhysical::ApplyMoveForce(vecUsedBuoyancyForce);
 
     if (bCollidedWithWorld) {
         CPhysical::ApplyTurnForce(vecBuoyancyForce * 0.4F, vecBuoyancyTurnPoint);
     }
+    BUOY28("bc.mf1", "mvx,mvy,mvz,tsx,tsy,tsz", m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z);
 
     // 0x6DC00B
     if (m_nModelIndex == MODEL_SKIMMER) {
@@ -5464,6 +5474,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
     else if (IsAutomobile()) {
         this->AsAutomobile()->m_fDoomHorizontalRotation = vecBuoyancyForce.Magnitude();
     }
+    BUOY28("bc.end", "mvx,mvy,mvz,tsx,tsy,tsz,lastImm,submerged", m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, *fLastWaterImmersionDepth, physicalFlags.bSubmergedInWater ? 1.f : 0.f);
 }
 
 // 0x59C890 - the original evaluation order; the sum stays in the FPU registers (extended precision)

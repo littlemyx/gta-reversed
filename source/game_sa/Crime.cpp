@@ -55,7 +55,9 @@ void CCrime::ReportCrime(eCrimeType crimeType, CEntity* pVictim, CPed* pCommited
     const auto plyrWanted = FindPlayerPed()->GetPlayerWanted();
     if (plyrWanted->m_Multiplier >= 0.0f) {
         const auto  comittedByPos = pCommitedby->GetPosition();
-        const auto  victimId      = (uint32)(uintptr_t)pVictim;
+        // The exe passes the victim pointer itself (edi @0x5321B4 / 0x5321DB). NOTSA_PTR_ID32 like CEventDamage::ReportCriminalEvent & co., so the
+        // CWanted::AddCrimeToQ duplicate check matches the same victim from both callers (under NOTSA_STATEHASH the raw pointer and the stable id differ)
+        const auto  victimId      = NOTSA_PTR_ID32(pVictim);
         if (CWanted::WorkOutPolicePresence(comittedByPos, FindImmediateDetectionRange(crimeType))
             || (notsa::contains({CRIME_DAMAGE_CAR, CRIME_DAMAGE_COP_CAR, CRIME_SET_PED_ON_FIRE, CRIME_SET_COP_PED_ON_FIRE}, crimeType) && CLocalisation::GermanGame())
         ) {

@@ -162,6 +162,12 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 // BOOTLOG42 (log only, off by default): NOTSA_BOOTLOG_FXCULL42=<file> (+_REC=lo-hi[,lo-hi] recorded frames, default 0-0; _SYS=name[,name] fx system names, default all) =
 // one F row per FxSystem_c::Update cull test: name, play / kill status, playMode, cullDist, camera distance (new and previous), camera frame pos, system pos (parent * local),
 // parent pointer + pos, local pos, IsVisible result (-1 = not evaluated: playMode 0 or out of cullDist), culled, prevCulled (before the update)
+// BOOTLOG43 (log only, off by default): NOTSA_BOOTLOG_OBJ43=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOT=object pool index, default -1 = all objects) = O rows:
+// tag (create = after the script's CREATE_OBJECT, world = CWorld::Process entry, pcol.pre/.post = CPhysical::ProcessCollision, ats.pre/.post = CPhysical::ApplyTurnSpeed),
+// static / waiting-for-collision / in moving list / safe position flags, anim association count, move / turn speed, the matrix (rz = right.z, fx = forward.x)
+void BootLog43Obj(const char* tag, const CEntity* e);
+void BootLog43World();
+struct Obj43Scope { const char* tag; const CEntity* e; Obj43Scope(const char* t, const CEntity* ent); ~Obj43Scope(); };
 bool BootLog42On(const char* sysName);
 void BootLog42Row(const char* sysName, const void* sys, int playStatus, int killStatus, int playMode, float cullDist, float camDist, float prevCamDist, const float* camPos, const float* matPos,
                   const void* parent, const float* parentPos, const float* localPos, int vis, int culled, int prevCulled);

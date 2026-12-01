@@ -344,6 +344,9 @@ void CPhysical::ProcessCollision() {
     PHY31("p.col");
     ZoneScoped;
     SH21_SCOPE(this, "CPhysical::ProcessCollision");
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Obj43Scope obj43("pcol", this); // BOOTLOG43 (log only): pre row now, post row at every return
+#endif
 
     auto* vehicle    = AsVehicle();
     auto* automobile = AsAutomobile();
@@ -893,6 +896,9 @@ void CPhysical::ApplyTurnSpeed()
 {
     PHY31("p.ats");
     SH21_Z(this, "ApplyTurnSpeed", 0);
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Obj43Scope obj43("ats", this); // BOOTLOG43 (log only)
+#endif
     if (physicalFlags.bDontApplySpeed) {
         ResetTurnSpeed();
     }

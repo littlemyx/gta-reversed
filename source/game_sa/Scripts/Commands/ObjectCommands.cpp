@@ -8,6 +8,7 @@
 #include "Fx.h"
 #include "PointLights.h"
 #include "CommandParser/Parser.hpp"
+#include "portable/statehash.h"
 
 using namespace notsa;
 using namespace notsa::script;
@@ -39,6 +40,9 @@ CObject& CreateObject(CRunningScript& S, script::Model model, CVector posn) {
     if (S.m_UsesMissionCleanup) {
         CTheScripts::MissionCleanUp.AddEntityToList(*object);
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog43Obj("create", object); // BOOTLOG43 (log only)
+#endif
     return *object;
 }
 

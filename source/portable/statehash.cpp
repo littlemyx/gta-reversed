@@ -2737,6 +2737,36 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
     if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG43 (log only, off by default). See statehash.h.
+static FILE* Obj43File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OBJ43", f, init); }
+static int Obj43Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_OBJ43_SLOT"); return e && *e ? std::atoi(e) : -1; }(); return s; }
+static bool Obj43Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Obj43File() && Boot34In("NOTSA_BOOTLOG_OBJ43_REC", "0-0", ranges, init); }
+static bool Obj43On(const CEntity* e) {
+    if (!e || !e->GetIsTypeObject() || !Obj43Frame()) return false;
+    const int s = Obj43Slot();
+    return s < 0 || (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e))) == s;
+}
+static void Obj43Row(const char* tag, const CEntity* e) {
+    FILE* h = Obj43File();
+    auto* o = static_cast<const CObject*>(e);
+    int nAssoc = -1;
+    if (o->m_pRwObject && RwObjectGetType(o->m_pRwObject) == rpCLUMP) nAssoc = (int)RpAnimBlendClumpGetNumAssociations(o->m_pRwClump);
+    std::fprintf(h, "O rec=%d fc=%u %s slot=%d model=%d static=%d waitCol=%d moving=%d safe=%d nAssoc=%d dontApplySpeed=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag,
+        (int)GetObjectPool()->GetIndex(const_cast<CObject*>(o)), (int)o->m_nModelIndex, (int)o->m_bIsStatic, (int)o->m_bIsStaticWaitingForCollision, o->m_pMovingList ? 1 : 0, (int)o->m_bIsInSafePosition,
+        nAssoc, (int)o->physicalFlags.bDontApplySpeed);
+    Boot30V(h, "move", o->m_vecMoveSpeed); Boot30V(h, "turn", o->m_vecTurnSpeed);
+    if (o->m_matrix) { Boot30F(h, "rz", o->m_matrix->GetRight().z); Boot30F(h, "fx", o->m_matrix->GetForward().x); Boot37M(h, "m", *o->m_matrix); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog43Obj(const char* tag, const CEntity* e) { if (Obj43On(e)) Obj43Row(tag, e); }
+void BootLog43World() {
+    if (!Obj43Frame()) return;
+    const int s = Obj43Slot();
+    if (s >= 0) { if (s < (int)GetObjectPool()->GetSize()) if (CObject* o = GetObjectPool()->GetAt(s)) Obj43Row("world", o); return; }
+    for (auto& o : GetObjectPool()->GetAllValid()) Obj43Row("world", &o);
+}
+Obj43Scope::Obj43Scope(const char* t, const CEntity* ent) : tag(t), e(Obj43On(ent) ? ent : nullptr) { if (e) { char b[24]; std::snprintf(b, sizeof b, "%s.pre", tag); Obj43Row(b, e); } }
+Obj43Scope::~Obj43Scope() { if (e) { char b[24]; std::snprintf(b, sizeof b, "%s.post", tag); Obj43Row(b, e); } }
 // BOOTLOG42 (log only, off by default). See statehash.h.
 static FILE* Fx42File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FXCULL42", f, init); }
 bool BootLog42On(const char* sysName) {

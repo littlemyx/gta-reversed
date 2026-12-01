@@ -771,6 +771,7 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
 
 #ifdef NOTSA_STATEHASH
     const bool log38 = IsSkinned && notsa::rr::BootLog38On(fd->BoneTag); // BOOTLOG38 (log only)
+    const bool log39 = notsa::rr::BootLog39On(fd->BoneTag); // BOOTLOG39 (log only)
     int i38 = 0;
 #endif
     for (auto it = c->BlendNodeArrays; *it; ++*it, it++) { // NOTE: Increments NodeArray pointer too!
@@ -784,6 +785,10 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
 
         CVector t;
         CQuaternion q;
+#ifdef NOTSA_STATEHASH
+        const float rem39 = node->m_KFRemainingTime; // BOOTLOG39 (log only): before I_Update
+        const int   kf39  = node->m_KFCurr;
+#endif
         const auto looped = node->I_Update<IsCompressed>(t, q, partialScale); // 0x4D06C0 / 0x4D08D0
 
         if constexpr (NeedsRemoveQuatFlips<IsCompressed, IsSkinned, ExtractVelocity, Extract3DVelocity>{}) {
@@ -797,6 +802,14 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
             const float blend38 = (float)AnimBlendNodeX87::BlendAmountExt(assoc, partialScale);
             const float t38     = blend38 > 0.0f ? (float)node->GetTimeRemainingProgress<IsCompressed>() : 0.0f;
             notsa::rr::BootLog38Node(fd->BoneTag, i38, (int)assoc->m_AnimId, blend38, node->m_Theta, node->m_InvSinTheta, t38, node->m_KFCurr, node->m_KFPrev, &q.x, &nextQ.x);
+        }
+        if (log39 && node->m_KFCurr >= 0) {
+            const auto kf39p = node->GetSeq()->GetKeyFrame<IsCompressed>(node->m_KFCurr);
+            float dt39; int dtRaw39 = 0;
+            if constexpr (IsCompressed) { dtRaw39 = AnimBlendNodeX87::CompressedDeltaTimeRaw(kf39p); dt39 = (float)AnimBlendNodeX87::CompressedDeltaTime(kf39p); }
+            else { dt39 = kf39p->DeltaTime; }
+            const float t39 = (float)node->GetTimeRemainingProgress<IsCompressed>(); // as I_Update spills it
+            notsa::rr::BootLog39Node(fd->BoneTag, i38, (int)assoc->m_AnimId, IsCompressed ? 1 : 0, rem39, kf39, node->m_KFRemainingTime, node->m_KFCurr, node->m_KFPrev, dt39, dtRaw39, t39);
         }
         i38++;
 #endif
@@ -990,6 +1003,7 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     SH27_UPD(clump, timeStep, isOnScreen);
 #ifdef NOTSA_STATEHASH
     notsa::rr::g_Hand38Clump = clump; // BOOTLOG38 (log only): the clump whose frames FrameUpdateCallBackT updates
+    const bool log39 = notsa::rr::BootLog39ClumpOn(clump); // BOOTLOG39 (log only)
 #endif
     const auto bd = RpAnimBlendClumpGetData(clump);
 
@@ -1042,6 +1056,14 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
         }
         a->m_TimeStep = step * timeStep;
     });
+#ifdef NOTSA_STATEHASH
+    if (log39) { // BOOTLOG39 (log only)
+        int i39 = 0;
+        RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
+            notsa::rr::BootLog39Assoc("step", i39++, (int)a->m_AnimId, (int)a->m_Flags, a->IsPlaying() ? 1 : 0, a->m_BlendAmount, a->m_BlendDelta, a->m_Speed, a->m_TimeStep, a->m_CurrentTime, timeStep, totalTime, totalBlendAmnt);
+        });
+    }
+#endif
 
     // Multiplier for `UpdateTime` below (Unused in the function, but kept for reference)
     const auto animTimeMult = totalTime == 0.f
@@ -1081,6 +1103,14 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
         a->UpdateTime(timeStep, animTimeMult);
     });
+#ifdef NOTSA_STATEHASH
+    if (log39) { // BOOTLOG39 (log only)
+        int i39 = 0;
+        RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
+            notsa::rr::BootLog39Assoc("time", i39++, (int)a->m_AnimId, (int)a->m_Flags, a->IsPlaying() ? 1 : 0, a->m_BlendAmount, a->m_BlendDelta, a->m_Speed, a->m_TimeStep, a->m_CurrentTime, timeStep, totalTime, totalBlendAmnt);
+        });
+    }
+#endif
     
     // 0x4D3764
     RwFrameUpdateObjects(RpClumpGetFrame(clump));

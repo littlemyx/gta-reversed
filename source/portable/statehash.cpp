@@ -2650,6 +2650,49 @@ void BootLog38Mat(const CEntity* ped, const void* hierarchy) {
     }
     std::fflush(h);
 }
+// BOOTLOG39 (log only, off by default). See statehash.h.
+static FILE* Anim39File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ANIM39", f, init); }
+struct Anim39Cfg { int ped = 47; std::vector<int> bones; };
+static const Anim39Cfg& Anim39Config() {
+    static const Anim39Cfg c = [] {
+        Anim39Cfg x;
+        if (const char* s = std::getenv("NOTSA_BOOTLOG_ANIM39_PED"); s && *s) x.ped = std::atoi(s);
+        const char* b = std::getenv("NOTSA_BOOTLOG_ANIM39_BONES"); if (!b || !*b) b = "24,34";
+        for (const char* p = b; *p;) { x.bones.push_back(std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; }
+        return x;
+    }();
+    return c;
+}
+static const void* g_anim39Clump = nullptr;
+bool BootLog39ClumpOn(const void* clump) {
+    g_anim39Clump = nullptr;
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!clump || !g_recording || !Anim39File() || !Boot34In("NOTSA_BOOTLOG_ANIM39_REC", "4931-4940", ranges, init)) return false;
+    const int pi = Anim39Config().ped;
+    CPed* ped = pi >= 0 && pi < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(pi) : nullptr;
+    if (!ped || (const void*)ped->GetRpClump() != clump) return false;
+    g_anim39Clump = clump;
+    return true;
+}
+void BootLog39Assoc(const char* tag, int i, int animId, int flags, int playing, float blend, float blendDelta, float speed, float assocStep, float curTime, float timeStep, float totalTime, float totalBlend) {
+    FILE* h = Anim39File(); if (!h) return;
+    std::fprintf(h, "A rec=%d fc=%u ped=%d %s i=%d anim=%d flags=%04x playing=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Anim39Config().ped, tag, i, animId, flags & 0xffff, playing);
+    Boot30F(h, "blend", blend); Boot30F(h, "blendDelta", blendDelta); Boot30F(h, "speed", speed); Boot30F(h, "timeStep", assocStep); Boot30F(h, "currentTime", curTime);
+    Boot30F(h, "clump.timeStep", timeStep); Boot30F(h, "totalTime", totalTime); Boot30F(h, "totalBlend", totalBlend);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+bool BootLog39On(uint32_t boneTag) {
+    if (!g_anim39Clump || g_anim39Clump != g_Hand38Clump) return false; // g_Hand38Clump = the clump RpAnimBlendClumpUpdateAnimations is updating
+    const auto& b = Anim39Config().bones;
+    return std::find(b.begin(), b.end(), -1) != b.end() || std::find(b.begin(), b.end(), (int)boneTag) != b.end();
+}
+void BootLog39Node(uint32_t boneTag, int i, int animId, int compressed, float remPre, int kfPre, float remPost, int kfCurr, int kfPrev, float kfDt, int kfDtRaw, float t) {
+    FILE* h = Anim39File(); if (!h) return;
+    std::fprintf(h, "K rec=%d fc=%u ped=%d bone=%u i=%d anim=%d compressed=%d kf.pre=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Anim39Config().ped, boneTag, i, animId, compressed, kfPre);
+    Boot30F(h, "rem.pre", remPre); std::fprintf(h, " kf=%d/%d", kfCurr, kfPrev); Boot30F(h, "rem", remPost); Boot30F(h, "kf.dt", kfDt);
+    if (compressed) std::fprintf(h, " kf.dtRaw=%d", kfDtRaw);
+    Boot30F(h, "t", t); std::fprintf(h, "\n"); std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

@@ -143,6 +143,14 @@ bool BootLog38On(uint32_t boneTag);
 void BootLog38Node(uint32_t boneTag, int i, int animId, float blend, float theta, float invSin, float t, int kfCurr, int kfPrev, const float* q, const float* nextQ);
 void BootLog38Q(uint32_t boneTag, const char* tag, const float* q);
 void BootLog38Mat(const CEntity* ped, const void* hierarchy);
+// BOOTLOG39 (log only, off by default): NOTSA_BOOTLOG_ANIM39=<file> (+_REC default 4931-4940, _PED default 47, _BONES default 24,34, -1 = all) = animation timing of that ped:
+// A rows per association in RpAnimBlendClumpUpdateAnimations (tag step = after the timesteps are set, tag time = after UpdateTime): anim, flags, playing, blend, blendDelta,
+// speed, timeStep (assoc m_TimeStep), currentTime, clump timeStep, totalTime, totalBlend; K rows per node of the bones in FrameUpdateCallBackT: kfRemainingTime and kf index
+// before I_Update, after it kfRemainingTime, kf curr / prev, the current keyframe's DeltaTime (raw int16 too if compressed) and the interpolation t (as the game spills it)
+bool BootLog39ClumpOn(const void* clump);
+void BootLog39Assoc(const char* tag, int i, int animId, int flags, int playing, float blend, float blendDelta, float speed, float assocStep, float curTime, float timeStep, float totalTime, float totalBlend);
+bool BootLog39On(uint32_t boneTag);
+void BootLog39Node(uint32_t boneTag, int i, int animId, int compressed, float remPre, int kfPre, float remPost, int kfCurr, int kfPrev, float kfDt, int kfDtRaw, float t);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),

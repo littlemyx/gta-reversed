@@ -127,7 +127,8 @@ public:
             uint32 m_bUseMaxspLimit : 1;
             uint32 m_bLowRider : 1;
             uint32 m_bStreetRacer : 1;
-            uint32 m_bSwingingChassis : 1;
+            uint32 : 1;                        // 0x08000000 unused
+            uint32 m_bSwingingChassis : 1;     // 0x10000000 (VEHICLE_HANDLING_SWINGING_CHASSIS, exe 0x6B0F3B)
         };
     };
     float              m_fSeatOffsetDistance; // // ped seat position offset towards centre of car

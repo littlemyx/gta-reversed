@@ -299,7 +299,7 @@ CAutomobile::CAutomobile(int32 modelIndex, eVehicleCreatedBy createdBy, bool set
 
     // 0x6B0F3B
     // Deal with swinging chassis
-    if (m_pHandlingData->m_bSwingingChassis) {
+    if (handlingFlags.bSwingingChassis) { // exe tests the vehicle's copy: [this+0x38C] & 0x10000000
         const auto GetAngleMult = [modelIndex] {
             switch (modelIndex) {
             case MODEL_COPCARVG:

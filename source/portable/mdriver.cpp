@@ -151,7 +151,11 @@ double Eval(const std::string& expr) {
 bool Cmp(double v, const std::string& op, double r) {
     return op == "==" ? v == r : op == "!=" ? v != r : op == ">" ? v > r : op == "<" ? v < r : op == ">=" ? v >= r : v <= r;
 }
+static int g_exactZRec = -1; // RECPLAY: the g_exactZ value last written to the parity input file (-1 = none yet)
 void Emit(const std::string& cmd) { // run an action through the replay path and record it
+    if (notsa::parity::Recording() && (!cmd.compare(0, 7, "mdwveh:") || !cmd.compare(0, 7, "mdwped:") || !cmd.compare(0, 9, "mdwother:")) && (int)g_exactZ != g_exactZRec) { // RECPLAY: CR58 exactz is driver state the warp handler reads; the replay has no driver (m129 KICKSTART rec != play from 4062: the car landed on the ground probe, z 1052.2, not at the stage's z 1055.6)
+        g_exactZRec = g_exactZ; notsa::parity::RecCmd(g_exactZ ? "mdexactz:1" : "mdexactz:0");
+    }
     notsa::parity::RecCmd(cmd); // PARITY input file (no-op unless NOTSA_PARITY_REC)
     if (g_out) { std::fprintf(g_out, "at:%llu\ncmd:%s\n# rec=%d gf=%u\n", (unsigned long long)g_clock, cmd.c_str(), notsa::rr::LoadLogRecFrame(), (unsigned)notsa::rr::LoadLogFrameCounter()); std::fflush(g_out); } // `# rec=` (no colon: the injector skips it) = recorded frame / CTimer frame the action ran in
     char name[32]{}; std::sscanf(cmd.c_str(), "%31[^:]", name);
@@ -2494,6 +2498,7 @@ void SetCmdRunner(void (*fn)(const std::string&)) { g_run = fn; }
 bool Cmd(const char* name, const std::string& args) {
     if (std::strncmp(name, "md", 2)) return false;
     auto* ped = Cj();
+    if (!std::strcmp(name, "mdexactz")) { g_exactZ = std::atoi(args.c_str()) != 0; return true; } // RECPLAY: the CR58 exactz state for the next warps (Emit records it when it changes)
     if (!std::strcmp(name, "mdgod")) { if (ped) { ped->physicalFlags.bInvulnerable = true; if (ped->bInVehicle && ped->m_pVehicle) ped->m_pVehicle->physicalFlags.bInvulnerable = true; } return true; } // RECPLAY: CR4 god mode as a command (TickGeneric emits it when CJ or his car is not yet invulnerable)
     if (!std::strcmp(name, "mdkillped")) { if (auto* k = CPools::GetPed(std::atoi(args.c_str()))) { if (std::getenv("NOTSA_MDRIVER_PLOG")) notsa::standalone::Fixups::Log("[mdplog] kill h=%s type=%d model=%d hp=%.0f pos=%.0f,%.0f wanted=%d\n", args.c_str(), (int)k->m_nPedType, (int)k->m_nModelIndex, k->m_fHealth, k->GetPosition().x, k->GetPosition().y, (int)FindPlayerWanted()->m_WantedLevel); if (ped) CWeapon::GenerateDamageEvent(k, ped, k->physicalFlags.bBulletProof && !std::getenv("NOTSA_MDRIVER_NOMELEEKILL") ? WEAPON_UNARMED : WEAPON_PISTOL, 1000, PED_PIECE_TORSO, 0); /* CR59 (109 LOS DESPERADOS: the last wave has SET_CHAR_PROOFS bullet proof, a pistol hit does nothing: a bullet proof ped is killed by a melee hit) */ /* CR13: no forced health 0 / PEDSTATE_DEAD fallback: TS shootDead has none, the ped dies through its death task over the next frames */ } return true; }
     if (!std::strcmp(name, "mdhurt")) { int h = 0, hp = 0; std::sscanf(args.c_str(), "%d:%d", &h, &hp); if (auto* k = CPools::GetPed(h)) { if (k->m_fHealth > (float)hp) k->m_fHealth = (float)hp; notsa::standalone::Fixups::Log("[mdriver] mdhurt ped %d health -> %d type %d model %d", h, hp, (int)k->m_nPedType, (int)k->m_nModelIndex); } return true; } // CR35

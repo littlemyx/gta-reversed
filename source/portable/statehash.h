@@ -154,6 +154,11 @@ void BootLog39Node(uint32_t boneTag, int i, int animId, int compressed, float re
 // BOOTLOG40 (log only, off by default): NOTSA_BOOTLOG_CACHE40=<file> (+_REC default 0-4939; boot, before the recording starts, is always logged) = CAnimManager::UncompressAnimation
 // cache rows: U = a new uncompress (ms_AnimCache.Insert), E = an eviction (the cache tail's RemoveUncompressedData): hierarchy index, anim block, hash, running counts, caller
 void BootLog40Cache(const char* tag, int hierIdx, int block, uint32_t hash, const void* ra);
+// BOOTLOG41 (log only, off by default): NOTSA_BOOTLOG_DRAG41=<file> (+_FC=lo-hi boot frame counter, default 0-0 = off; _SLOT=vehicle pool index, default -1 = all) = rail / simple car dragging:
+// C row = CCarCtrl::UpdateCarOnRails' CalcCurvePoint (start, end, startDir, endDir, time, traversalTimeInMS, result pos and speed),
+// D row = CCarCtrl::DragCarToPoint: pos argument, len, front x/y, ProcessLineSphere hit (+ colPoint, depth), rear x/y, center x/y/z, new pos
+void BootLog41Curve(const CEntity* veh, const CVector& start, const CVector& end, const CVector& startDir, const CVector& endDir, float time, int traversalMs, const CVector& pos, const CVector& speed);
+void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float frontX, float frontY, int hit, const CVector& colPt, float depth, float rearX, float rearY, float centerX, float centerY, float centerZ);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),

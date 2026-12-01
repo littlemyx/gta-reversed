@@ -1199,6 +1199,9 @@ void CCarCtrl::DragCarToPoint(CVehicle* vehicle, CVector* pos) {
 
     // The point (on the line from the front wheels, to the target) where the rear wheels have to be
     float rearX, rearY;
+#ifdef NOTSA_STATEHASH
+    int hit41 = 0; CVector colPt41{}; float depth41 = 0.0f; // BOOTLOG41 (log only)
+#endif
     {
         const auto fwdX15 = (x87d)fwd.x * 1.5f;
         const auto fwdY15 = (float)((x87d)fwd.y * 1.5f);
@@ -1212,6 +1215,9 @@ void CCarCtrl::DragCarToPoint(CVehicle* vehicle, CVector* pos) {
         if (CCollision::ProcessLineSphere(line, sphere, colPoint, depth)) { // 0x412AA0
             rearX = colPoint.m_vecPoint.x;
             rearY = colPoint.m_vecPoint.y;
+#ifdef NOTSA_STATEHASH
+            hit41 = 1; colPt41 = colPoint.m_vecPoint; // BOOTLOG41 (log only)
+#endif
         } else {
             // x87: kept in extended precision
             const auto dy    = (x87d)targetY - frontY;
@@ -1220,6 +1226,9 @@ void CCarCtrl::DragCarToPoint(CVehicle* vehicle, CVector* pos) {
             rearX = (float)(((x87d)frontX - targetX) * ratio + targetX);
             rearY = (float)(((x87d)frontY - targetY) * ratio + targetY);
         }
+#ifdef NOTSA_STATEHASH
+        depth41 = depth; // BOOTLOG41 (log only)
+#endif
     }
 
     // Height of the wheels over the ground (the Z of the front is the base of the rear's as well)
@@ -1289,6 +1298,9 @@ void CCarCtrl::DragCarToPoint(CVehicle* vehicle, CVector* pos) {
     vehicle->UpdateLightingFromStoredPolys(); // 0x6D0CC0
 
     vehicle->GetPosition() = CVector{ centerX, centerY, posZ };
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog41Drag(vehicle, *pos, len, frontX, frontY, hit41, colPt41, depth41, rearX, rearY, centerX, centerY, centerZ); // BOOTLOG41 (log only): m = the matrix after the update
+#endif
 
     // Steer into the direction we turned to
     const auto steerCross = CrossProductOriginal(mat.GetForward(), oldFwd); // 0x59C730
@@ -7943,6 +7955,9 @@ void CCarCtrl::UpdateCarOnRails(CVehicle* vehicle) {
 
     CVector pos, speed;
     CCurves::CalcCurvePoint(start, end, startDir, endDir, time, (int32)ap.m_nSpeedScaleFactor, pos, speed); // 0x43C900
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog41Curve(vehicle, start, end, startDir, endDir, time, (int32)ap.m_nSpeedScaleFactor, pos, speed); // BOOTLOG41 (log only)
+#endif
     pos.z = 15.0f;
     DragCarToPoint(vehicle, &pos); // 0x42EC90
 

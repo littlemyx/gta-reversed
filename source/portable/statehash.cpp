@@ -2704,6 +2704,39 @@ void BootLog40Cache(const char* tag, int hierIdx, int block, uint32_t hash, cons
         hierIdx, block, hash, nU, nE, ra, (const void*)&BootLog26Ra);
     std::fflush(h);
 }
+// BOOTLOG41 (log only, off by default). See statehash.h.
+static FILE* Drag41File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_DRAG41", f, init); }
+static bool Drag41On(const CEntity* veh) {
+    static int lo = 0, hi = -1, slot = -1; static bool init = false;
+    if (!init) {
+        init = true;
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_DRAG41_FC"); e && *e) std::sscanf(e, "%d-%d", &lo, &hi);
+        if (const char* e = std::getenv("NOTSA_BOOTLOG_DRAG41_SLOT"); e && *e) slot = std::atoi(e);
+    }
+    if (!veh || !Drag41File() || !veh->GetIsTypeVehicle()) return false;
+    const int fc = (int)CTimer::GetFrameCounter();
+    if (fc < lo || fc > hi) return false;
+    return slot < 0 || (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(veh))) == slot;
+}
+static void Drag41Head(FILE* h, const char* tag, const CEntity* veh) {
+    std::fprintf(h, "%s rec=%d fc=%u slot=%d model=%d status=%d", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(veh))), (int)veh->GetModelIndex(), (int)veh->GetStatus());
+}
+void BootLog41Curve(const CEntity* veh, const CVector& start, const CVector& end, const CVector& startDir, const CVector& endDir, float time, int traversalMs, const CVector& pos, const CVector& speed) {
+    if (!Drag41On(veh)) return;
+    FILE* h = Drag41File(); Drag41Head(h, "C", veh);
+    Boot30V(h, "start", start); Boot30V(h, "end", end); Boot30V(h, "startDir", startDir); Boot30V(h, "endDir", endDir); Boot30F(h, "time", time);
+    std::fprintf(h, " traversalMs=%d", traversalMs); Boot30V(h, "pos", pos); Boot30V(h, "speed", speed);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float frontX, float frontY, int hit, const CVector& colPt, float depth, float rearX, float rearY, float centerX, float centerY, float centerZ) {
+    if (!Drag41On(veh)) return;
+    FILE* h = Drag41File(); Drag41Head(h, "D", veh);
+    Boot30V(h, "target", target); Boot30F(h, "len", len); Boot30F(h, "frontX", frontX); Boot30F(h, "frontY", frontY);
+    std::fprintf(h, " hit=%d", hit); if (hit) { Boot30V(h, "colPt", colPt); } Boot30F(h, "depth", depth);
+    Boot30F(h, "rearX", rearX); Boot30F(h, "rearY", rearY); Boot30F(h, "centerX", centerX); Boot30F(h, "centerY", centerY); Boot30F(h, "centerZ", centerZ);
+    if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

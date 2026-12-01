@@ -746,6 +746,9 @@ void CEntity::UpdateRpHAnim() {
             }
 #endif
             RpHAnimHierarchyUpdateMatrices(GetAnimHierarchyFromSkinClump(GetRpClump()));
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog38Mat(this, GetAnimHierarchyFromSkinClump(GetRpClump())); // BOOTLOG38 (log only)
+#endif
 #if defined(NOTSA_STATEHASH) && defined(NOTSA_PORTABLE) && !defined(_WIN32) // RR-3: F6 diagnostics (clang builtins), portable only (not PortableWin64: SH2)
             if (std::getenv("NOTSA_RR_HOLDLOG") && GetIsTypePed() && GetPedPool()->GetIndex(AsPed()) == 11) {
                 static int s_A = 0;

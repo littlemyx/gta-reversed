@@ -2553,6 +2553,103 @@ void BootLog35Cau(const char* tag, const CEntity* a, const CEntity* b, int sA, i
     if (ra) std::fprintf(h, " ra=%p self=%p", ra, (const void*)&BootLog26Ra);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG36 / BOOTLOG37 / BOOTLOG38 (log only, off by default). See statehash.h.
+const CEntity* g_Cross36Ent = nullptr;
+const void* g_Hand38Clump = nullptr;
+static FILE* Cross36File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CROSS36", f, init); }
+static FILE* Fly37File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FLY37", f, init); }
+static FILE* Hand38File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_HAND38", f, init); }
+static const char* g_cross36Fn = "-";
+static const void* g_cross36Ra = nullptr;
+static int g_cross36Seq = 0;
+static unsigned g_cross36Fc = ~0u;
+void BootLog36Begin(const char* fn, const void* ra) {
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter();
+    if (fc != g_cross36Fc) { g_cross36Fc = fc; g_cross36Seq = 0; }
+    g_cross36Fn = fn; g_cross36Ra = ra; g_cross36Seq++;
+}
+void BootLog36Cross(const char* site, uint32_t ccTotal, int32_t cwTotal) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false, first = true;
+    FILE* h = Cross36File();
+    if (!h || !g_recording || !Boot34In("NOTSA_BOOTLOG_CROSS36_REC", "0-15728", ranges, init)) return;
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter();
+    if (first) { first = false; std::fprintf(h, "S rec=%d fc=%u cc.before=%u cw=%d\n", LoadLogRecFrame(), fc, ccTotal - 1u, cwTotal); }
+    std::fprintf(h, "X rec=%d fc=%u los=%d fn=%s site=%s inc=1 cc=%u cc%%2=%u cw=%d", LoadLogRecFrame(), fc, fc == g_cross36Fc ? g_cross36Seq : 0, g_cross36Fn, site, ccTotal, ccTotal % 2u, cwTotal);
+    Boot34Ent(h, "E", g_Cross36Ent);
+    std::fprintf(h, " ra=%p self=%p\n", g_cross36Ra, (const void*)&BootLog26Ra); std::fflush(h);
+}
+static void Boot37M(FILE* h, const std::string& n, const CMatrix& m) {
+    Boot30V(h, (n + ".r").c_str(), m.GetRight()); Boot30V(h, (n + ".f").c_str(), m.GetForward()); Boot30V(h, (n + ".u").c_str(), m.GetUp()); Boot30V(h, (n + ".p").c_str(), m.GetPosition());
+}
+static void Boot37RwM(FILE* h, const std::string& n, const RwMatrix* m) {
+    if (!m) { std::fprintf(h, " %s=-", n.c_str()); return; }
+    Boot30V(h, (n + ".right").c_str(), CVector{ m->right.x, m->right.y, m->right.z }); Boot30V(h, (n + ".up").c_str(), CVector{ m->up.x, m->up.y, m->up.z });
+    Boot30V(h, (n + ".at").c_str(), CVector{ m->at.x, m->at.y, m->at.z }); Boot30V(h, (n + ".pos").c_str(), CVector{ m->pos.x, m->pos.y, m->pos.z });
+}
+void BootLog37Fly(const char* tag, const CEntity* car, int node, int colType, void* compFrame, const CEntity* obj) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false; static int model = -2;
+    FILE* h = Fly37File();
+    if (!h || !g_recording || !car || !Boot34In("NOTSA_BOOTLOG_FLY37_REC", "4581-4582", ranges, init)) return;
+    if (model == -2) { model = 475; if (const char* s = std::getenv("NOTSA_BOOTLOG_FLY37_MODEL"); s && *s) model = std::atoi(s); }
+    if (model >= 0 && car->GetModelIndex() != model) return;
+    std::fprintf(h, "F rec=%d fc=%u rand=%llu %s node=%d colType=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, node, colType);
+    Boot34Ent(h, "car", car);
+    if (car->m_matrix) Boot37M(h, "car.m", *car->m_matrix);
+    if (compFrame) { // tag pre: right after the game's own RwFrameGetLTM(compFrame), which synced the hierarchy (so these LTM reads change nothing)
+        auto* clump = const_cast<CEntity*>(car)->GetRpClump();
+        if (RwFrame* cf = clump ? RpClumpGetFrame(clump) : nullptr) { Boot37RwM(h, "clump.mat", RwFrameGetMatrix(cf)); Boot37RwM(h, "clump.ltm", RwFrameGetLTM(cf)); }
+        auto* f = static_cast<RwFrame*>(compFrame);
+        Boot37RwM(h, "comp.mat", RwFrameGetMatrix(f)); Boot37RwM(h, "comp.ltm", RwFrameGetLTM(f));
+    }
+    if (obj) { Boot34Ent(h, "obj", obj); if (obj->m_matrix) Boot37M(h, "obj.m", *obj->m_matrix); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+struct Hand38Cfg { int ped = 47; std::vector<uint32_t> bones; };
+static const Hand38Cfg& Hand38Config() {
+    static const Hand38Cfg c = [] {
+        Hand38Cfg x;
+        if (const char* s = std::getenv("NOTSA_BOOTLOG_HAND38_PED"); s && *s) x.ped = std::atoi(s);
+        const char* b = std::getenv("NOTSA_BOOTLOG_HAND38_BONES"); if (!b || !*b) b = "24,34";
+        for (const char* p = b; *p;) { x.bones.push_back((uint32_t)std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; }
+        return x;
+    }();
+    return c;
+}
+static bool Hand38Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return Boot34In("NOTSA_BOOTLOG_HAND38_REC", "4939-4939", ranges, init); }
+static void Boot38Q(FILE* h, const char* n, const float* q) { std::fprintf(h, " %s=%08x,%08x,%08x,%08x/%.9g,%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(q[0]), std::bit_cast<uint32_t>(q[1]), std::bit_cast<uint32_t>(q[2]), std::bit_cast<uint32_t>(q[3]), (double)q[0], (double)q[1], (double)q[2], (double)q[3]); }
+bool BootLog38On(uint32_t boneTag) {
+    if (!g_Hand38Clump || !g_recording || !Hand38File()) return false;
+    const auto& c = Hand38Config();
+    if (std::find(c.bones.begin(), c.bones.end(), boneTag) == c.bones.end() || !Hand38Frame()) return false;
+    CPed* ped = c.ped >= 0 && c.ped < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(c.ped) : nullptr;
+    return ped && (const void*)ped->GetRpClump() == g_Hand38Clump;
+}
+void BootLog38Node(uint32_t boneTag, int i, int animId, float blend, float theta, float invSin, float t, int kfCurr, int kfPrev, const float* q, const float* nextQ) {
+    FILE* h = Hand38File(); if (!h) return;
+    std::fprintf(h, "N rec=%d fc=%u ped=%d bone=%u i=%d anim=%d kf=%d/%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Hand38Config().ped, boneTag, i, animId, kfCurr, kfPrev);
+    Boot30F(h, "blend", blend); Boot30F(h, "theta", theta); Boot30F(h, "invSin", invSin); Boot30F(h, "t", t); Boot38Q(h, "q", q); Boot38Q(h, "nextQ", nextQ);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog38Q(uint32_t boneTag, const char* tag, const float* q) {
+    FILE* h = Hand38File(); if (!h) return;
+    std::fprintf(h, "Q rec=%d fc=%u ped=%d bone=%u %s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Hand38Config().ped, boneTag, tag);
+    Boot38Q(h, "q", q); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog38Mat(const CEntity* ped, const void* hierarchy) {
+    FILE* h = Hand38File();
+    if (!h || !g_recording || !ped || !hierarchy || !ped->GetIsTypePed()) return;
+    const auto& c = Hand38Config();
+    if ((int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(ped))) != c.ped || !Hand38Frame()) return;
+    auto* hier = static_cast<RpHAnimHierarchy*>(const_cast<void*>(hierarchy));
+    RwMatrix* mats = RpHAnimHierarchyGetMatrixArray(hier);
+    for (const uint32_t b : c.bones) {
+        const RwInt32 idx = RpHAnimIDGetIndex(hier, (RwInt32)b);
+        std::fprintf(h, "M rec=%d fc=%u ped=%d bone=%u idx=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), c.ped, b, (int)idx);
+        if (mats && idx >= 0) Boot37RwM(h, "m", &mats[idx]);
+        std::fprintf(h, "\n");
+    }
+    std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

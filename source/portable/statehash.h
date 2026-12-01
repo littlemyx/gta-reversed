@@ -126,6 +126,23 @@ void BootLog34Impact(const CEntity* firedBy, const CEntity* victim, const CVecto
 // BOOTLOG35 (log only, off by default): NOTSA_BOOTLOG_CAU35=<file> (+_REC=lo-hi[,..] default 7015-7018) = C rows through CAudioEngine::ReportCollision ->
 // CAECollisionAudioEntity::ReportCollision -> PlayOneShotCollisionSound / looping branches: tag, entities A/B, surfaces A/B, named values, rand (RandCount)
 void BootLog35Cau(const char* tag, const CEntity* a, const CEntity* b, int sA, int sB, const char* names, std::initializer_list<float> v, const void* ra = nullptr);
+// BOOTLOG36 (log only, off by default): NOTSA_BOOTLOG_CROSS36=<file> (+_REC=lo-hi[,..] default 0-15728) = X rows for every +1 of CCollision::ms_iProcessLineNumCrossings
+// (ProcessLineBox start inside / end inside, ProcessLineOfSight triangle hit): site, CCollision total after, CWorld total, the entity being tested (g_Cross36Ent, set by the
+// CWorld sector loops), the CWorld::ProcessLineOfSight / ProcessVerticalLine caller ra and the per-frame number of that CWorld call; S row at the first logged frame with both totals
+extern const CEntity* g_Cross36Ent;
+void BootLog36Begin(const char* fn, const void* ra);
+void BootLog36Cross(const char* site, uint32_t ccTotal, int32_t cwTotal);
+// BOOTLOG37 (log only, off by default): NOTSA_BOOTLOG_FLY37=<file> (+_REC default 4581-4582, _MODEL default 475) = CAutomobile::SpawnFlyingComponent rows: node, collision type,
+// the car's m_matrix, RwFrameGetMatrix + RwFrameGetLTM of the clump frame and of the component frame (tag pre), the new object's matrix before CWorld::Add (tag obj)
+void BootLog37Fly(const char* tag, const CEntity* car, int node, int colType, void* compFrame, const CEntity* obj);
+// BOOTLOG38 (log only, off by default): NOTSA_BOOTLOG_HAND38=<file> (+_REC default 4939, _PED pool index default 47, _BONES default 24,34) = per frame update of those bones
+// (FrameUpdateCallBackT): N rows per node (anim, blend, theta, invSin, t, kf indexes, q after Slerp*blend, nextQ after the add), Q rows nextQ before / after the normalise,
+// M rows = the bone's RpHAnim matrix after RpHAnimHierarchyUpdateMatrices (CEntity::UpdateRpHAnim)
+extern const void* g_Hand38Clump;
+bool BootLog38On(uint32_t boneTag);
+void BootLog38Node(uint32_t boneTag, int i, int animId, float blend, float theta, float invSin, float t, int kfCurr, int kfPrev, const float* q, const float* nextQ);
+void BootLog38Q(uint32_t boneTag, const char* tag, const float* q);
+void BootLog38Mat(const CEntity* ped, const void* hierarchy);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),

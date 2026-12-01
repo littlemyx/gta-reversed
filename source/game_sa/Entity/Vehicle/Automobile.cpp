@@ -5205,6 +5205,9 @@ CObject* CAutomobile::SpawnFlyingComponent(eCarNodes nodeIndex, uint32 collision
     }
 
     const auto& frameLTM = RwFrameGetLTM(compFrame);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog37Fly("pre", this, (int)nodeIndex, (int)collisionType, compFrame, nullptr);
+#endif
 
     if (nodeIndex == eCarNodes::CAR_WINDSCREEN) {
         obj->SetModelIndexNoCreate(MODEL_TEMPCOL_BONNET1);
@@ -5333,6 +5336,9 @@ CObject* CAutomobile::SpawnFlyingComponent(eCarNodes nodeIndex, uint32 collision
     if (physicalFlags.bRenderScorched)
         obj->physicalFlags.bRenderScorched = true;
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog37Fly("obj", this, (int)nodeIndex, (int)collisionType, nullptr, obj);
+#endif
     CWorld::Add(obj);
 
     return obj;

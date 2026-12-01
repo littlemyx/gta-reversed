@@ -2,6 +2,9 @@
 
 #include "RpAnimBlend.h"
 #include "portable/sh27log.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 static NOTSA_GLOBAL(ClumpOffset, 0xB5F878, (uint32), {});
 
@@ -766,6 +769,10 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
     // else:
     float   nextBlendT{}; // Key-frame blend
 
+#ifdef NOTSA_STATEHASH
+    const bool log38 = IsSkinned && notsa::rr::BootLog38On(fd->BoneTag); // BOOTLOG38 (log only)
+    int i38 = 0;
+#endif
     for (auto it = c->BlendNodeArrays; *it; ++*it, it++) { // NOTE: Increments NodeArray pointer too!
         const auto node = *it;
 
@@ -785,6 +792,14 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
         } else {
             nextQ = nextQ + q;
         }
+#ifdef NOTSA_STATEHASH
+        if (log38) {
+            const float blend38 = (float)AnimBlendNodeX87::BlendAmountExt(assoc, partialScale);
+            const float t38     = blend38 > 0.0f ? (float)node->GetTimeRemainingProgress<IsCompressed>() : 0.0f;
+            notsa::rr::BootLog38Node(fd->BoneTag, i38, (int)assoc->m_AnimId, blend38, node->m_Theta, node->m_InvSinTheta, t38, node->m_KFCurr, node->m_KFPrev, &q.x, &nextQ.x);
+        }
+        i38++;
+#endif
 
         if (!node->GetRootKF()->HasTranslation()) {
             continue;
@@ -820,8 +835,14 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
 
     if (!fd->KeyFramesIgnoreNodeOrientation) {
         if constexpr (IsSkinned) {
+#ifdef NOTSA_STATEHASH
+            if (log38) notsa::rr::BootLog38Q(fd->BoneTag, "pre", &nextQ.x);
+#endif
             NormaliseQuatX87(nextQ);
             fd->KeyFrame->q = nextQ;
+#ifdef NOTSA_STATEHASH
+            if (log38) notsa::rr::BootLog38Q(fd->BoneTag, "post", &fd->KeyFrame->q.imag.x); // RtQuat: imag x, y, z then real
+#endif
         } else {
             RwMatrixSetIdentity(fmat);
             NormaliseQuatX87(nextQ);
@@ -967,6 +988,9 @@ void RpAnimBlendNodeUpdateKeyFrames(AnimBlendUpdateData* c, AnimBlendFrameData* 
 // 0x4D34F0
 void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnScreen) {
     SH27_UPD(clump, timeStep, isOnScreen);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::g_Hand38Clump = clump; // BOOTLOG38 (log only): the clump whose frames FrameUpdateCallBackT updates
+#endif
     const auto bd = RpAnimBlendClumpGetData(clump);
 
     gpAnimBlendClump = bd; // NOTE: Set even if the clump has no animations (as the original code does)

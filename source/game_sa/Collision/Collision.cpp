@@ -13,6 +13,9 @@
 
 #include "Collision.h"
 #include "ColHelpers.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "PedModelInfo.h"
 #include "TaskSimpleHoldEntity.h"
 
@@ -1109,6 +1112,9 @@ bool CCollision::ProcessLineBox(CColLine const& line, CColBox const& box, CColPo
             || e.x > box.m_vecMax.x || e.y > box.m_vecMax.y || e.z > box.m_vecMax.z
         ) {
             ms_iProcessLineNumCrossings++;
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog36Cross("box.in", ms_iProcessLineNumCrossings, CWorld::ms_iProcessLineNumCrossings);
+#endif
         }
 
         CalculateColPointInsideBox(box, s, colPoint);
@@ -1169,6 +1175,9 @@ bool CCollision::ProcessLineBox(CColLine const& line, CColBox const& box, CColPo
         && !(e.x > box.m_vecMax.x) && !(e.y > box.m_vecMax.y) && !(e.z > box.m_vecMax.z)
     ) {
         ms_iProcessLineNumCrossings += 1;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog36Cross("box.end", ms_iProcessLineNumCrossings, CWorld::ms_iProcessLineNumCrossings);
+#endif
     } else {
         ms_iProcessLineNumCrossings += 2;
     }
@@ -1544,6 +1553,9 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
         if (!ShouldSkip(tri.m_nMaterial)) {
             if (ProcessLineTriangle(line_OS, colData->m_pVertices, tri, colData->m_pTrianglePlanes[i], colPoint, localMinTouchDist, nullptr)) {
                 ms_iProcessLineNumCrossings++;
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog36Cross("tri", ms_iProcessLineNumCrossings, CWorld::ms_iProcessLineNumCrossings);
+#endif
             }
         }
     }

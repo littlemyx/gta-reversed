@@ -195,6 +195,9 @@ bool CWorld::ProcessVerticalLineSectorList(PtrListType& ptrList, const CColLine&
 
         entity->SetCurrentScanCode();
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::g_Cross36Ent = entity;
+#endif
         if (CCollision::ProcessVerticalLine(
                 colLine,
                 entity->GetMatrix(),
@@ -208,6 +211,9 @@ bool CWorld::ProcessVerticalLineSectorList(PtrListType& ptrList, const CColLine&
             outEntity = entity;
             ms_iProcessLineNumCrossings += CCollision::ms_iProcessLineNumCrossings;
         }
+#ifdef NOTSA_STATEHASH
+        notsa::rr::g_Cross36Ent = nullptr;
+#endif
     }
 
     if (maxTouchDistanceLocal < maxTouchDistance) {
@@ -1772,6 +1778,9 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
                 }
             }
 
+#ifdef NOTSA_STATEHASH
+            notsa::rr::g_Cross36Ent = entity;
+#endif
             if (CCollision::ProcessLineOfSight(
                     colLine,
                     entity->GetMatrix(),
@@ -1784,6 +1793,9 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
                 outEntity = entity;
                 ms_iProcessLineNumCrossings += CCollision::ms_iProcessLineNumCrossings;
             }
+#ifdef NOTSA_STATEHASH
+            notsa::rr::g_Cross36Ent = nullptr;
+#endif
 
             if (makeBiggerBy > 0.0f) {
                 // Undo changes made to the col. model previously
@@ -1844,7 +1856,14 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
                     float wheelTouchDist = localMinTouchDist;
                     const auto& mat = veh->GetMatrix();
 
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::g_Cross36Ent = entity;
+                    const bool wheelHit36 = CCollision::ProcessLineOfSight(colLine, mat, wheelCol, wheelCP, wheelTouchDist, false, doShootThroughCheck);
+                    notsa::rr::g_Cross36Ent = nullptr;
+                    if (wheelHit36) {
+#else
                     if (CCollision::ProcessLineOfSight(colLine, mat, wheelCol, wheelCP, wheelTouchDist, false, doShootThroughCheck)) {
+#endif
                         ms_iProcessLineNumCrossings += CCollision::ms_iProcessLineNumCrossings;
     
                         if (wheelTouchDist < localMinTouchDist) {
@@ -1922,6 +1941,9 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
 bool CWorld::ProcessVerticalLine(const CVector& origin, float distance, CColPoint& outColPoint, CEntity*& outEntity, bool buildings, bool vehicles, bool peds, bool objects, bool dummies, bool doSeeThroughCheck, CStoredCollPoly* outCollPoly) {
     AdvanceCurrentScanCode();
     ms_iProcessLineNumCrossings = 0;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog36Begin("vert", _ReturnAddress());
+#endif
 
     const int32 secX = GetSectorX(origin.x), secY = GetSectorY(origin.y);
     return ProcessVerticalLineSector(
@@ -3227,6 +3249,9 @@ bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CC
     assert(!origin.HasNanOrInf() && !target.HasNanOrInf()); // We're getting random nan/inf's from somewhere, so let's try to root cause it...
 
     ms_iProcessLineNumCrossings = 0; // 0x56BA30 (after the scan code advance; nothing in between reads it)
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog36Begin("los", _ReturnAddress());
+#endif
     outEntity = nullptr;
 
     const int32 originSectorX = GetSectorX(origin.x);

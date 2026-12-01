@@ -2693,6 +2693,17 @@ void BootLog39Node(uint32_t boneTag, int i, int animId, int compressed, float re
     if (compressed) std::fprintf(h, " kf.dtRaw=%d", kfDtRaw);
     Boot30F(h, "t", t); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG40 (log only, off by default). See statehash.h.
+static FILE* Cache40File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CACHE40", f, init); }
+void BootLog40Cache(const char* tag, int hierIdx, int block, uint32_t hash, const void* ra) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false; static unsigned nU = 0, nE = 0;
+    FILE* h = Cache40File(); if (!h) return;
+    if (tag[0] == 'U') nU++; else nE++;
+    if (g_recording && !Boot34In("NOTSA_BOOTLOG_CACHE40_REC", "0-4939", ranges, init)) return;
+    std::fprintf(h, "%s rec=%d fc=%u recording=%d hier=%d block=%d hash=%08x nU=%u nE=%u ra=%p self=%p\n", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), g_recording ? 1 : 0,
+        hierIdx, block, hash, nU, nE, ra, (const void*)&BootLog26Ra);
+    std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

@@ -151,6 +151,9 @@ bool BootLog39ClumpOn(const void* clump);
 void BootLog39Assoc(const char* tag, int i, int animId, int flags, int playing, float blend, float blendDelta, float speed, float assocStep, float curTime, float timeStep, float totalTime, float totalBlend);
 bool BootLog39On(uint32_t boneTag);
 void BootLog39Node(uint32_t boneTag, int i, int animId, int compressed, float remPre, int kfPre, float remPost, int kfCurr, int kfPrev, float kfDt, int kfDtRaw, float t);
+// BOOTLOG40 (log only, off by default): NOTSA_BOOTLOG_CACHE40=<file> (+_REC default 0-4939; boot, before the recording starts, is always logged) = CAnimManager::UncompressAnimation
+// cache rows: U = a new uncompress (ms_AnimCache.Insert), E = an eviction (the cache tail's RemoveUncompressedData): hierarchy index, anim block, hash, running counts, caller
+void BootLog40Cache(const char* tag, int hierIdx, int block, uint32_t hash, const void* ra);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),

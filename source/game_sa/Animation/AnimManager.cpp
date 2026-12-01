@@ -8,6 +8,7 @@ Do not delete this comment block. Respect others' work!
 #include "StdInc.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#include <intrin.h> // BOOTLOG40 (log only): _ReturnAddress
 #endif
 
 #include <extensions/ci_string.hpp>
@@ -437,6 +438,9 @@ void CAnimManager::UncompressAnimation(CAnimBlendHierarchy* h) {
         if (!l) { // No more free links? (This is totally normal as animations aren't compressed back unless the cache is full)
             // Remove least recently used item
             const auto llr = ms_AnimCache.GetTail();
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog40Cache("E", (int)llr->data->GetIndex(), llr->data->m_nAnimBlockId, llr->data->GetHashKey(), _ReturnAddress()); // BOOTLOG40 (log only)
+#endif
             llr->data->RemoveUncompressedData();
 
             // TODO: If the anim is still in use this will corrupt the animation data, and (hopefully) hit the assert in `GetKeyFrame`!
@@ -447,6 +451,9 @@ void CAnimManager::UncompressAnimation(CAnimBlendHierarchy* h) {
             VERIFY(l = ms_AnimCache.Insert(h));
         }
         h->m_Link = l;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog40Cache("U", (int)h->GetIndex(), h->m_nAnimBlockId, h->GetHashKey(), _ReturnAddress()); // BOOTLOG40 (log only)
+#endif
         h->Uncompress();
     } else if (h->m_Link) { // Already uncompressed, mark as recently-used in cache
         h->m_Link->Remove(); // Remove from current position

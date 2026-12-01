@@ -86,6 +86,8 @@ CTask* CTaskComplexUseScriptedBrain::ControlSubTask(CPed* ped) {
         return m_pSubTask;
     }
 
+    m_currTask = brainsTask; // exe 0x635BA3: the new store task (null included) becomes the current one before the clone
+
     // Return task cloned (if any)
     return brainsTask
         ? brainsTask->Clone()

@@ -552,7 +552,21 @@ bool FxSystem_c::Update(RwCamera* camera, float timeDelta) {
         return true;
     };
 
+#ifdef NOTSA_STATEHASH
+    const char* name42 = nullptr; { const auto it = notsa::rr::FxNameMap().find(m_SystemBP->GetNameKey()); name42 = it != notsa::rr::FxNameMap().end() ? it->second.c_str() : "?"; }
+    const bool on42 = notsa::rr::BootLog42On(name42);
+    const int prevCulled42 = m_prevCulled ? 1 : 0;
+    int vis42 = -1; // BOOTLOG42: the same short circuit as the exe's test; vis42 only records the IsVisible result when it is evaluated
+    const bool cull42 = m_SystemBP->m_nPlayMode != 0 && !(m_fCameraDistance < cullDist && (vis42 = IsVisible() ? 1 : 0) != 0);
+    if (on42) {
+        const float cp42[3]{ camPos.x, camPos.y, camPos.z }, mp42[3]{ matPos.x, matPos.y, matPos.z }, lp42[3]{ m_LocalMatrix.pos.x, m_LocalMatrix.pos.y, m_LocalMatrix.pos.z };
+        const float pp42[3]{ m_ParentMatrix ? m_ParentMatrix->pos.x : 0.f, m_ParentMatrix ? m_ParentMatrix->pos.y : 0.f, m_ParentMatrix ? m_ParentMatrix->pos.z : 0.f };
+        notsa::rr::BootLog42Row(name42, this, (int)m_nPlayStatus, (int)m_nKillStatus, (int)m_SystemBP->m_nPlayMode, cullDist, m_fCameraDistance, prevCamDist, cp42, mp42, m_ParentMatrix, pp42, lp42, vis42, cull42 ? 1 : 0, prevCulled42);
+    }
+    if (cull42) {
+#else
     if (m_SystemBP->m_nPlayMode != 0 && !(m_fCameraDistance < cullDist && IsVisible())) {
+#endif
         culled = true;
     } else if (Process()) {
         m_prevCulled = false;

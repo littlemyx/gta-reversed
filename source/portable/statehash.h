@@ -159,6 +159,12 @@ void BootLog40Cache(const char* tag, int hierIdx, int block, uint32_t hash, cons
 // D row = CCarCtrl::DragCarToPoint: pos argument, len, front x/y, ProcessLineSphere hit (+ colPoint, depth), rear x/y, center x/y/z, new pos
 void BootLog41Curve(const CEntity* veh, const CVector& start, const CVector& end, const CVector& startDir, const CVector& endDir, float time, int traversalMs, const CVector& pos, const CVector& speed);
 void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float frontX, float frontY, int hit, const CVector& colPt, float depth, float rearX, float rearY, float centerX, float centerY, float centerZ);
+// BOOTLOG42 (log only, off by default): NOTSA_BOOTLOG_FXCULL42=<file> (+_REC=lo-hi[,lo-hi] recorded frames, default 0-0; _SYS=name[,name] fx system names, default all) =
+// one F row per FxSystem_c::Update cull test: name, play / kill status, playMode, cullDist, camera distance (new and previous), camera frame pos, system pos (parent * local),
+// parent pointer + pos, local pos, IsVisible result (-1 = not evaluated: playMode 0 or out of cullDist), culled, prevCulled (before the update)
+bool BootLog42On(const char* sysName);
+void BootLog42Row(const char* sysName, const void* sys, int playStatus, int killStatus, int playMode, float cullDist, float camDist, float prevCamDist, const float* camPos, const float* matPos,
+                  const void* parent, const float* parentPos, const float* localPos, int vis, int culled, int prevCulled);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };
 //! BOOTLOG23 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_IFP23=<file> (+ _IDS=lo-hi, default 25575-25754 = all IFP ids; _REC=hi, default 2):
 //! rows for the WHOLE run (boot included, rec=-1 before rr_start) until recorded frame hi: Q = CStreaming::RequestModel, X = RemoveModel (any state), C = ConvertBufferToObject (state before),

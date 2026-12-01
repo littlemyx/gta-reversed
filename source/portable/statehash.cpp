@@ -2737,6 +2737,32 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
     if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG42 (log only, off by default). See statehash.h.
+static FILE* Fx42File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FXCULL42", f, init); }
+bool BootLog42On(const char* sysName) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static std::vector<std::string> names; static bool ninit = false;
+    if (!g_recording || !Fx42File() || !Boot34In("NOTSA_BOOTLOG_FXCULL42_REC", "0-0", ranges, init)) return false;
+    if (!ninit) {
+        ninit = true;
+        if (const char* s = std::getenv("NOTSA_BOOTLOG_FXCULL42_SYS"); s && *s) for (const char* p = s; *p;) { const char* q = p; while (*q && *q != ',') q++; names.emplace_back(p, q); p = *q ? q + 1 : q; }
+    }
+    if (names.empty()) return true;
+    const std::string n = sysName ? sysName : "?";
+    return std::find(names.begin(), names.end(), n) != names.end();
+}
+void BootLog42Row(const char* sysName, const void* sys, int playStatus, int killStatus, int playMode, float cullDist, float camDist, float prevCamDist, const float* camPos, const float* matPos,
+                  const void* parent, const float* parentPos, const float* localPos, int vis, int culled, int prevCulled) {
+    FILE* h = Fx42File(); if (!h) return;
+    std::fprintf(h, "F rec=%d fc=%u %s sys=%p play=%d kill=%d mode=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), sysName ? sysName : "?", sys, playStatus, killStatus, playMode);
+    Boot30F(h, "cullDist", cullDist); Boot30F(h, "camDist", camDist); Boot30F(h, "prevCamDist", prevCamDist);
+    Boot30F(h, "camX", camPos[0]); Boot30F(h, "camY", camPos[1]); Boot30F(h, "camZ", camPos[2]);
+    Boot30F(h, "matX", matPos[0]); Boot30F(h, "matY", matPos[1]); Boot30F(h, "matZ", matPos[2]);
+    std::fprintf(h, " parent=%p", parent);
+    if (parent) { Boot30F(h, "parentX", parentPos[0]); Boot30F(h, "parentY", parentPos[1]); Boot30F(h, "parentZ", parentPos[2]); }
+    Boot30F(h, "localX", localPos[0]); Boot30F(h, "localY", localPos[1]); Boot30F(h, "localZ", localPos[2]);
+    std::fprintf(h, " vis=%d culled=%d prevCulled=%d\n", vis, culled, prevCulled); std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

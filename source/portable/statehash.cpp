@@ -2750,7 +2750,7 @@ static void Obj43Row(const char* tag, const CEntity* e) {
     FILE* h = Obj43File();
     auto* o = static_cast<const CObject*>(e);
     int nAssoc = -1;
-    if (o->m_pRwObject && RwObjectGetType(o->m_pRwObject) == rpCLUMP) nAssoc = (int)RpAnimBlendClumpGetNumAssociations(o->m_pRwClump);
+    if (auto* oo = const_cast<CObject*>(o); oo->GetRwObject() && RwObjectGetType(oo->GetRwObject()) == rpCLUMP) nAssoc = (int)RpAnimBlendClumpGetNumAssociations(oo->GetRpClump());
     std::fprintf(h, "O rec=%d fc=%u %s slot=%d model=%d static=%d waitCol=%d moving=%d safe=%d nAssoc=%d dontApplySpeed=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag,
         (int)GetObjectPool()->GetIndex(const_cast<CObject*>(o)), (int)o->m_nModelIndex, (int)o->m_bIsStatic, (int)o->m_bIsStaticWaitingForCollision, o->m_pMovingList ? 1 : 0, (int)o->m_bIsInSafePosition,
         nAssoc, (int)o->physicalFlags.bDontApplySpeed);

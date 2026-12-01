@@ -21,7 +21,7 @@
 #include <string>
 
 class CBike; class CObject; // BOOTLOG13
-class CEntity; class CColPoint; class CVector;
+class CEntity; class CColPoint; class CVector; class CPed;
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
 bool Active();
@@ -165,6 +165,11 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 // BOOTLOG43 (log only, off by default): NOTSA_BOOTLOG_OBJ43=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOT=object pool index, default -1 = all objects) = O rows:
 // tag (create = after the script's CREATE_OBJECT, world = CWorld::Process entry, pcol.pre/.post = CPhysical::ProcessCollision, ats.pre/.post = CPhysical::ApplyTurnSpeed),
 // static / waiting-for-collision / in moving list / safe position flags, anim association count, move / turn speed, the matrix (rz = right.z, fx = forward.x)
+// BOOTLOG44 (log only, off by default): NOTSA_BOOTLOG_GANG44=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _PEDS=lo-hi ped pool slots for the frame-end chains, default 13-16) =
+// G row per call of the scoped function (written at exit): fn, ped slot, randCount at entry / exit, the ped's primary task chain (type ids, root > leaf) at entry,
+// callers = 4 return addresses (offsets from StableId, hex; the first is inside the function); T row per ped of _PEDS at OnFrame (end of the frame): its primary task chain
+struct Gang44Scope { const char* fn = nullptr; const CPed* ped = nullptr; uint64_t rc0 = 0; char chain[160]{}; char callers[96]{}; Gang44Scope(const char* f, const CPed* p); ~Gang44Scope(); };
+void BootLog44Frame();
 void BootLog43Obj(const char* tag, const CEntity* e);
 void BootLog43World();
 struct Obj43Scope { const char* tag; const CEntity* e; Obj43Scope(const char* t, const CEntity* ent); ~Obj43Scope(); };

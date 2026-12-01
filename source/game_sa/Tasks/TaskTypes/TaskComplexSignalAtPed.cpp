@@ -7,6 +7,7 @@
 #include "TaskSimpleDoHandSignal.h"
 #include "TaskSimpleRunAnim.h"
 #include "General.h"
+#include "portable/statehash.h"
 
 void CTaskComplexSignalAtPed::InjectHooks() {
     RH_ScopedVirtualClass(CTaskComplexSignalAtPed, 0x86fa8c, 11);
@@ -46,6 +47,9 @@ CTaskComplexSignalAtPed::~CTaskComplexSignalAtPed() {
 
 // 0x660B30
 CTask* CTaskComplexSignalAtPed::CreateNextSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Gang44Scope gang44("SignalAtPed::CreateNextSubTask", ped); // BOOTLOG44 (log only)
+#endif
     switch (m_pSubTask->GetTaskType()) {
     case TASK_COMPLEX_TURN_TO_FACE_ENTITY: {
         auto pauseMs = m_initialPause;
@@ -70,6 +74,9 @@ CTask* CTaskComplexSignalAtPed::CreateNextSubTask(CPed* ped) {
 
 // 0x660CC0
 CTask* CTaskComplexSignalAtPed::CreateFirstSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Gang44Scope gang44("SignalAtPed::CreateFirstSubTask", ped); // BOOTLOG44 (log only)
+#endif
     if (!m_pedToSignalAt || !CTaskComplexGangLeader::ShouldLoadGangAnims()) {
         return nullptr;
     }

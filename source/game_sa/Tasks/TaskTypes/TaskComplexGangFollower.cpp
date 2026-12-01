@@ -237,6 +237,9 @@ CTask* CTaskComplexGangFollower::CreateFirstSubTask(CPed* ped) {
 
 // 0x662A10
 CTask* CTaskComplexGangFollower::ControlSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Gang44Scope gang44("GangFollower::ControlSubTask", ped); // BOOTLOG44 (log only)
+#endif
     ped->bDontAcceptIKLookAts = false;
 
     if (!m_Leader) {

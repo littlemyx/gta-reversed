@@ -2737,6 +2737,48 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
     if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG44 (log only, off by default). See statehash.h.
+static FILE* Gang44File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GANG44", f, init); }
+static bool Gang44Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Gang44File() && Boot34In("NOTSA_BOOTLOG_GANG44_REC", "0-0", ranges, init); }
+static void Gang44Chain(const CPed* ped, char* out, size_t n) {
+    out[0] = 0; size_t k = 0;
+    auto* p = const_cast<CPed*>(ped);
+    for (CTask* t = p->GetTaskManager().GetActiveTask(); t && k + 8 < n; t = t->GetSubTask()) k += (size_t)std::snprintf(out + k, n - k, k ? ">%d" : "%d", (int)t->GetTaskType());
+    if (!k) std::snprintf(out, n, "-");
+}
+static int Gang44Slot(const CPed* ped) { return ped ? (int)GetPedPool()->GetIndex(const_cast<CPed*>(ped)) : -1; }
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+Gang44Scope::Gang44Scope(const char* f, const CPed* p) {
+    if (!p || !Gang44Frame() || std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return;
+    fn = f; ped = p; rc0 = RandCount();
+    Gang44Chain(p, chain, sizeof chain);
+#ifdef _WIN32
+    void* bt[6] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 4, bt, nullptr); // bt[0] = inside the function that declared the scope, then its callers
+    const uintptr_t base = (uintptr_t)&StableId; size_t k = 0;
+    for (USHORT i = 0; i < n && k + 20 < sizeof callers; i++) k += (size_t)std::snprintf(callers + k, sizeof callers - k, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+}
+Gang44Scope::~Gang44Scope() {
+    if (!fn) return;
+    FILE* h = Gang44File();
+    std::fprintf(h, "G rec=%d fc=%u %s ped=%d rc0=%llu rc1=%llu draws=%llu chain=%s callers=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), fn, Gang44Slot(ped),
+        (unsigned long long)rc0, (unsigned long long)RandCount(), (unsigned long long)(RandCount() - rc0), chain, callers[0] ? callers : "-");
+    std::fflush(h);
+}
+void BootLog44Frame() {
+    if (!Gang44Frame()) return;
+    static int lo = 13, hi = 16; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_GANG44_PEDS"); e && *e) { if (std::sscanf(e, "%d-%d", &lo, &hi) < 2) hi = lo; } }
+    FILE* h = Gang44File();
+    for (int s = lo; s <= hi; s++) {
+        CPed* p = s >= 0 && s < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(s) : nullptr;
+        char c[160]; if (p) Gang44Chain(p, c, sizeof c); else std::snprintf(c, sizeof c, "none");
+        std::fprintf(h, "T rec=%d fc=%u frame_end ped=%d model=%d chain=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), s, p ? (int)p->m_nModelIndex : -1, c);
+    }
+    std::fflush(h);
+}
 // BOOTLOG43 (log only, off by default). See statehash.h.
 static FILE* Obj43File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OBJ43", f, init); }
 static int Obj43Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_OBJ43_SLOT"); return e && *e ? std::atoi(e) : -1; }(); return s; }
@@ -3224,6 +3266,7 @@ void OnFrame() {
     BootLog8Frame(); // BOOTLOG8
     BootLog9Frame(); // BOOTLOG9
     BootLog11Frame("frame_end"); // BOOTLOG11
+    BootLog44Frame(); // BOOTLOG44
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

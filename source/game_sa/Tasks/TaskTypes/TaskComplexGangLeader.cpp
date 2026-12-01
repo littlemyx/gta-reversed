@@ -1,4 +1,5 @@
 #include "StdInc.h"
+#include "portable/statehash.h"
 #include "Ragdoll/IKChainManager.h"
 #include "ModelIndices.h"
 #include "EventPassObject.h"
@@ -230,6 +231,9 @@ CTask* CTaskComplexGangLeader::CreateFirstSubTask(CPed* ped) {
 
 // 0x662370
 CTask* CTaskComplexGangLeader::ControlSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Gang44Scope gang44("GangLeader::ControlSubTask", ped); // BOOTLOG44 (log only)
+#endif
     ped->bDontAcceptIKLookAts = false; // 0x662391 (set again below if a drink/smoke anim is playing)
 
     // Make sure anmims are loaded (if they can/need to be)
@@ -414,6 +418,9 @@ CTask* CTaskComplexGangLeader::ControlSubTask(CPed* ped) {
 
 // 0x65E200
 void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Gang44Scope gang44("GangLeader::ScanForStuff", ped); // BOOTLOG44 (log only)
+#endif
     // NOTE: An unstarted timer does NOT block the scan (0x65E21B), but `IsOutOfTime()` returns false for those
     if (m_scanTimer.IsStarted() && !m_scanTimer.IsOutOfTime()) {
         return;

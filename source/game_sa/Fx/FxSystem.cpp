@@ -2,6 +2,7 @@
 
 #include "FxSystem.h"
 #include "portable/sh7log.h"
+#include "portable/statehash.h"
 #include "FxPrim.h"
 #include "FxEmitter.h"
 #include "FxEmitterBP.h"

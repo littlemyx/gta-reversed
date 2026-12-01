@@ -122,8 +122,8 @@ CTask* CTaskComplexUseSwatRope::ControlSubTask(CPed* ped) {
     eTaskType subTaskType = m_pSubTask->GetTaskType();
 
     if (subTaskType == TASK_SIMPLE_PAUSE || subTaskType == TASK_SIMPLE_ABSEIL) {
-        CVector groundCoord = ped->GetPosition();
-        CPedPlacement::FindZCoorForPed(groundCoord);
+        // Exe 0x65A518-0x65A540: FindZCoorForPed takes a CVector* and writes the ground z into this copy, which the check below reads
+        const CVector groundCoord = CPedPlacement::FindZCoorForPed(ped->GetPosition()).first;
         // Exe (0x65A55A-0x65A61A): the "close to the ground" and the "no rope found" cases both end in a single abort attempt:
         // success => TASK_NONE sub-task, failure => keep the current sub-task (no rope movement on this frame)
         bool tryAbort = false;

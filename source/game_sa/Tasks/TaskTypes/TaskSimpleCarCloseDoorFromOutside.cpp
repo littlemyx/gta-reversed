@@ -79,8 +79,8 @@ auto CTaskSimpleCarCloseDoorFromOutside::ComputeAnimID_Helper() -> std::tuple<As
 void CTaskSimpleCarCloseDoorFromOutside::StartAnim(CPed const* ped) {
     const auto& pedPos = ped->GetPosition();
 
-    auto pedAdjustedPos{ pedPos };
-    CPedPlacement::FindZCoorForPed(pedAdjustedPos);
+    // Exe 0x64B09A-0x64B0B3: FindZCoorForPed takes a CVector* and writes the ground z into this copy, which the check below reads
+    const auto pedAdjustedPos = CPedPlacement::FindZCoorForPed(pedPos).first;
 
     if (pedPos.z - 1.f > pedAdjustedPos.z) { // 0x64B0D3: fcomp + `jne` on C0|C3 => strictly greater
         m_animHasFinished = true;

@@ -201,16 +201,16 @@ bool CTaskSimpleCarJumpOut::SetPedPosition(CPed* ped) {
 
     // Do some Z position interpolation for ped for specific anim types
     if (m_anim) {
+        // Exe 0x6475BC-0x6475F2: the ground probe runs for any anim (before the anim id check) on a copy of the ped position,
+        // and FindZCoorForPed writes the ground z back into that copy (it takes a CVector*), which the rollout check below reads
+        const auto& pedPos = ped->GetPosition();
+        CWorld::pIgnoreEntity = m_veh;
+        const auto pedPosAdj = CPedPlacement::FindZCoorForPed(pedPos).first;
+        CWorld::pIgnoreEntity = nullptr;
+
         switch (m_anim->m_AnimId) {
         case ANIM_ID_CAR_ROLLOUT_RHS:
         case ANIM_ID_CAR_ROLLOUT_LHS: {
-            const auto& pedPos = ped->GetPosition();
-            auto pedPosAdj{ pedPos };
-
-            CWorld::pIgnoreEntity = m_veh;
-            CPedPlacement::FindZCoorForPed(pedPosAdj);
-            CWorld::pIgnoreEntity = nullptr;
-
             if (pedPosAdj.z > pedPos.z) {
                 const auto timeDivier = [this] {
                     if (m_veh->IsBike() || m_veh->IsSubQuad()) {

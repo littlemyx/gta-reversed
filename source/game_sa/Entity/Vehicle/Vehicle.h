@@ -237,7 +237,8 @@ public:
             uint32 bUseMaxspLimit : 1;
             uint32 bLowRider : 1;
             uint32 bStreetRacer : 1;
-            uint32 bSwingingChassis : 1;
+            uint32 : 1;                    // 0x08000000 unused
+            uint32 bSwingingChassis : 1;   // 0x10000000 (VEHICLE_HANDLING_SWINGING_CHASSIS, exe 0x6B0F3B)
         } handlingFlags;
     };
     CAutoPilot m_autoPilot;

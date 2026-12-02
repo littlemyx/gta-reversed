@@ -2772,7 +2772,7 @@ void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY
     g_vis46Marks[e] |= 1;
     auto* ee = const_cast<CEntity*>(e);
     FILE* h = Vis46File();
-    static const char* const vn[] = { "INVISIBLE", "VISIBLE", "STREAMME", "CULLED" };
+    static const char* const vn[] = { "INVISIBLE", "VISIBLE", "CULLED", "STREAMME" }; // Renderer.h order
     Vis46Head(h, "V", e);
     std::fprintf(h, " sector=%d,%d vis=%d(%s) site=Renderer.cpp:%d rw=%d isVisible=%d", sectorX, sectorY, vis, vis >= 0 && vis < 4 ? vn[vis] : "?", site, ee->GetRwObject() ? 1 : 0, ee->GetIsVisible() ? 1 : 0);
     const CVector bc = ee->GetBoundCentre(); const float br = ee->GetBoundRadius();

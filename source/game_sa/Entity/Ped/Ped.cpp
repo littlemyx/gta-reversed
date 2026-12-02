@@ -1349,6 +1349,9 @@ bool CPed::IsPlayer() const
 * @addr 0x5DF910
 */
 void CPed::SetPedPositionInCar() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::SetPedPositionInCar", this); // BOOTLOG45 (log only)
+#endif
     if (CReplay::Mode == MODE_PLAYBACK) {
         return;
     }
@@ -1444,6 +1447,9 @@ void CPed::SetRadioStation()
 */
 void CPed::PositionAttachedPed()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::PositionAttachedPed", this); // BOOTLOG45 (log only)
+#endif
     if (!m_pAttachedTo) {
         return;
     }
@@ -5427,6 +5433,9 @@ uint8 CPed::SpecialEntityCalcCollisionSteps(bool& bProcessCollisionBeforeSetting
 */
 void CPed::PreRender()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::PreRender", this); // BOOTLOG45 (log only)
+#endif
     if (m_nPedState != PEDSTATE_DRIVING)
         PreRenderAfterTest();
 }

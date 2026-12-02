@@ -79,6 +79,9 @@ CVector CPlaceable::GetUpVector() {
 
 void CPlaceable::SetPosn(float x, float y, float z) {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPlaceable::SetPosn", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
+#endif
+#ifdef NOTSA_STATEHASH
     notsa::rr::BootLog18SetPosn(this, x, y, z);
 #endif
     auto& pos = GetPosition();
@@ -87,6 +90,9 @@ void CPlaceable::SetPosn(float x, float y, float z) {
 
 void CPlaceable::SetPosn(const CVector& posn) {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPlaceable::SetPosn(v)", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
+#endif
+#ifdef NOTSA_STATEHASH
     notsa::rr::BootLog18SetPosn(this, posn.x, posn.y, posn.z);
 #endif
     auto& pos = GetPosition();
@@ -94,6 +100,9 @@ void CPlaceable::SetPosn(const CVector& posn) {
 }
 
 void CPlaceable::SetOrientation(float x, float y, float z) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPlaceable::SetOrientation", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
+#endif
     if (!m_matrix) {
         m_placement.m_fHeading = z;
         return;
@@ -366,6 +375,9 @@ void CPlaceable::AllocateMatrix() {
 }
 
 void CPlaceable::SetMatrix(CMatrix& matrix) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPlaceable::SetMatrix", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
+#endif
     if (!m_matrix) {
         if (matrix.GetUp().z == 1.0F) {
             auto& vecForward = matrix.GetForward();

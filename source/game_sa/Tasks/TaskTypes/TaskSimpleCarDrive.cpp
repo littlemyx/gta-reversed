@@ -687,6 +687,9 @@ bool CTaskSimpleCarDrive::ProcessPed(CPed* ped) {
 
 // 0x63C770
 bool CTaskSimpleCarDrive::SetPedPosition(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog45Q("CTaskSimpleCarDrive::SetPedPosition", ped); const notsa::rr::Ped45Scope ped45("CTaskSimpleCarDrive::SetPedPosition", ped); // BOOTLOG45 (log only)
+#endif
     if (m_b08) {
         // Take over the line-up utility task from the other drive task (if any)
         if (const auto other = static_cast<CTaskSimpleCarDrive*>(ped->GetTaskManager().FindTaskByType(TASK_PRIMARY_DEFAULT, TASK_SIMPLE_CAR_DRIVE))) {

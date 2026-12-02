@@ -2865,15 +2865,21 @@ static FILE* Ped45File() { static FILE* f = nullptr; static bool init = false; r
 static int Ped45Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PED45_SLOT"); return e && *e ? std::atoi(e) : -1; }(); return s; }
 static bool Ped45Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Ped45File() && Ped45Slot() >= 0 && Boot34In("NOTSA_BOOTLOG_PED45_REC", "0-0", ranges, init); }
 static CPed* Ped45Ped() { const int s = Ped45Slot(); return s >= 0 && s < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(s) : nullptr; }
-static bool Ped45On(const CEntity* e) { return e && Ped45Frame() && static_cast<const CEntity*>(Ped45Ped()) == e; } // pointer test first: CPlaceable::SetHeading passes non-entities too
-static void Ped45Capture(const CEntity* e, float* st) { // 0-11 matrix r/f/u/p, 12-14 move, 15-17 turn, 18 pitch, 19 roll, 20 moveState, 21 swimMoveState (as float), 22 heading
-    auto* p = static_cast<CPed*>(const_cast<CEntity*>(e));
-    const CMatrix& m = p->GetMatrix();
+static int Ped45VehSlot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PED45_VEH"); return e && *e ? std::atoi(e) : -1; }(); return s; }
+static CVehicle* Ped45Veh() { const int s = Ped45VehSlot(); return s >= 0 && s < (int)GetVehiclePool()->GetSize() ? GetVehiclePool()->GetAt(s) : nullptr; }
+static unsigned g_p45Seq = 0; // order index of the BOOTLOG45 rows
+static bool Ped45On(const CEntity* e) { return e && Ped45Frame() && (static_cast<const CEntity*>(Ped45Ped()) == e || (Ped45VehSlot() >= 0 && static_cast<const CEntity*>(Ped45Veh()) == e)); } // pointer test first: CPlaceable::SetHeading passes non-entities too
+static const char* Ped45Who(const CEntity* e) { return static_cast<const CEntity*>(Ped45Ped()) == e ? "ped" : "veh"; }
+static void Ped45Capture(const CEntity* e, float* st) { // 0-11 matrix r/f/u/p, 12-14 move, 15-17 turn, 18 pitch, 19 roll, 20 moveState, 21 swimMoveState (as float), 22 heading (ped fields 0 for a vehicle)
+    auto* en = const_cast<CEntity*>(e);
+    const CMatrix& m = en->GetMatrix();
     const CVector v[4]{ m.GetRight(), m.GetForward(), m.GetUp(), m.GetPosition() };
     for (int i = 0; i < 4; i++) { st[i * 3] = v[i].x; st[i * 3 + 1] = v[i].y; st[i * 3 + 2] = v[i].z; }
-    st[12] = p->m_vecMoveSpeed.x; st[13] = p->m_vecMoveSpeed.y; st[14] = p->m_vecMoveSpeed.z;
-    st[15] = p->m_vecTurnSpeed.x; st[16] = p->m_vecTurnSpeed.y; st[17] = p->m_vecTurnSpeed.z;
-    st[18] = p->m_pedIK.m_fSlopePitch; st[19] = p->m_pedIK.m_fSlopeRoll; st[20] = (float)(int)p->m_nMoveState; st[21] = (float)(int)p->m_nSwimmingMoveState; st[22] = p->m_fCurrentRotation;
+    auto* ph = static_cast<CPhysical*>(en);
+    st[12] = ph->m_vecMoveSpeed.x; st[13] = ph->m_vecMoveSpeed.y; st[14] = ph->m_vecMoveSpeed.z;
+    st[15] = ph->m_vecTurnSpeed.x; st[16] = ph->m_vecTurnSpeed.y; st[17] = ph->m_vecTurnSpeed.z;
+    if (e->GetIsTypePed()) { auto* p = static_cast<CPed*>(en); st[18] = p->m_pedIK.m_fSlopePitch; st[19] = p->m_pedIK.m_fSlopeRoll; st[20] = (float)(int)p->m_nMoveState; st[21] = (float)(int)p->m_nSwimmingMoveState; st[22] = p->m_fCurrentRotation; }
+    else { st[18] = st[19] = st[20] = st[21] = st[22] = 0.f; }
 }
 static void Ped45State(FILE* h, const char* pfx, const float* st) {
     static const char* const vn[4] = { "r", "f", "u", "p" };
@@ -2888,22 +2894,41 @@ Ped45Scope::~Ped45Scope() {
     float now[26]{}; Ped45Capture(e, now);
     const bool chg = std::memcmp(now, st, 23 * sizeof(float)) != 0;
     FILE* h = Ped45File();
-    std::fprintf(h, "S rec=%d fc=%u %s ped=%d chg=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag, Ped45Slot(), chg ? 1 : 0);
+    std::fprintf(h, "S seq=%u rec=%d fc=%u %s %s=%d chg=%d", g_p45Seq++, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag, Ped45Who(e), Ped45Who(e)[0] == 'p' ? Ped45Slot() : Ped45VehSlot(), chg ? 1 : 0);
     if (chg) { Ped45State(h, "pre.", st); Ped45State(h, "", now); }
     std::fprintf(h, "\n"); std::fflush(h);
 }
 void BootLog45Anim(const CEntity* ped, float pitch, float speed, int mission) {
     if (!Ped45On(ped)) return;
     FILE* h = Ped45File();
-    std::fprintf(h, "A rec=%d fc=%u SetMoveAnimSpeed ped=%d mission=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ped45Slot(), mission);
+    std::fprintf(h, "A seq=%u rec=%d fc=%u SetMoveAnimSpeed ped=%d mission=%d", g_p45Seq++, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ped45Slot(), mission);
     Boot30F(h, "pitch", pitch); Boot30F(h, "speed", speed); std::fprintf(h, "\n"); std::fflush(h);
 }
 void BootLog45Row(const char* kind) {
     if (!Ped45Frame()) return;
-    CPed* p = Ped45Ped(); if (!p) return;
-    float st[26]{}; Ped45Capture(p, st);
     FILE* h = Ped45File();
-    std::fprintf(h, "%s rec=%d fc=%u ped=%d", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ped45Slot()); Ped45State(h, "", st); std::fprintf(h, "\n"); std::fflush(h);
+    for (const CEntity* e : { static_cast<const CEntity*>(Ped45Ped()), Ped45VehSlot() >= 0 ? static_cast<const CEntity*>(Ped45Veh()) : nullptr }) {
+        if (!e) continue;
+        float st[26]{}; Ped45Capture(e, st);
+        std::fprintf(h, "%s seq=%u rec=%d fc=%u %s=%d", kind, g_p45Seq++, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ped45Who(e), Ped45Who(e)[0] == 'p' ? Ped45Slot() : Ped45VehSlot()); Ped45State(h, "", st); std::fprintf(h, "\n");
+    }
+    std::fflush(h);
+}
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+void BootLog45Q(const char* tag, const CEntity* ped) {
+    if (!ped || !Ped45Frame() || static_cast<const CEntity*>(Ped45Ped()) != ped) return;
+    FILE* h = Ped45File();
+    std::fprintf(h, "Q seq=%u rec=%d fc=%u %s ped=%d", g_p45Seq++, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag, Ped45Slot());
+    if (CVehicle* v = Ped45Veh()) { const CMatrix& m = v->GetMatrix(); std::fprintf(h, " veh=%d veh.r=%08x,%08x,%08x veh.f=%08x,%08x,%08x", Ped45VehSlot(), std::bit_cast<uint32_t>(m.GetRight().x), std::bit_cast<uint32_t>(m.GetRight().y), std::bit_cast<uint32_t>(m.GetRight().z), std::bit_cast<uint32_t>(m.GetForward().x), std::bit_cast<uint32_t>(m.GetForward().y), std::bit_cast<uint32_t>(m.GetForward().z)); }
+    const CMatrix& pm = const_cast<CEntity*>(ped)->GetMatrix(); std::fprintf(h, " ped.r=%08x,%08x,%08x ped.f=%08x,%08x,%08x", std::bit_cast<uint32_t>(pm.GetRight().x), std::bit_cast<uint32_t>(pm.GetRight().y), std::bit_cast<uint32_t>(pm.GetRight().z), std::bit_cast<uint32_t>(pm.GetForward().x), std::bit_cast<uint32_t>(pm.GetForward().y), std::bit_cast<uint32_t>(pm.GetForward().z));
+    std::fprintf(h, " callers=");
+#ifdef _WIN32
+    void* bt[6] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 5, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
 }
 // BOOTLOG44 (log only, off by default). See statehash.h.
 static FILE* Gang44File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GANG44", f, init); }

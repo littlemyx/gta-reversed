@@ -1310,6 +1310,9 @@ int32 CBike::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoints) {
 
 // 0x6B9250
 void CBike::ProcessControl() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CBike::ProcessControl", this); // BOOTLOG45 (log only)
+#endif
     SH21_SCOPE(this, "CBike::ProcessControl");
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog13BikeScope bl13Scope_(this); // BOOTLOG13: entry / exit state rows

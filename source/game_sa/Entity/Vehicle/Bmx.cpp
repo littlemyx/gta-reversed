@@ -1,4 +1,5 @@
 #include "StdInc.h"
+#include "portable/statehash.h"
 
 #include <bit>
 #include <numbers>
@@ -101,6 +102,9 @@ bool CBmx::BurstTyre(uint8 tyreComponentId, bool bPhysicalEffect) {
 
 // 0x6BFA30
 void CBmx::ProcessControl() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CBmx::ProcessControl", this); // BOOTLOG45 (log only)
+#endif
     const float BMX_SPRINT_LEANSTART = FRAC_PI_2;
     const float BMX_PEDAL_LEANSTART  = 0.0f;
     const float BMX_SPRINT_LEANMULT  = 0.3f;

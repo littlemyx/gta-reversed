@@ -1350,6 +1350,7 @@ bool CPed::IsPlayer() const
 */
 void CPed::SetPedPositionInCar() {
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog45Q("CPed::SetPedPositionInCar", this); // BOOTLOG45 (log only)
     const notsa::rr::Ped45Scope ped45("CPed::SetPedPositionInCar", this); // BOOTLOG45 (log only)
 #endif
     if (CReplay::Mode == MODE_PLAYBACK) {

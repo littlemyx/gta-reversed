@@ -2216,6 +2216,7 @@ void CWorld::Process() {
     notsa::rr::BootLogMain("WorldProcessEntry");
     notsa::rr::BootLog43World(); // BOOTLOG43 (log only)
     notsa::rr::BootLog45Row("W"); // BOOTLOG45 (log only)
+    struct P45End { ~P45End() { notsa::rr::BootLog45Row("X"); } } p45end; // BOOTLOG45: X rows at every return of CWorld::Process (log only)
 #endif
 
     constexpr float WORLD_PLAYER_SHIFT_DAMPING = 0.707f; // 0x8CDEEC (the float 0.707, not sqrt(2) / 2)

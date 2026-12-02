@@ -312,6 +312,9 @@ CRect CPhysical::GetBoundRect() const {
 // 0x5485E0
 void CPhysical::ProcessControl()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPhysical::ProcessControl", this); // BOOTLOG45 (log only)
+#endif
     PHY31("p.ctl");
     if (!GetIsTypePed())
         physicalFlags.bSubmergedInWater = false;

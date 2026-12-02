@@ -185,6 +185,9 @@ void BootLog46Frame();
 struct Ped45Scope { const char* tag = nullptr; const CEntity* e = nullptr; float st[26]{}; Ped45Scope(const char* t, const CEntity* ent); ~Ped45Scope(); };
 void BootLog45Anim(const CEntity* ped, float pitch, float speed, int mission);
 void BootLog45Row(const char* kind);
+// BOOTLOG45 vehicle target (+_VEH=vehicle pool slot): the generic scopes (CPhysical / CPlaceable / CBike / CBmx ProcessControl) log that vehicle too (who=veh), every row has seq = order index,
+// W / E / X rows list both; Q row = entry of CPed::SetPedPositionInCar / CTaskSimpleCarDrive::SetPedPosition for the ped: the vehicle's and the ped's right / forward bits + 5 callers (offsets from StableId)
+void BootLog45Q(const char* tag, const CEntity* ped);
 struct Gang44Scope { const char* fn = nullptr; const CPed* ped = nullptr; uint64_t rc0 = 0; char chain[160]{}; char callers[96]{}; Gang44Scope(const char* f, const CPed* p); ~Gang44Scope(); };
 void BootLog44Frame();
 void BootLog43Obj(const char* tag, const CEntity* e);

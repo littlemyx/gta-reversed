@@ -1190,6 +1190,7 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
             }
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog18ScanEnd(entity, bl18Before, (int)visResult, bRequestModel, fDistance);
+            notsa::rr::BootLog46Scan(entity, (int)visResult, notsa::rr::BootLog18SiteNow(), sectorX, sectorY); // BOOTLOG46 (log only)
 #endif
 
             if (!bInvisibleEntity)

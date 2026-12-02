@@ -38,6 +38,8 @@
 #include "Pools/Pools.h"
 #include "Game.h"
 #include "Camera.h"
+#include "Draw.h"
+#include <map>
 #include "Hud.h"
 #include "Messages.h"
 #include "WaterLevel.h"
@@ -2737,6 +2739,68 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
     if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG46 (log only, off by default). See statehash.h.
+static FILE* Vis46File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_VIS46", f, init); }
+static bool Vis46Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Vis46File() && Boot34In("NOTSA_BOOTLOG_VIS46_REC", "0-0", ranges, init); }
+struct Vis46Cfg { std::vector<int> slots; std::vector<std::pair<float, float>> pts; };
+static const Vis46Cfg& Vis46Config() {
+    static const Vis46Cfg c = [] {
+        Vis46Cfg x;
+        const char* s = std::getenv("NOTSA_BOOTLOG_VIS46_SLOTS"); if (!s || !*s) s = "10";
+        for (const char* p = s; *p;) { x.slots.push_back(std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; }
+        if (const char* q = std::getenv("NOTSA_BOOTLOG_VIS46_PTS"); q && *q) for (const char* p = q; *p;) { float a = 0, b = 0; if (std::sscanf(p, "%f,%f", &a, &b) == 2) x.pts.emplace_back(a, b); while (*p && *p != ';') p++; if (*p) p++; }
+        return x;
+    }();
+    return c;
+}
+static std::map<const void*, int> g_vis46Marks; // bit 1 = scanned, bit 2 = PreRender ran (this frame)
+static bool Vis46Target(const CEntity* e) {
+    if (!e || !e->GetIsTypePed()) return false;
+    const auto& c = Vis46Config();
+    const int slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    if (std::find(c.slots.begin(), c.slots.end(), slot) != c.slots.end()) return true;
+    const CVector& p = const_cast<CEntity*>(e)->GetPosition();
+    for (const auto& [x, y] : c.pts) if ((p.x - x) * (p.x - x) + (p.y - y) * (p.y - y) < 1.5f * 1.5f) return true;
+    return false;
+}
+static void Vis46Head(FILE* h, const char* kind, const CEntity* e) {
+    auto* ee = const_cast<CEntity*>(e); const CVector& p = ee->GetPosition();
+    std::fprintf(h, "%s rec=%d fc=%u ped=%d model=%d pos=%.9g,%.9g,%.9g", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)GetPedPool()->GetIndex(static_cast<CPed*>(ee)), (int)e->m_nModelIndex, (double)p.x, (double)p.y, (double)p.z);
+}
+void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY) {
+    if (!Vis46Frame() || !Vis46Target(e)) return;
+    g_vis46Marks[e] |= 1;
+    auto* ee = const_cast<CEntity*>(e);
+    FILE* h = Vis46File();
+    static const char* const vn[] = { "INVISIBLE", "VISIBLE", "STREAMME", "CULLED" };
+    Vis46Head(h, "V", e);
+    std::fprintf(h, " sector=%d,%d vis=%d(%s) site=Renderer.cpp:%d rw=%d isVisible=%d", sectorX, sectorY, vis, vis >= 0 && vis < 4 ? vn[vis] : "?", site, ee->GetRwObject() ? 1 : 0, ee->GetIsVisible() ? 1 : 0);
+    const CVector bc = ee->GetBoundCentre(); const float br = ee->GetBoundRadius();
+    Boot30V(h, "boundCentre", bc); Boot30F(h, "boundRadius", br);
+    CVector cp = bc; RwV3dTransformPoints(&cp, &cp, 1, (RwMatrix*)&TheCamera.m_mMatInverse);
+    Boot30V(h, "camSpace", cp); Boot30F(h, "near", CDraw::ms_fNearClipZ); Boot30F(h, "far", CDraw::ms_fFarClipZ);
+    const auto& n = TheCamera.m_avecFrustumNormals;
+    for (int i = 0; i < 4; i++) { char b[8]; std::snprintf(b, sizeof b, "n%d", i); Boot30V(h, b, n[i]); }
+    const double pl[4] = { (double)cp.x * n[0].x + (double)cp.y * n[0].y, (double)cp.x * n[1].x + (double)cp.y * n[1].y, (double)cp.z * n[2].z + (double)cp.y * n[2].y, (double)cp.z * n[3].z + (double)cp.y * n[3].y };
+    std::fprintf(h, " plane=%.9g,%.9g,%.9g,%.9g", pl[0], pl[1], pl[2], pl[3]);
+    std::fprintf(h, " sphereVisible=%d mirror=%d occluded=%d offscreen=%d\n", TheCamera.IsSphereVisible(bc, br) ? 1 : 0, TheCamera.m_bMirrorActive ? 1 : 0, ee->IsEntityOccluded() ? 1 : 0, (int)e->m_bOffscreen);
+    std::fflush(h);
+}
+void BootLog46PreRender(const CEntity* e) {
+    if (!Vis46Frame() || !Vis46Target(e)) return;
+    g_vis46Marks[e] |= 2;
+    FILE* h = Vis46File(); Vis46Head(h, "R", e); std::fprintf(h, " PreRender offscreen=%d\n", (int)e->m_bOffscreen); std::fflush(h);
+}
+void BootLog46Frame() {
+    if (!Vis46Frame()) { g_vis46Marks.clear(); return; }
+    FILE* h = Vis46File();
+    for (auto& p : GetPedPool()->GetAllValid()) {
+        if (!Vis46Target(&p)) continue;
+        const int m = g_vis46Marks.count(&p) ? g_vis46Marks[&p] : 0;
+        Vis46Head(h, "F", &p); std::fprintf(h, " frame_end scanned=%d prerender=%d offscreen=%d\n", m & 1, (m >> 1) & 1, (int)p.m_bOffscreen);
+    }
+    std::fflush(h); g_vis46Marks.clear();
+}
 // BOOTLOG45 (log only, off by default). See statehash.h.
 static FILE* Ped45File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PED45", f, init); }
 static int Ped45Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PED45_SLOT"); return e && *e ? std::atoi(e) : -1; }(); return s; }
@@ -3065,6 +3129,7 @@ static bool C18Win() {
 }
 static int g_c18site = 0;
 void BootLog18Site(int line) { g_c18site = line; }
+int BootLog18SiteNow() { return g_c18site; }
 static bool C18IsClumpObject(const CEntity* e) { return e->GetIsTypeObject() && e->GetRwObject() && RwObjectGetType(e->GetRwObject()) == rpCLUMP; }
 int BootLog18ScanBegin(const void* entity, int, int) {
     g_o19hit = false;
@@ -3313,6 +3378,7 @@ void OnFrame() {
     BootLog11Frame("frame_end"); // BOOTLOG11
     BootLog44Frame(); // BOOTLOG44
     BootLog45Row("E"); // BOOTLOG45
+    BootLog46Frame(); // BOOTLOG46
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

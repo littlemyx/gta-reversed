@@ -5435,6 +5435,7 @@ void CPed::PreRender()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPed::PreRender", this); // BOOTLOG45 (log only)
+    notsa::rr::BootLog46PreRender(this); // BOOTLOG46 (log only)
 #endif
     if (m_nPedState != PEDSTATE_DRIVING)
         PreRenderAfterTest();

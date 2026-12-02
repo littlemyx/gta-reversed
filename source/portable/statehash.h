@@ -86,6 +86,7 @@ void BootLog18CmdEnd();
 void BootLog18SetPosn(const void* placeable, float x, float y, float z); //!< CPlaceable::SetPosn on the player ped: row with the caller chain
 //! BOOTLOG18 NOTSA_BOOTLOG_CUT18=<file> (+ NOTSA_BOOTLOG_CUT18_FC=lo-hi boot frames, default 365-480): CRenderer::ScanSectorList rows for CObjects that have a clump, and one row per cutscene object per CRenderer::ScanWorld
 void BootLog18Site(int line);
+int BootLog18SiteNow(); //!< BOOTLOG46: the line BootLog18Site last stored
 int BootLog18ScanBegin(const void* entity, int sectorX, int sectorY); //!< -1 = not logged, else the load state of the model before the visibility test
 void BootLog18ScanEnd(const void* entity, int before, int vis, bool bRequestModel, float fDistance = 0.f);
 void BootLog18CsFrame();
@@ -171,6 +172,12 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 // BOOTLOG45 (log only, off by default): NOTSA_BOOTLOG_PED45=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOT=ped pool index, required) = ped matrix / speed / slope rows:
 // S row per scoped call (at exit): tag, chg=0 or chg=1 + the state before and after (matrix right/fwd/up/pos, move / turn speed, slope pitch / roll, move state, swim move state; floats hex/decimal),
 // A row = CPed::SetMoveAnimSpeed (pitch, the speed it set, created-by-mission), W row = CWorld::Process entry state, E row = OnFrame (frame end) state
+// BOOTLOG46 (log only, off by default): NOTSA_BOOTLOG_VIS46=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOTS=a,b ped pool slots, default 10; _PTS=x,y;x,y peds within 1.5 m of
+// these points too) = V row per CRenderer::ScanSectorList visit of a target ped (vis result, the Renderer.cpp line of the return, rw object, GetIsVisible, IsSphereVisible inputs / plane values / result,
+// IsEntityOccluded, sector), R row = CPed::PreRender ran, F row at OnFrame per target ped (scanned / prerendered since the previous F row, m_bOffscreen)
+void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
+void BootLog46PreRender(const CEntity* e);
+void BootLog46Frame();
 struct Ped45Scope { const char* tag = nullptr; const CEntity* e = nullptr; float st[26]{}; Ped45Scope(const char* t, const CEntity* ent); ~Ped45Scope(); };
 void BootLog45Anim(const CEntity* ped, float pitch, float speed, int mission);
 void BootLog45Row(const char* kind);

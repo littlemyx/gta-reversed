@@ -2800,6 +2800,57 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG50 (log only, off by default). See statehash.h.
+#ifdef _WIN32
+static FILE* Fov50File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FOVW50", f, init); }
+static volatile uintptr_t g_f50Addr = 0; static uint32_t g_f50Prev = 0; static bool g_f50Armed = false, g_f50Done = false;
+static LONG CALLBACK Fov50Veh(EXCEPTION_POINTERS* ep) {
+    const DWORD code = ep->ExceptionRecord->ExceptionCode;
+    CONTEXT* cx = ep->ContextRecord;
+    if (code == 0xE0AB0050u) {
+        cx->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
+        if (g_f50Addr) { cx->Dr1 = g_f50Addr; cx->Dr7 = (cx->Dr7 & ~((DWORD64)0xF << 20)) | 4 | ((DWORD64)1 << 20) | ((DWORD64)3 << 22); } // L1, RW1 = 01 (write), LEN1 = 11 (4 bytes)
+        else { cx->Dr1 = 0; cx->Dr7 &= ~(DWORD64)4; }
+        cx->Dr6 = 0;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (code == EXCEPTION_SINGLE_STEP && (cx->Dr6 & 2) && g_f50Addr) {
+        cx->Dr6 &= ~(DWORD64)2;
+        const uint32_t now = *(const volatile uint32_t*)g_f50Addr;
+        if (FILE* h = Fov50File()) {
+            const uintptr_t base = (uintptr_t)&StableId;
+            std::fprintf(h, "F rec=%d fc=%u fov %08x/%.9g -> %08x/%.9g callers=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), g_f50Prev, (double)std::bit_cast<float>(g_f50Prev), now, (double)std::bit_cast<float>(now));
+            CONTEXT c = *cx;
+            for (int i = 0; i < 5 && c.Rip; i++) {
+                DWORD64 imageBase = 0; auto* rf = RtlLookupFunctionEntry(c.Rip, &imageBase, nullptr);
+                std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)(c.Rip - base));
+                if (rf) { PVOID hd = nullptr; DWORD64 ef = 0; RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, c.Rip, rf, &c, &hd, &ef, nullptr); } else { c.Rip = *(DWORD64*)c.Rsp; c.Rsp += 8; }
+            }
+            std::fprintf(h, "\n"); std::fflush(h);
+        }
+        g_f50Prev = now;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+void BootLog50Arm() {
+    if (g_f50Done || !g_recording || !Fov50File()) return;
+    static int lo = 0, hi = -1, cam = 0; static bool init = false;
+    if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_FOVW50_REC"); e && *e) { if (std::sscanf(e, "%d-%d", &lo, &hi) < 2) hi = lo; } if (const char* e = std::getenv("NOTSA_BOOTLOG_FOVW50_CAM"); e && *e) cam = std::atoi(e); }
+    const int rec = LoadLogRecFrame();
+    if (!g_f50Armed && rec >= lo - 1 && rec < hi) {
+        static bool vehAdded = false; if (!vehAdded) { AddVectoredExceptionHandler(1, Fov50Veh); vehAdded = true; }
+        g_f50Addr = (uintptr_t)&TheCamera.m_aCams[cam].m_fFOV; g_f50Prev = *(const volatile uint32_t*)g_f50Addr;
+        RaiseException(0xE0AB0050u, 0, 0, nullptr); g_f50Armed = true;
+        std::fprintf(Fov50File(), "# armed at the end of rec %d, Cams[%d].m_fFOV = %08x/%.9g\n", rec, cam, g_f50Prev, (double)std::bit_cast<float>(g_f50Prev)); std::fflush(Fov50File());
+    } else if (g_f50Armed && rec >= hi) {
+        g_f50Addr = 0; RaiseException(0xE0AB0050u, 0, 0, nullptr); g_f50Done = true;
+        std::fprintf(Fov50File(), "# disarmed at the end of rec %d\n", rec); std::fflush(Fov50File());
+    }
+}
+#else
+void BootLog50Arm() {}
+#endif
 // BOOTLOG49 (log only, off by default). See statehash.h.
 static FILE* Cgen49File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CGEN49", f, init); }
 void BootLog49Frame() {
@@ -3514,6 +3565,7 @@ void OnFrame() {
     BootLog46Frame(); // BOOTLOG46
     BootLog47Arm(); // BOOTLOG47
     BootLog49Frame(); // BOOTLOG49
+    BootLog50Arm(); // BOOTLOG50
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

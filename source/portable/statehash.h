@@ -185,6 +185,9 @@ void BootLog47Arm();
 // CTheCarGenerators::CarGeneratorArray entry: index, model, colours, pos (raw int16 / 8), angle, flags, alarm / door chance, min / max delay, next gen time, vehicle handle,
 // generate count, ipl id; plus an H row with NumOfCarGenerators and CTimer ms
 void BootLog49Frame();
+// BOOTLOG50 (log only, off by default, Windows): NOTSA_BOOTLOG_FOVW50=<file> (+_REC=lo-hi recorded frames, default 0-0; _CAM=Cams index, default 0) = a hardware write watchpoint
+// (Dr1, 4 bytes) on TheCamera.Cams[_CAM].m_fFOV, armed at the OnFrame before lo, disarmed at the OnFrame of hi: F row per write (rec, fc, old -> new hex/decimal, rip + 4 callers as offsets from StableId)
+void BootLog50Arm();
 void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, int gCtx, int pedless, int rejected);
 void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
 void BootLog46PreRender(const CEntity* e);

@@ -341,6 +341,9 @@ void CPhysical::ProcessControl()
 
 // 0x54DFB0
 void CPhysical::ProcessCollision() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPhysical::ProcessCollision", this); // BOOTLOG45 (log only)
+#endif
     PHY31("p.col");
     ZoneScoped;
     SH21_SCOPE(this, "CPhysical::ProcessCollision");
@@ -564,6 +567,9 @@ void CPhysical::ProcessCollision() {
 
 // 0x54DB10
 void CPhysical::ProcessShift() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPhysical::ProcessShift", this); // BOOTLOG45 (log only)
+#endif
     PHY31("p.shift");
     ZoneScoped;
 
@@ -877,6 +883,9 @@ CVector CPhysical::GetSpeed(CVector point)
 
 void CPhysical::ApplyMoveSpeed()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPhysical::ApplyMoveSpeed", this); // BOOTLOG45 (log only)
+#endif
     PHY31("p.ams");
     SH21_Z(this, "ApplyMoveSpeed", 0);
     if (physicalFlags.bDontApplySpeed || physicalFlags.bDisableMoveForce)
@@ -894,6 +903,9 @@ void CPhysical::ApplyMoveSpeed()
 // 0x542E20
 void CPhysical::ApplyTurnSpeed()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPhysical::ApplyTurnSpeed", this); // BOOTLOG45 (log only)
+#endif
     PHY31("p.ats");
     SH21_Z(this, "ApplyTurnSpeed", 0);
 #ifdef NOTSA_STATEHASH
@@ -2762,6 +2774,9 @@ void CPhysical::UnsetIsInSafePosition()
 // 0x5483D0
 void CPhysical::ApplyFriction()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPhysical::ApplyFriction", this); // BOOTLOG45 (log only)
+#endif
     PHY31("p.fric0");
     if (physicalFlags.bDisableZ)
     {

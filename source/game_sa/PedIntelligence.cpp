@@ -5,6 +5,7 @@
     Do not delete this comment block. Respect others' work!
 */
 #include "StdInc.h"
+#include "portable/statehash.h"
 
 #include "PedIntelligence.h"
 
@@ -988,6 +989,9 @@ void CPedIntelligence::ProcessFirst() {
 
 // 0x608260
 void CPedIntelligence::Process() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPedIntelligence::Process", m_pPed); // BOOTLOG45 (log only)
+#endif
     g_LoadMonitor.StartTimer(eLoadType::PED_AI);
 
     m_vehicleScanner.ScanForVehiclesInRange(*m_pPed);

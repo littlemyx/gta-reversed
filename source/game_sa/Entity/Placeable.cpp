@@ -105,6 +105,9 @@ void CPlaceable::SetOrientation(float x, float y, float z) {
 }
 
 void CPlaceable::SetHeading(float heading) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPlaceable::SetHeading", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
+#endif
     if (m_matrix)
         m_matrix->SetRotateZOnly(heading);
     else

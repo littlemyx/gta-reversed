@@ -433,6 +433,9 @@ void CPed::operator delete(void* data, int poolRef) {
 * @addr 0x5E4A00
 */
 void CPed::SetMoveAnim() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::SetMoveAnim", this); // BOOTLOG45 (log only)
+#endif
     if (!IsAlive() || bIsDucking || m_pAttachedTo) {
         return;
     }
@@ -773,6 +776,9 @@ void CPed::SetMoveAnimSpeed(CAnimBlendAssociation* association) {
     } else {
         association->m_Speed = pitchFactor + 1.2f - (float)m_nRandomSeed * 0.4f * RAND_MAX_FLOAT_RECIPROCAL; // 0x5DECF4: the exe multiplies by 0.4 (0x858EE8) first, then by the reciprocal (0x858C7C)
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog45Anim(this, m_pedIK.m_fSlopePitch, association->m_Speed, IsCreatedByMission() ? 1 : 0); // BOOTLOG45 (log only)
+#endif
 }
 
 /*!
@@ -2081,6 +2087,9 @@ float CPed::WorkOutHeadingForMovingFirstPerson(float heading) {
 */
 void CPed::UpdatePosition()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::UpdatePosition", this); // BOOTLOG45 (log only)
+#endif
     if (CReplay::Mode == MODE_PLAYBACK) {
         return;
     }
@@ -2703,6 +2712,9 @@ void CPed::SetCharCreatedBy(ePedCreatedBy createdBy) {
  * @addr 0x5E4C50
  */
 void CPed::CalculateNewVelocity() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::CalculateNewVelocity", this); // BOOTLOG45 (log only)
+#endif
     const auto timeStep = CTimer::GetTimeStep();
 
     // Turn towards the aiming rotation
@@ -2867,6 +2879,9 @@ void CPed::CalculateNewVelocity() {
 * @addr 0x5E52E0
 */
 void CPed::CalculateNewOrientation() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::CalculateNewOrientation", this); // BOOTLOG45 (log only)
+#endif
     if (CReplay::Mode != MODE_PLAYBACK && IsPedInControl()) {
         SetOrientation(0.f, 0.f, m_fCurrentRotation);
     }
@@ -3637,6 +3652,9 @@ void CPed::RemoveWeaponForScriptedCutscene()
 */
 void CPed::PreRenderAfterTest()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::PreRenderAfterTest", this); // BOOTLOG45 (log only)
+#endif
     auto* const intel = GetIntelligence();
     if (const auto* swim = intel->GetTaskSwim()) {
         swim->ApplyRollAndPitch(this);
@@ -4983,6 +5001,9 @@ void CPed::DeleteRwObject()
 */
 void CPed::ProcessControl()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ped45Scope ped45("CPed::ProcessControl", this); // BOOTLOG45 (log only)
+#endif
     // x87 keeps the (x*x + y*y) + z*z sum in extended precision (0x406DA0 returns it in ST0 without a sqrt)
     const auto SquaredMagnitudeExt = [](const CVector& v) -> double {
         return ((x87d)v.x * (x87d)v.x + (x87d)v.y * (x87d)v.y) + (x87d)v.z * (x87d)v.z;

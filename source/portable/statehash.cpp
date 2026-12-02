@@ -2737,6 +2737,51 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
     if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG45 (log only, off by default). See statehash.h.
+static FILE* Ped45File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PED45", f, init); }
+static int Ped45Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PED45_SLOT"); return e && *e ? std::atoi(e) : -1; }(); return s; }
+static bool Ped45Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Ped45File() && Ped45Slot() >= 0 && Boot34In("NOTSA_BOOTLOG_PED45_REC", "0-0", ranges, init); }
+static CPed* Ped45Ped() { const int s = Ped45Slot(); return s >= 0 && s < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(s) : nullptr; }
+static bool Ped45On(const CEntity* e) { return e && Ped45Frame() && static_cast<const CEntity*>(Ped45Ped()) == e; } // pointer test first: CPlaceable::SetHeading passes non-entities too
+static void Ped45Capture(const CEntity* e, float* st) { // 0-11 matrix r/f/u/p, 12-14 move, 15-17 turn, 18 pitch, 19 roll, 20 moveState, 21 swimMoveState (as float), 22 heading
+    auto* p = static_cast<CPed*>(const_cast<CEntity*>(e));
+    const CMatrix& m = p->GetMatrix();
+    const CVector v[4]{ m.GetRight(), m.GetForward(), m.GetUp(), m.GetPosition() };
+    for (int i = 0; i < 4; i++) { st[i * 3] = v[i].x; st[i * 3 + 1] = v[i].y; st[i * 3 + 2] = v[i].z; }
+    st[12] = p->m_vecMoveSpeed.x; st[13] = p->m_vecMoveSpeed.y; st[14] = p->m_vecMoveSpeed.z;
+    st[15] = p->m_vecTurnSpeed.x; st[16] = p->m_vecTurnSpeed.y; st[17] = p->m_vecTurnSpeed.z;
+    st[18] = p->m_pedIK.m_fSlopePitch; st[19] = p->m_pedIK.m_fSlopeRoll; st[20] = (float)(int)p->m_nMoveState; st[21] = (float)(int)p->m_nSwimmingMoveState; st[22] = p->m_fCurrentRotation;
+}
+static void Ped45State(FILE* h, const char* pfx, const float* st) {
+    static const char* const vn[4] = { "r", "f", "u", "p" };
+    for (int i = 0; i < 4; i++) std::fprintf(h, " %s%s=%08x,%08x,%08x/%.9g,%.9g,%.9g", pfx, vn[i], std::bit_cast<uint32_t>(st[i * 3]), std::bit_cast<uint32_t>(st[i * 3 + 1]), std::bit_cast<uint32_t>(st[i * 3 + 2]), (double)st[i * 3], (double)st[i * 3 + 1], (double)st[i * 3 + 2]);
+    std::fprintf(h, " %smv=%08x,%08x,%08x/%.9g,%.9g,%.9g", pfx, std::bit_cast<uint32_t>(st[12]), std::bit_cast<uint32_t>(st[13]), std::bit_cast<uint32_t>(st[14]), (double)st[12], (double)st[13], (double)st[14]);
+    std::fprintf(h, " %stv=%08x,%08x,%08x", pfx, std::bit_cast<uint32_t>(st[15]), std::bit_cast<uint32_t>(st[16]), std::bit_cast<uint32_t>(st[17]));
+    std::fprintf(h, " %spitch=%08x/%.9g %sroll=%08x %sms=%d %ssms=%d %srot=%08x/%.9g", pfx, std::bit_cast<uint32_t>(st[18]), (double)st[18], pfx, std::bit_cast<uint32_t>(st[19]), pfx, (int)st[20], pfx, (int)st[21], pfx, std::bit_cast<uint32_t>(st[22]), (double)st[22]);
+}
+Ped45Scope::Ped45Scope(const char* t, const CEntity* ent) { if (Ped45On(ent)) { tag = t; e = ent; Ped45Capture(ent, st); } }
+Ped45Scope::~Ped45Scope() {
+    if (!e) return;
+    float now[26]{}; Ped45Capture(e, now);
+    const bool chg = std::memcmp(now, st, 23 * sizeof(float)) != 0;
+    FILE* h = Ped45File();
+    std::fprintf(h, "S rec=%d fc=%u %s ped=%d chg=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag, Ped45Slot(), chg ? 1 : 0);
+    if (chg) { Ped45State(h, "pre.", st); Ped45State(h, "", now); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog45Anim(const CEntity* ped, float pitch, float speed, int mission) {
+    if (!Ped45On(ped)) return;
+    FILE* h = Ped45File();
+    std::fprintf(h, "A rec=%d fc=%u SetMoveAnimSpeed ped=%d mission=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ped45Slot(), mission);
+    Boot30F(h, "pitch", pitch); Boot30F(h, "speed", speed); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog45Row(const char* kind) {
+    if (!Ped45Frame()) return;
+    CPed* p = Ped45Ped(); if (!p) return;
+    float st[26]{}; Ped45Capture(p, st);
+    FILE* h = Ped45File();
+    std::fprintf(h, "%s rec=%d fc=%u ped=%d", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ped45Slot()); Ped45State(h, "", st); std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG44 (log only, off by default). See statehash.h.
 static FILE* Gang44File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GANG44", f, init); }
 static bool Gang44Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Gang44File() && Boot34In("NOTSA_BOOTLOG_GANG44_REC", "0-0", ranges, init); }
@@ -3267,6 +3312,7 @@ void OnFrame() {
     BootLog9Frame(); // BOOTLOG9
     BootLog11Frame("frame_end"); // BOOTLOG11
     BootLog44Frame(); // BOOTLOG44
+    BootLog45Row("E"); // BOOTLOG45
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

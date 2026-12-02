@@ -39,6 +39,8 @@
 #include "Game.h"
 #include "Camera.h"
 #include "Draw.h"
+#include "CarGenerator.h"
+#include "TheCarGenerators.h"
 #include <map>
 #include "Hud.h"
 #include "Messages.h"
@@ -2798,6 +2800,23 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG49 (log only, off by default). See statehash.h.
+static FILE* Cgen49File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CGEN49", f, init); }
+void BootLog49Frame() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Cgen49File() || !Boot34In("NOTSA_BOOTLOG_CGEN49_REC", "0-0", ranges, init)) return;
+    FILE* h = Cgen49File();
+    std::fprintf(h, "H rec=%d fc=%u ms=%u numCarGens=%u\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned)CTheCarGenerators::NumOfCarGenerators);
+    for (int i = 0; i < (int)std::size(CTheCarGenerators::CarGeneratorArray); i++) {
+        const CCarGenerator& g = CTheCarGenerators::CarGeneratorArray[i];
+        if (!g.m_bIsUsed) continue;
+        const int16_t* raw = reinterpret_cast<const int16_t*>(&g.m_vecPosn);
+        std::fprintf(h, "C rec=%d i=%d model=%d col=%d,%d pos=%d,%d,%d (%.3f,%.3f,%.3f) angle=%d flags=%02x alarm=%u door=%u delay=%u-%u next=%u veh=%d count=%u ipl=%u\n", LoadLogRecFrame(), i, (int)g.m_nModelId,
+            (int)g.m_nPrimaryColor, (int)g.m_nSecondaryColor, raw[0], raw[1], raw[2], raw[0] / 8.0, raw[1] / 8.0, raw[2] / 8.0, (int)(signed char)g.m_nAngle, (unsigned)g.m_nFlags, (unsigned)g.m_nAlarmChance,
+            (unsigned)g.m_nDoorLockChance, (unsigned)g.m_nMinDelay, (unsigned)g.m_nMaxDelay, (unsigned)g.m_nNextGenTime, (int)g.m_nVehicleHandle, (unsigned)g.m_nGenerateCount, (unsigned)g.m_nIplId);
+    }
+    std::fflush(h);
+}
 // BOOTLOG48 (log only, off by default). See statehash.h.
 static FILE* Say48File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SAY48", f, init); }
 static void Say48Ent(FILE* h, const char* n, const CEntity* e) {
@@ -3494,6 +3513,7 @@ void OnFrame() {
     BootLog45Row("E"); // BOOTLOG45
     BootLog46Frame(); // BOOTLOG46
     BootLog47Arm(); // BOOTLOG47
+    BootLog49Frame(); // BOOTLOG49
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

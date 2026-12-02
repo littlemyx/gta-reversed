@@ -181,6 +181,10 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 void BootLog47Arm();
 // BOOTLOG48 (log only, off by default): NOTSA_BOOTLOG_SAY48=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = CAEPedSpeechAudioEntity::I_AddSayEvent rows:
 // E = entry (gCtx, ped pool index of the speech entity's ped, posEntity kind / slot, rand count, 6 callers), D = the 40 / 60 m DistSqr test (camera and posEntity position, hex, distSqr, rejected)
+// BOOTLOG49 (log only, off by default): NOTSA_BOOTLOG_CGEN49=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = at OnFrame (frame end) one C row per used
+// CTheCarGenerators::CarGeneratorArray entry: index, model, colours, pos (raw int16 / 8), angle, flags, alarm / door chance, min / max delay, next gen time, vehicle handle,
+// generate count, ipl id; plus an H row with NumOfCarGenerators and CTimer ms
+void BootLog49Frame();
 void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, int gCtx, int pedless, int rejected);
 void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
 void BootLog46PreRender(const CEntity* e);

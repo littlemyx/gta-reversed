@@ -4963,6 +4963,13 @@ void FlyBySplineVec3(CVector* out, float* data, float time, int32* idx) {
             }
         }
     }
+#ifdef NOTSA_STATEHASH
+    // RR harness only (like CR38): the `> count` test above lets `idx` reach count * 10 + 1 (the exe 0x5B2090 has the same test), one entry past the array that
+    // LoadPathSplines allocated, so the reads below took heap bytes that differ between runs. The reference build clamps to the last entry; the normal build stays like the exe
+    if (*idx > count * 10 - 9) {
+        *idx = count * 10 - 9;
+    }
+#endif
 
     const int32 i = *idx;
 
@@ -5027,6 +5034,14 @@ void FlyBySplineFloat(float* out, float* data, float time, int32* idx) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    // RR harness only (like CR38): the `> count` test above lets `idx` reach count * 4 + 1 (exe 0x5B239C..0x5B23A7 has the same test), one entry past the array, so
+    // data[i..i + 2] were heap bytes that differ between runs (m11 rec 5039: fov 65.0151443 / 65.0150986 / 3.07e9 on the same input). The reference build clamps
+    // to the last entry; the normal build stays like the exe
+    if (*idx > count * 4 - 3) {
+        *idx = count * 4 - 3;
+    }
+#endif
     const int32 i = *idx;
 
     // NOTE: Unlike `FlyBySplineVec3`, the duration is recalculated for the (possibly changed) `idx`

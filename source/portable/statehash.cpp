@@ -2798,6 +2798,36 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG48 (log only, off by default). See statehash.h.
+static FILE* Say48File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SAY48", f, init); }
+static void Say48Ent(FILE* h, const char* n, const CEntity* e) {
+    if (!e) { std::fprintf(h, " %s=-", n); return; }
+    auto* ee = const_cast<CEntity*>(e);
+    if (e->GetIsTypePed()) std::fprintf(h, " %s=ped:%d:%d", n, (int)GetPedPool()->GetIndex(static_cast<CPed*>(ee)), (int)e->m_nModelIndex);
+    else if (e->GetIsTypeVehicle()) std::fprintf(h, " %s=veh:%d:%d", n, (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(ee)), (int)e->m_nModelIndex);
+    else std::fprintf(h, " %s=other:%d", n, (int)e->m_nModelIndex);
+}
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, int gCtx, int pedless, int rejected) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Say48File() || !Boot34In("NOTSA_BOOTLOG_SAY48_REC", "0-0", ranges, init)) return;
+    FILE* h = Say48File();
+    std::fprintf(h, "%c rec=%d fc=%u rc=%llu gCtx=%d pedless=%d", stage, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), gCtx, pedless);
+    Say48Ent(h, "speaker", speaker); Say48Ent(h, "posEntity", posEntity);
+    if (stage == 'D' && posEntity) {
+        const CVector cam = TheCamera.GetPosition(), pos = const_cast<CEntity*>(posEntity)->GetPosition();
+        Boot30V(h, "cam", cam); Boot30V(h, "pos", pos);
+        const float d = CVector::DistSqr(cam, pos); Boot30F(h, "distSqr", d); std::fprintf(h, " rejected=%d", rejected);
+    }
+    std::fprintf(h, " callers=");
+#ifdef _WIN32
+    void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 6, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG46 (log only, off by default). See statehash.h.
 static FILE* Vis46File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_VIS46", f, init); }
 static bool Vis46Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Vis46File() && Boot34In("NOTSA_BOOTLOG_VIS46_REC", "0-0", ranges, init); }

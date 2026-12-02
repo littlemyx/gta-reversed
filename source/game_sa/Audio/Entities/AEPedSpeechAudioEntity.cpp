@@ -1352,6 +1352,9 @@ eSoundBank CAEPedSpeechAudioEntity::GetVoiceSoundBank(eGlobalSpeechContext gCtx,
 // 0x4E6550 / 0x4E60D0
 template<bool IsPedless>
 int16 CAEPedSpeechAudioEntity::I_AddSayEvent(const CEntity* posEntity, eAudioEvents audioEvent, eGlobalSpeechContext gCtx, uint32 startTimeDelayMs, float probability, bool overrideSilence, bool isForceAudible, bool isFrontEnd) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog48Say('E', posEntity, m_Entity, (int)gCtx, IsPedless ? 1 : 0, 0); // BOOTLOG48 (log only)
+#endif
     if (!m_IsInitialized || s_bAllSpeechDisabled || m_IsSpeechForScriptsDisabled) {
         return -1;
     }
@@ -1430,6 +1433,9 @@ int16 CAEPedSpeechAudioEntity::I_AddSayEvent(const CEntity* posEntity, eAudioEve
 
     // 0x4E6750: the exe reads the position of the entity here only (after every early out); the port read it on entry (a ped without a matrix faulted)
     // exe 0x4E6786 / 0x4E6225: fcomp 1600.0 / 3600.0 + je => rejected only when the squared distance is strictly greater
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog48Say('D', posEntity, m_Entity, (int)gCtx, IsPedless ? 1 : 0, CVector::DistSqr(TheCamera.GetPosition(), posEntity->GetPosition()) > sq(IsPedless ? 60.f : 40.f) ? 1 : 0); // BOOTLOG48 (log only, pure reads)
+#endif
     if (CVector::DistSqr(TheCamera.GetPosition(), posEntity->GetPosition()) > sq(IsPedless ? 60.f : 40.f)) {
         return -1;
     }

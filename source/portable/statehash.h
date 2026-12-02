@@ -179,6 +179,9 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 // (Dr0, 1 byte) on the first CEntity flag byte of that ped pool slot, armed at the first OnFrame with a player ped: W row per write that changes m_bIsVisible (bit 7):
 // rec, fc, old -> new, the byte, the slot's ref / model, rip + 3 callers (offsets from StableId); a count of the other writes to that byte
 void BootLog47Arm();
+// BOOTLOG48 (log only, off by default): NOTSA_BOOTLOG_SAY48=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = CAEPedSpeechAudioEntity::I_AddSayEvent rows:
+// E = entry (gCtx, ped pool index of the speech entity's ped, posEntity kind / slot, rand count, 6 callers), D = the 40 / 60 m DistSqr test (camera and posEntity position, hex, distSqr, rejected)
+void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, int gCtx, int pedless, int rejected);
 void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
 void BootLog46PreRender(const CEntity* e);
 void BootLog46Frame();

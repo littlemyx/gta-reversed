@@ -206,7 +206,10 @@ public:
     * @return 3D Distance between 2 points
     */
     static inline float Dist(CVector a, CVector b) {
-        return (a - b).Magnitude();
+        // Not `(a - b)`: inside the class body the free `operator-(CVector, CVector)` (declared after the class) is not visible yet, so `a - b` picked
+        // CVector2D's operator- through the implicit CVector2D(const CVector&) conversion and these returned the 2D distance. The exe sites are 3D
+        // (e.g. CAEPedSpeechAudioEntity::AddSayEvent 0x4E6766 / 0x4E6786: 0x40FE60 vector difference + 0x406DA0 x*x + y*y + z*z).
+        return CVector{ a.x - b.x, a.y - b.y, a.z - b.z }.Magnitude();
     }
 
     /*!
@@ -216,7 +219,7 @@ public:
     * @return 3D Squared distance between 2 points
     */
     static inline float DistSqr(CVector a, CVector b) {
-        return (a - b).SquaredMagnitude();
+        return CVector{ a.x - b.x, a.y - b.y, a.z - b.z }.SquaredMagnitude(); // 3D, see Dist
     }
 
     NLOHMANN_DEFINE_TYPE_INTRUSIVE(CVector, x, y, z);

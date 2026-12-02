@@ -5177,6 +5177,16 @@ void CCam::Process_FlyBy(const CVector& target, float orientation, float speedVa
 
     m_fFOV = gFlyByFov;
 #ifdef NOTSA_STATEHASH
+    if (FILE* lf = notsa::rr::FlyByLog()) { // SH7 NOTSA_SH_FLYBYLOG P rows: the four path arrays (count + all floats as hex) once per frame of the log window (log only)
+        for (int pa = 0; pa < 4; pa++) {
+            const float* d = TheCamera.m_aPathArray[pa].m_pArrPathData;
+            if (!d) { std::fprintf(lf, "%d P path=%d null\n", notsa::rr::LoadLogRecFrame(), pa); continue; }
+            const int cnt = NOTSA_FTOL(int32, d[0]), per = pa < 2 ? 4 : 10;
+            std::fprintf(lf, "%d P path=%d count=%d data=", notsa::rr::LoadLogRecFrame(), pa, cnt);
+            for (int k = 1; k <= cnt * per && k <= 4000; k++) std::fprintf(lf, k > 1 ? ",%08x" : "%08x", std::bit_cast<uint32_t>(d[k]));
+            std::fprintf(lf, "\n");
+        }
+    }
     if (FILE* lf = notsa::rr::FlyByLog()) { // SH7 NOTSA_SH_FLYBYLOG (log only)
         std::fprintf(lf, "%d %llu %s mode=%d starting=%d finished=%d ts=%.9g tsNC=%.9g elapsed=%.9g time=%.9g endtest=%d finish=%u pos=%.9g seg=%d,%d,%d,%d fov=%.9g src=%.9g,%.9g,%.9g front=%.9g,%.9g,%.9g\n", notsa::rr::LoadLogRecFrame(), (unsigned long long)notsa::rr::RandCountNow(), "B", (int)m_nMode,
             (int)TheCamera.m_bStartingSpline, (int)TheCamera.m_bCutsceneFinished, (double)CTimer::GetTimeStep(), (double)CTimer::GetTimeStepNonClipped(), (double)m_fTimeElapsedFloat, (double)time, (int)(static_cast<double>(m_nFinishTime) <= time), (unsigned)m_nFinishTime, (double)TheCamera.m_fPositionAlongSpline,

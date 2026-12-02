@@ -2739,6 +2739,65 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
     if (veh->m_matrix) Boot37M(h, "m", *veh->m_matrix);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG47 (log only, off by default). See statehash.h.
+#ifdef _WIN32
+static FILE* VisW47File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_VISW47", f, init); }
+static volatile uintptr_t g_w47Addr = 0; static uint8_t g_w47Prev = 0; static unsigned long long g_w47Other = 0; static bool g_w47Armed = false, g_w47Done = false;
+static int W47Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_VISW47_SLOT"); return e && *e ? std::atoi(e) : 10; }(); return s; }
+static int W47Until() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_VISW47_UNTIL"); return e && *e ? std::atoi(e) : 2891; }(); return s; }
+static LONG CALLBACK VisW47Veh(EXCEPTION_POINTERS* ep) {
+    const DWORD code = ep->ExceptionRecord->ExceptionCode;
+    CONTEXT* cx = ep->ContextRecord;
+    if (code == 0xE0AB0047u) { // arm / disarm request raised by BootLog47Arm on the main thread: the debug registers come back with this context
+        cx->ContextFlags |= CONTEXT_DEBUG_REGISTERS;
+        if (g_w47Addr) { cx->Dr0 = g_w47Addr; cx->Dr7 = (cx->Dr7 & ~((DWORD64)0xF << 16)) | 1 | ((DWORD64)1 << 16); } // L0, RW0 = 01 (write), LEN0 = 00 (1 byte)
+        else { cx->Dr0 = 0; cx->Dr7 &= ~(DWORD64)1; }
+        cx->Dr6 = 0;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    if (code == EXCEPTION_SINGLE_STEP && (cx->Dr6 & 1) && g_w47Addr) {
+        cx->Dr6 = 0;
+        const uint8_t now = *(const volatile uint8_t*)g_w47Addr;
+        if (((now ^ g_w47Prev) & 0x80) == 0) { g_w47Other++; g_w47Prev = now; return EXCEPTION_CONTINUE_EXECUTION; }
+        if (FILE* h = VisW47File()) {
+            const uintptr_t base = (uintptr_t)&StableId;
+            CPed* p = W47Slot() < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(W47Slot()) : nullptr;
+            std::fprintf(h, "W rec=%d fc=%u slot=%d visible %d->%d byte=%02x->%02x otherWrites=%llu occupied=%d model=%d ref=%d rip=%llx callers=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), W47Slot(),
+                (g_w47Prev >> 7) & 1, (now >> 7) & 1, g_w47Prev, now, g_w47Other, p ? 1 : 0, p ? (int)p->m_nModelIndex : -1, p ? GetPedPool()->GetRef(p) : -1, (unsigned long long)(cx->Rip - base));
+            CONTEXT c = *cx; int n = 0;
+            for (int i = 0; i < 5 && c.Rip; i++) {
+                DWORD64 imageBase = 0; auto* rf = RtlLookupFunctionEntry(c.Rip, &imageBase, nullptr);
+                if (i) std::fprintf(h, n++ ? ",%llx" : "%llx", (unsigned long long)(c.Rip - base));
+                if (rf) { PVOID hd = nullptr; DWORD64 ef = 0; RtlVirtualUnwind(UNW_FLAG_NHANDLER, imageBase, c.Rip, rf, &c, &hd, &ef, nullptr); } else { c.Rip = *(DWORD64*)c.Rsp; c.Rsp += 8; }
+            }
+            std::fprintf(h, "\n"); std::fflush(h);
+        }
+        g_w47Prev = now;
+        return EXCEPTION_CONTINUE_EXECUTION;
+    }
+    return EXCEPTION_CONTINUE_SEARCH;
+}
+void BootLog47Arm() {
+    if (g_w47Done || !VisW47File()) return;
+    if (g_w47Armed) {
+        if (g_recording && LoadLogRecFrame() > W47Until()) { g_w47Addr = 0; RaiseException(0xE0AB0047u, 0, 0, nullptr); g_w47Done = true; std::fprintf(VisW47File(), "# disarmed after rec %d, other writes %llu\n", W47Until(), g_w47Other); std::fflush(VisW47File()); }
+        return;
+    }
+    CPed* pl = FindPlayerPed(); if (!pl) return;
+    static bool vehAdded = false; if (!vehAdded) { AddVectoredExceptionHandler(1, VisW47Veh); vehAdded = true; }
+    const intptr_t flagsOff = (intptr_t)((const uint8_t*)&pl->m_nFlags - (const uint8_t*)static_cast<CEntity*>(pl));
+    const intptr_t slotAddr = (intptr_t)static_cast<CEntity*>(pl) + ((intptr_t)W47Slot() - (intptr_t)GetPedPool()->GetIndex(pl)) * (intptr_t)sizeof(CCopPed);
+    g_w47Addr = (uintptr_t)(slotAddr + flagsOff);
+    g_w47Prev = *(const volatile uint8_t*)g_w47Addr;
+    RaiseException(0xE0AB0047u, 0, 0, nullptr);
+    g_w47Armed = true;
+    std::fprintf(VisW47File(), "# armed at fc=%u rec=%d: slot %d flags byte at slot+%lld, now %02x (visible %d), slot occupied=%d\n", (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), W47Slot(), (long long)flagsOff, g_w47Prev, (g_w47Prev >> 7) & 1,
+        GetPedPool()->GetAt(W47Slot()) ? 1 : 0);
+    std::fflush(VisW47File());
+}
+#else
+void BootLog47Arm() {}
+#endif
 // BOOTLOG46 (log only, off by default). See statehash.h.
 static FILE* Vis46File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_VIS46", f, init); }
 static bool Vis46Frame() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Vis46File() && Boot34In("NOTSA_BOOTLOG_VIS46_REC", "0-0", ranges, init); }
@@ -3379,6 +3438,7 @@ void OnFrame() {
     BootLog44Frame(); // BOOTLOG44
     BootLog45Row("E"); // BOOTLOG45
     BootLog46Frame(); // BOOTLOG46
+    BootLog47Arm(); // BOOTLOG47
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

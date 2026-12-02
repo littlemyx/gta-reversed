@@ -175,6 +175,10 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 // BOOTLOG46 (log only, off by default): NOTSA_BOOTLOG_VIS46=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOTS=a,b ped pool slots, default 10; _PTS=x,y;x,y peds within 1.5 m of
 // these points too) = V row per CRenderer::ScanSectorList visit of a target ped (vis result, the Renderer.cpp line of the return, rw object, GetIsVisible, IsSphereVisible inputs / plane values / result,
 // IsEntityOccluded, sector), R row = CPed::PreRender ran, F row at OnFrame per target ped (scanned / prerendered since the previous F row, m_bOffscreen)
+// BOOTLOG47 (log only, off by default, Windows): NOTSA_BOOTLOG_VISW47=<file> (+_SLOT=ped pool slot, default 10; _UNTIL=last recorded frame, default 2891) = a hardware write watchpoint
+// (Dr0, 1 byte) on the first CEntity flag byte of that ped pool slot, armed at the first OnFrame with a player ped: W row per write that changes m_bIsVisible (bit 7):
+// rec, fc, old -> new, the byte, the slot's ref / model, rip + 3 callers (offsets from StableId); a count of the other writes to that byte
+void BootLog47Arm();
 void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
 void BootLog46PreRender(const CEntity* e);
 void BootLog46Frame();

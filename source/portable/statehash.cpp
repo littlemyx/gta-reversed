@@ -2838,6 +2838,7 @@ void BootLog50Arm() {
     static int lo = 0, hi = -1, cam = 0; static bool init = false;
     if (!init) { init = true; if (const char* e = std::getenv("NOTSA_BOOTLOG_FOVW50_REC"); e && *e) { if (std::sscanf(e, "%d-%d", &lo, &hi) < 2) hi = lo; } if (const char* e = std::getenv("NOTSA_BOOTLOG_FOVW50_CAM"); e && *e) cam = std::atoi(e); }
     const int rec = LoadLogRecFrame();
+    if (g_f50Armed && !g_f50Done && g_f50Addr) { const uint32_t m = *(const volatile uint32_t*)g_f50Addr; std::fprintf(Fov50File(), "E rec=%d fc=%u frame end: fov in memory %08x/%.9g (last trapped write %08x)\n", rec, (unsigned)CTimer::GetFrameCounter(), m, (double)std::bit_cast<float>(m), g_f50Prev); std::fflush(Fov50File()); }
     if (!g_f50Armed && rec >= lo - 1 && rec < hi) {
         static bool vehAdded = false; if (!vehAdded) { AddVectoredExceptionHandler(1, Fov50Veh); vehAdded = true; }
         g_f50Addr = (uintptr_t)&TheCamera.m_aCams[cam].m_fFOV; g_f50Prev = *(const volatile uint32_t*)g_f50Addr;

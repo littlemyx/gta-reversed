@@ -6263,7 +6263,14 @@ void CAutomobile::PlaceOnRoadProperly()
     CColPoint colPoint{};
     CEntity* colEntity;
     float fColZ;
-    if (CWorld::ProcessVerticalLine(vecFrontCheck, vecFrontCheck.z + 5.0F, colPoint, colEntity, true)) {
+#ifdef NOTSA_STATEHASH // BOOTLOG62 (log only, pure reads; the entity only when the line hit)
+#define PVL62(tag, org, endZ, ret) notsa::rr::BootLog62Pvl(this, tag, org, endZ, (ret) ? 1 : 0, colPoint.m_vecPoint, colPoint.m_vecNormal, *(const uint8*)&colPoint.m_nLightingB, (int)colPoint.m_nSurfaceTypeB, (ret) ? colEntity : nullptr)
+#else
+#define PVL62(tag, org, endZ, ret) ((void)0)
+#endif
+    const bool pvl62FrontUp = CWorld::ProcessVerticalLine(vecFrontCheck, vecFrontCheck.z + 5.0F, colPoint, colEntity, true);
+    PVL62("frontUp", vecFrontCheck, vecFrontCheck.z + 5.0F, pvl62FrontUp);
+    if (pvl62FrontUp) {
         m_bTunnel = colEntity->m_bTunnel;
         m_bTunnelTransition = colEntity->m_bTunnelTransition;
 
@@ -6273,6 +6280,7 @@ void CAutomobile::PlaceOnRoadProperly()
     }
     // exe 0x6AF420: the lighting / z assignment is shared by the "second line hit, first one closer" case (z from the first hit, lighting from the second colPoint)
     const bool bColFoundBelow = CWorld::ProcessVerticalLine(vecFrontCheck, vecFrontCheck.z - 5.0F, colPoint, colEntity, true);
+    PVL62("frontDown", vecFrontCheck, vecFrontCheck.z - 5.0F, bColFoundBelow);
     if (bColFoundBelow && (!bColFoundFront || std::fabs(vecFrontCheck.z - colPoint.m_vecPoint.z) < std::fabs(vecFrontCheck.z - fColZ))) {
         m_bTunnel = colEntity->m_bTunnel;
         m_bTunnelTransition = colEntity->m_bTunnelTransition;
@@ -6287,7 +6295,9 @@ void CAutomobile::PlaceOnRoadProperly()
 
     bool bColFoundRear = false;
     colEntity = nullptr;
-    if (CWorld::ProcessVerticalLine(vecRearCheck, vecRearCheck.z + 5.0F, colPoint, colEntity, true)) {
+    const bool pvl62RearUp = CWorld::ProcessVerticalLine(vecRearCheck, vecRearCheck.z + 5.0F, colPoint, colEntity, true);
+    PVL62("rearUp", vecRearCheck, vecRearCheck.z + 5.0F, pvl62RearUp);
+    if (pvl62RearUp) {
         m_bTunnel = colEntity->m_bTunnel;
         m_bTunnelTransition = colEntity->m_bTunnelTransition;
 
@@ -6297,6 +6307,8 @@ void CAutomobile::PlaceOnRoadProperly()
     }
     // exe 0x6AF420: the lighting / z assignment is shared by the "second line hit, first one closer" case (z from the first hit, lighting from the second colPoint)
     const bool bColFoundBelowRear = CWorld::ProcessVerticalLine(vecRearCheck, vecRearCheck.z - 5.0F, colPoint, colEntity, true);
+    PVL62("rearDown", vecRearCheck, vecRearCheck.z - 5.0F, bColFoundBelowRear);
+#undef PVL62
     if (bColFoundBelowRear && (!bColFoundRear || std::fabs(vecRearCheck.z - colPoint.m_vecPoint.z) < std::fabs(vecRearCheck.z - fColZ))) {
         m_bTunnel = colEntity->m_bTunnel;
         m_bTunnelTransition = colEntity->m_bTunnelTransition;

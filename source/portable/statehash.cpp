@@ -3144,6 +3144,21 @@ void BootLog61Frame() {
     std::fprintf(h, "E rec=%d fc=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter()); Say48Ent(h, "ent", g_fxe61Ent); std::fprintf(h, " mat=%p", g_fxe61Mat);
     Fxe61Pos(h, g_fxe61Ent, g_fxe61Mat); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG62 (log only, off by default). See statehash.h.
+static FILE* Pvl62File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PVL62", f, init); }
+void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, float endZ, int ret, const CVector& hit, const CVector& normal, int lighting, int surface, const CEntity* ent) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int model = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PVL62_MODEL"); return e && *e ? std::atoi(e) : 406; }();
+    if (!veh || (int)veh->m_nModelIndex != model || !g_recording || !Pvl62File() || !Boot34In("NOTSA_BOOTLOG_PVL62_REC", "0-0", ranges, init)) return;
+    FILE* h = Pvl62File();
+    std::fprintf(h, "L rec=%d fc=%u %s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag); Say48Ent(h, "veh", veh);
+    Boot30V(h, "origin", origin); Boot30F(h, "endZ", endZ); std::fprintf(h, " ret=%d", ret);
+    if (ret) {
+        Boot30V(h, "hit", hit); Boot30V(h, "normal", normal); std::fprintf(h, " lightingB=0x%02x surfaceB=%d", lighting & 0xff, surface);
+        Say48Ent(h, "ent", ent); if (ent) std::fprintf(h, " entSid=%08x", (unsigned)StableId(ent));
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG57 (log only, off by default). See statehash.h.
 static FILE* Occ57File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCC57", f, init); }
 static bool g_occ57On = false;

@@ -232,6 +232,9 @@ void BootLog58Init(const CEntity* veh);
 // CPlaceable position and matrix-allocated flag, the modelling RwMatrix pointer and its pos, all hex); E rows at every OnFrame of _REC (default 0-0) with the same entity's positions (last X entity)
 void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat, const CVector& matPos);
 void BootLog61Frame();
+// BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
+// CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, float endZ, int ret, const CVector& hit, const CVector& normal, int lighting, int surface, const CEntity* ent);
 // BOOTLOG61 R rows: CEntity::CreateRwObject (C, after the instance exists) / DeleteRwObject (D, entry) of the last X entity, any frame, with 6 callers (offsets from StableId)
 void BootLog61Rw(char kind, const CEntity* e);
 // BOOTLOG59 (log only, off by default): NOTSA_BOOTLOG_PRE59=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = V row per vehicle that CRenderer::PreRender calls PreRender on

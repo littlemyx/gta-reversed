@@ -2800,6 +2800,30 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG51 (log only, off by default). See statehash.h.
+static FILE* Race51File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_RACE51", f, init); }
+bool BootLog51On(const CEntity* veh) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_RACE51_SLOT"); return e && *e ? std::atoi(e) : -1; }();
+    if (!veh || !g_recording || !Race51File() || !veh->GetIsTypeVehicle() || !Boot34In("NOTSA_BOOTLOG_RACE51_REC", "0-0", ranges, init)) return false;
+    return slot < 0 || (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(veh))) == slot;
+}
+static void Race51Head(FILE* h, char kind, const CEntity* veh) {
+    std::fprintf(h, "%c rec=%d fc=%u veh=%d model=%d", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(veh))), (int)veh->m_nModelIndex);
+}
+void BootLog51Bend(const CEntity* veh, int i, int ret, float curSpeed, float orientPre, float limitPre, float orient, float limit) {
+    if (!BootLog51On(veh)) return;
+    FILE* h = Race51File(); Race51Head(h, 'B', veh);
+    std::fprintf(h, " i=%d ret=%d", i, ret); Boot30F(h, "curSpeed", curSpeed); Boot30F(h, "orient.pre", orientPre); Boot30F(h, "limit.pre", limitPre); Boot30F(h, "orient", orient); Boot30F(h, "limit", limit);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog51Main(const CEntity* veh, float curSpeed, const CVector& mv, const CVector& fwd, float outSpeedLimit, int bendLink, float trafficLimit, float speedFactor, int cruise, double targetSpeed, float speedDiff) {
+    if (!BootLog51On(veh)) return;
+    FILE* h = Race51File(); Race51Head(h, 'S', veh);
+    Boot30F(h, "curSpeed", curSpeed); Boot30V(h, "move", mv); Boot30V(h, "fwd", fwd); Boot30F(h, "outSpeedLimit", outSpeedLimit); std::fprintf(h, " bendLink=%04x", bendLink & 0xFFFF);
+    Boot30F(h, "trafficLimit", trafficLimit); Boot30F(h, "speedFactor", speedFactor); std::fprintf(h, " cruise=%d targetSpeed.d=%016llx/%.17g", cruise, (unsigned long long)std::bit_cast<uint64_t>(targetSpeed), targetSpeed);
+    Boot30F(h, "targetSpeed.f", (float)targetSpeed); Boot30F(h, "speedDiff", speedDiff); std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG50 (log only, off by default). See statehash.h.
 #ifdef _WIN32
 static FILE* Fov50File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FOVW50", f, init); }

@@ -6333,7 +6333,14 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle* vehicle, float* 
     CVector  outPos;
     uint16   bendLink = 0xFFFF;
     for (auto i = 0; i < 4; i++) {
+#ifdef NOTSA_STATEHASH
+        const float orient51 = outOrientation, limit51 = outSpeedLimit; // BOOTLOG51 (log only)
+        const bool bend51 = DealWithBend_Racing(vehicle, links[i], links[i + 1], links[i + 2], links[i + 3], dirs[i], dirs[i + 1], dirs[i + 2], dirs[i + 3], curSpeed, &outOrientation, &outSpeedLimit, &outUnk3, &outUnk4, &outPos); // 0x428040
+        notsa::rr::BootLog51Bend(vehicle, i, bend51 ? 1 : 0, curSpeed, orient51, limit51, outOrientation, outSpeedLimit);
+        if (bend51) {
+#else
         if (DealWithBend_Racing(vehicle, links[i], links[i + 1], links[i + 2], links[i + 3], dirs[i], dirs[i + 1], dirs[i + 2], dirs[i + 3], curSpeed, &outOrientation, &outSpeedLimit, &outUnk3, &outUnk4, &outPos)) { // 0x428040
+#endif
             bendLink = RawOf(links[i]);
             break;
         }
@@ -6418,6 +6425,9 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing(CVehicle* vehicle, float* 
     *pBrake = 0.0f;
     const x87d targetSpeed = (x87d)speedFactor * (int32)ap.m_nCruiseSpeed;
     const float  speedDiff   = (float)(targetSpeed - curSpeed);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog51Main(vehicle, curSpeed, moveSpd, vehFwd, outSpeedLimit, (int)bendLink, trafficLimit, speedFactor, (int32)ap.m_nCruiseSpeed, (double)targetSpeed, speedDiff); // BOOTLOG51 (log only)
+#endif
     if (targetSpeed < 0.05f && speedDiff < 0.03f) { // 0x858C28, 0x858B10
         *pBrake = 1.0f;
         *pGas   = 0.0f;

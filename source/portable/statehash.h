@@ -188,6 +188,12 @@ void BootLog49Frame();
 // BOOTLOG50 (log only, off by default, Windows): NOTSA_BOOTLOG_FOVW50=<file> (+_REC=lo-hi recorded frames, default 0-0; _CAM=Cams index, default 0) = a hardware write watchpoint
 // (Dr1, 4 bytes) on TheCamera.Cams[_CAM].m_fFOV, armed at the OnFrame before lo, disarmed at the OnFrame of hi: F row per write (rec, fc, old -> new hex/decimal, rip + 4 callers as offsets from StableId)
 void BootLog50Arm();
+// BOOTLOG51 (log only, off by default): NOTSA_BOOTLOG_RACE51=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOT=vehicle pool index, default -1 = all) =
+// CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing rows: B = one DealWithBend_Racing call of the bend loop (i, result, curSpeed, orientation / speed limit before and after),
+// S = after speedDiff (curSpeed and its move speed / forward inputs, outSpeedLimit, bendLink, traffic limit, speed factor, cruise, targetSpeed as the x87 double and as float, speedDiff)
+bool BootLog51On(const CEntity* veh);
+void BootLog51Bend(const CEntity* veh, int i, int ret, float curSpeed, float orientPre, float limitPre, float orient, float limit);
+void BootLog51Main(const CEntity* veh, float curSpeed, const CVector& mv, const CVector& fwd, float outSpeedLimit, int bendLink, float trafficLimit, float speedFactor, int cruise, double targetSpeed, float speedDiff);
 void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, int gCtx, int pedless, int rejected);
 void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
 void BootLog46PreRender(const CEntity* e);

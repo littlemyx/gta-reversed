@@ -1,4 +1,5 @@
 #include "StdInc.h"
+#include "portable/statehash.h"
 
 #include "TimeCycle.h"
 #include "PostEffects.h"
@@ -230,6 +231,9 @@ void CTimeCycle::Update() {
 
 // 0x55FEC0
 void CTimeCycle::StartExtraColour(int32 color, bool bNoExtraColorInterior) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog53Extra(1, color, bNoExtraColorInterior ? 1 : 0); // BOOTLOG53 (log only)
+#endif
     m_ExtraColourWeatherType = color / NUM_HOURS + WEATHER_EXTRA_START;
     m_ExtraColour = color % NUM_HOURS;
     m_bExtraColourOn = true;
@@ -241,6 +245,9 @@ void CTimeCycle::StartExtraColour(int32 color, bool bNoExtraColorInterior) {
 
 // 0x55FF20
 void CTimeCycle::StopExtraColour(bool bNoExtraColorInterior) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog53Extra(0, -1, bNoExtraColorInterior ? 1 : 0); // BOOTLOG53 (log only)
+#endif
     m_bExtraColourOn = false;
     if (!bNoExtraColorInterior) {
         m_ExtraColourInter = 0.0f;

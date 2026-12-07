@@ -244,6 +244,9 @@ void CWaterLevel::AddWaveToResult(float x, float y, float* pfWaterLevel, float f
         CalculateWavesOnlyForCoordinate2(ix + 2, iy,     fUnkn1, fUnkn2, &h1);
         CalculateWavesOnlyForCoordinate2(ix,     iy + 2, fUnkn1, fUnkn2, &h2);
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog54Wave(fracX, fracY, 0, h0, h1, h2); // BOOTLOG54 (log only)
+#endif
         const float dz1 = h2 - h0;
         const float dz2 = h1 - h0;
         if (!pVecNormal) {
@@ -261,6 +264,9 @@ void CWaterLevel::AddWaveToResult(float x, float y, float* pfWaterLevel, float f
         CalculateWavesOnlyForCoordinate2(ix,     iy + 2, fUnkn1, fUnkn2, &h1);
         CalculateWavesOnlyForCoordinate2(ix + 2, iy,     fUnkn1, fUnkn2, &h2);
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog54Wave(fracX, fracY, 1, h0, h1, h2); // BOOTLOG54 (log only)
+#endif
         const float dz2 = h2 - h0;
         const float dz1 = h1 - h0;
         if (!pVecNormal) {
@@ -1130,12 +1136,21 @@ bool CWaterLevel::GetWaterLevel(float x, float y, float z, float& pOutWaterLevel
         return false;
     }
      
+#ifdef NOTSA_STATEHASH
+    const float base54 = pOutWaterLevel; // BOOTLOG54 (log only)
+#endif
     if ((pOutWaterLevel - z > 3.0F) && !bTouchingWater) {
         pOutWaterLevel = 0.0F;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog54Level(x, y, z, base54, smallWaves, bigWaves, pOutWaterLevel, 0);
+#endif
         return false;
     }
 
     AddWaveToResult(x, y, &pOutWaterLevel, smallWaves, bigWaves, pVecNormals);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog54Level(x, y, z, base54, smallWaves, bigWaves, pOutWaterLevel, 1);
+#endif
 
     return true;
 }

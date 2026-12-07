@@ -496,6 +496,9 @@ void cBuoyancy::FindWaterLevel(const CVector& vecInitialZPos, CVector* outVecOff
 
 void cBuoyancy::FindWaterLevelNorm(const CVector& vecInitialZPos, CVector* outVecOffset, tWaterLevel* outInWaterState, CVector* outVecNormal)
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Wave54Scope wave54; // BOOTLOG54 (log only): marks the GetWaterLevel calls of FindWaterLevelNorm
+#endif
     CVector transformedPos = m_EntityMatrix.TransformVector(*outVecOffset);
     auto vecWorldPos = transformedPos + m_vecPos;
     CWaterLevel::GetWaterLevel(vecWorldPos.x, vecWorldPos.y, m_vecPos.z, outVecOffset->z, true, outVecNormal);

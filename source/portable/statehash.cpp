@@ -2803,6 +2803,63 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG53 (log only, off by default). See statehash.h.
+static FILE* Tcyc53File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TCYC53", f, init); }
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+void BootLog53Extra(int start, int color, int noInterior) {
+    FILE* h = Tcyc53File(); if (!h) return;
+    std::fprintf(h, "X rec=%d fc=%u %s color=%d noExtraColorInterior=%d callers=", g_recording ? LoadLogRecFrame() : -1, (unsigned)CTimer::GetFrameCounter(), start ? "StartExtraColour" : "StopExtraColour", color, noInterior);
+#ifdef _WIN32
+    void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 5, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog53Frame() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Tcyc53File() || !Boot34In("NOTSA_BOOTLOG_TCYC53_REC", "0-0", ranges, init)) return;
+    FILE* h = Tcyc53File();
+    static bool first = true; static uint32_t on = 0, inter = 0; static int col = 0;
+    if (first) {
+        std::fprintf(h, "Z rec=%d numBoxes=%u\n", LoadLogRecFrame(), (unsigned)CTimeCycle::m_NumBoxes);
+        for (unsigned i = 0; i < (unsigned)CTimeCycle::m_NumBoxes && i < 20; i++) {
+            const auto& b = CTimeCycle::m_aBoxes[i];
+            if (!b.FarClip) continue;
+            std::fprintf(h, "Z box=%u farClip=%d lodMult=%u extraColor=%d", i, (int)b.FarClip, (unsigned)b.LodDistMult, b.ExtraColor);
+            Boot30V(h, "min", b.Box.m_vecMin); Boot30V(h, "max", b.Box.m_vecMax); Boot30F(h, "strength", b.Strength); Boot30F(h, "falloff", b.Falloff); std::fprintf(h, "\n");
+        }
+    }
+    const uint32_t nOn = (uint32_t)CTimeCycle::m_bExtraColourOn, nInter = std::bit_cast<uint32_t>((float)CTimeCycle::m_ExtraColourInter); const int nCol = (int)CTimeCycle::m_ExtraColour;
+    if (first || nOn != on || nInter != inter || nCol != col) {
+        std::fprintf(h, "C rec=%d fc=%u extraColourOn=%u extraColour=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), nOn, nCol); Boot30F(h, "extraColourInter", (float)CTimeCycle::m_ExtraColourInter);
+        Boot30F(h, "farClip", CTimeCycle::GetFarClip()); std::fprintf(h, "\n");
+    }
+    std::fflush(h); first = false; on = nOn; inter = nInter; col = nCol;
+}
+// BOOTLOG54 (log only, off by default). See statehash.h.
+static FILE* Wave54File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAVE54", f, init); }
+static bool g_wave54In = false;
+Wave54Scope::Wave54Scope() : prev(g_wave54In) { g_wave54In = true; }
+Wave54Scope::~Wave54Scope() { g_wave54In = prev; }
+bool BootLog54On() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_wave54In && g_recording && Wave54File() && Boot34In("NOTSA_BOOTLOG_WAVE54_REC", "0-0", ranges, init);
+}
+void BootLog54Level(float x, float y, float z, float base, float smallWaves, float bigWaves, float level, int ret) {
+    if (!BootLog54On()) return;
+    FILE* h = Wave54File();
+    std::fprintf(h, "L rec=%d fc=%u ret=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), ret);
+    Boot30F(h, "x", x); Boot30F(h, "y", y); Boot30F(h, "z", z); Boot30F(h, "base", base); Boot30F(h, "smallWaves", smallWaves); Boot30F(h, "bigWaves", bigWaves); Boot30F(h, "level", level);
+    std::fprintf(h, " waterTimeOffset=%u ms=%u", (unsigned)CWaterLevel::m_nWaterTimeOffset, (unsigned)CTimer::GetTimeInMS()); Boot30F(h, "wavyness", CWeather::Wavyness); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog54Wave(float fracX, float fracY, int upper, float h0, float h1, float h2) {
+    if (!BootLog54On()) return;
+    FILE* h = Wave54File();
+    std::fprintf(h, "A rec=%d triangle=%s", LoadLogRecFrame(), upper ? "upper" : "lower"); Boot30F(h, "fracX", fracX); Boot30F(h, "fracY", fracY); Boot30F(h, "h0", h0); Boot30F(h, "h1", h1); Boot30F(h, "h2", h2);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG52 (log only, off by default). See statehash.h.
 static FILE* Fog52File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FOG52", f, init); }
 void BootLog52Frame() {
@@ -3611,6 +3668,7 @@ void OnFrame() {
     BootLog49Frame(); // BOOTLOG49
     BootLog50Arm(); // BOOTLOG50
     BootLog52Frame(); // BOOTLOG52
+    BootLog53Frame(); // BOOTLOG53
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

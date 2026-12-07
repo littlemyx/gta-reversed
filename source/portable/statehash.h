@@ -194,6 +194,18 @@ void BootLog50Arm();
 // BOOTLOG52 (log only, off by default): NOTSA_BOOTLOG_FOG52=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = at OnFrame an F row on the first frame and on every frame where
 // CTimeCycle::m_FogReduction, CCullZones::CurrentFlags_Player / _Camera, m_CurrentColours.m_fFarClip or CCutsceneMgr::ms_running changed (player / game camera position when a flag word changed)
 void BootLog52Frame();
+// BOOTLOG53 (log only, off by default): NOTSA_BOOTLOG_TCYC53=<file> (+_REC=lo-hi[,..] recorded frames for the frame rows, default 0-0) = X row per CTimeCycle::StartExtraColour /
+// StopExtraColour call over the whole run (colour, noExtraColorInterior, 5 callers as offsets from StableId), C row at OnFrame of the window when m_bExtraColourOn / m_ExtraColour /
+// m_ExtraColourInter changed (and on its first frame), Z rows once at the first window frame: m_NumBoxes and each box with FarClip != 0 (min, max, farClip, lodMult, extra colour, strength, falloff)
+void BootLog53Extra(int start, int color, int noInterior);
+void BootLog53Frame();
+// BOOTLOG54 (log only, off by default): NOTSA_BOOTLOG_WAVE54=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = rows for the CWaterLevel::GetWaterLevel calls made from
+// cBuoyancy::FindWaterLevelNorm: L = x, y, z, level before waves, small / big waves, final level, result; A = AddWaveToResult (fracX, fracY, triangle, h0, h1, h2); every L row also has
+// CWaterLevel::m_nWaterTimeOffset, CTimer ms and CWeather::Wavyness bits
+struct Wave54Scope { bool prev; Wave54Scope(); ~Wave54Scope(); };
+bool BootLog54On();
+void BootLog54Level(float x, float y, float z, float base, float smallWaves, float bigWaves, float level, int ret);
+void BootLog54Wave(float fracX, float fracY, int upper, float h0, float h1, float h2);
 bool BootLog51On(const CEntity* veh);
 void BootLog51Bend(const CEntity* veh, int i, int ret, float curSpeed, float orientPre, float limitPre, float orient, float limit);
 void BootLog51Main(const CEntity* veh, float curSpeed, const CVector& mv, const CVector& fwd, float outSpeedLimit, int bendLink, float trafficLimit, float speedFactor, int cruise, double targetSpeed, float speedDiff);

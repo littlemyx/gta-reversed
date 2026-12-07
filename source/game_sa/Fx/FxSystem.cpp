@@ -564,12 +564,25 @@ bool FxSystem_c::Update(RwCamera* camera, float timeDelta) {
         const float pp42[3]{ m_ParentMatrix ? m_ParentMatrix->pos.x : 0.f, m_ParentMatrix ? m_ParentMatrix->pos.y : 0.f, m_ParentMatrix ? m_ParentMatrix->pos.z : 0.f };
         notsa::rr::BootLog42Row(name42, this, (int)m_nPlayStatus, (int)m_nKillStatus, (int)m_SystemBP->m_nPlayMode, cullDist, m_fCameraDistance, prevCamDist, cp42, mp42, m_ParentMatrix, pp42, lp42, vis42, cull42 ? 1 : 0, prevCulled42);
     }
+    // BOOTLOG60 (log only, pure reads): the P row after the cull / Process decision
+    const auto Log60 = [&](int ran, int res, float t0, uint64_t rc0) {
+        if (!on42) return;
+        int mask = 0; const int np = (int8)m_SystemBP->m_nNumPrims;
+        for (int i = 0; i < np && i < 31; i++) if (m_Prims[i] && m_Prims[i]->m_bEnabled) mask |= 1 << i;
+        notsa::rr::BootLog60Proc(name42, this, ran, res, t0, m_fCurrentTime, m_UseConstTime ? 1 : 0, (int)m_nConstTime, (int)m_nTimeMult, timeDelta, mask, np, rc0);
+    };
+    const auto Process60 = [&]() -> bool { const float t0 = m_fCurrentTime; const uint64_t rc0 = notsa::rr::RandCountNow(); const bool r = Process(); Log60(1, r ? 1 : 0, t0, rc0); return r; };
     if (cull42) {
+        Log60(0, 0, m_fCurrentTime, notsa::rr::RandCountNow());
 #else
     if (m_SystemBP->m_nPlayMode != 0 && !(m_fCameraDistance < cullDist && IsVisible())) {
 #endif
         culled = true;
+#ifdef NOTSA_STATEHASH
+    } else if (Process60()) {
+#else
     } else if (Process()) {
+#endif
         m_prevCulled = false;
         if (m_nPlayStatus == eFxSystemPlayStatus::FX_PLAYING) {
             DoFxAudio(CVector{matPos});

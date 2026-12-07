@@ -3413,6 +3413,16 @@ void BootLog42Row(const char* sysName, const void* sys, int playStatus, int kill
     Boot30F(h, "localX", localPos[0]); Boot30F(h, "localY", localPos[1]); Boot30F(h, "localZ", localPos[2]);
     std::fprintf(h, " vis=%d culled=%d prevCulled=%d\n", vis, culled, prevCulled); std::fflush(h);
 }
+void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0) {
+    FILE* h = Fx42File(); if (!h) return;
+    const uint64_t rc1 = RandCount();
+    std::fprintf(h, "P rec=%d fc=%u %s sys=%p ran=%d result=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), sysName ? sysName : "?", sys, ran, result);
+    Boot30F(h, "curTime0", t0); Boot30F(h, "curTime1", t1);
+    std::fprintf(h, " useConst=%d constTime=%d timeMult=%d", useConst, constTime, timeMult); Boot30F(h, "timeDelta", timeDelta);
+    std::fprintf(h, " prims=%d enabled=", numPrims);
+    for (int i = 0; i < numPrims; i++) std::fprintf(h, "%d", (primMask >> i) & 1);
+    std::fprintf(h, " rc0=%llu rc1=%llu draws=%llu\n", (unsigned long long)rc0, (unsigned long long)rc1, (unsigned long long)(rc1 - rc0)); std::fflush(h);
+}
 static FILE* Wat30File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WAT30", f, init); }
 static void Wat30State(FILE* h) {
     Boot30F(h, "dist", TheCamera.m_fDistanceToWater); Boot30F(h, "hnw", TheCamera.m_fHeightOfNearestWater);

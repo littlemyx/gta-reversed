@@ -3045,6 +3045,34 @@ void BootLog56Ik(char stage, const CEntity* ped, const CEntity* target, const ch
 #endif
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG58 (log only, off by default). See statehash.h.
+static FILE* Exh58File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_EXH58", f, init); }
+Exh58Scope::Exh58Scope(const CEntity* veh, int offscr) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Exh58File() || !Boot34In("NOTSA_BOOTLOG_EXH58_REC", "0-0", ranges, init)) return;
+    v = veh; offscreen = offscr; rc0 = RandCount();
+    dist = DistanceBetweenPointsSquared(const_cast<CEntity*>(veh)->GetPosition(), TheCamera.GetPosition());
+}
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+Exh58Scope::~Exh58Scope() {
+    if (!v) return;
+    FILE* h = Exh58File(); const uint64_t rc1 = RandCount();
+    std::fprintf(h, "X rec=%d fc=%u rc0=%llu rc1=%llu draws=%llu", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)rc0, (unsigned long long)rc1, (unsigned long long)(rc1 - rc0));
+    Say48Ent(h, "veh", v); std::fprintf(h, " offscreen=%d", offscreen); Boot30F(h, "distSqr", dist);
+    std::fprintf(h, " parity=%u stage=%c rev=%d callers=", (unsigned)((CTimer::GetFrameCounter() + v->m_nModelIndex) & 1), stage, rev);
+#ifdef _WIN32
+    void* bt[6] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 4, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog58Init(const CEntity* veh) {
+    FILE* h = Exh58File(); if (!h) return;
+    std::fprintf(h, "I rec=%d fc=%u rc=%llu recording=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), g_recording ? 1 : 0);
+    Say48Ent(h, "veh", veh); std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG57 (log only, off by default). See statehash.h.
 static FILE* Occ57File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCC57", f, init); }
 static bool g_occ57On = false;

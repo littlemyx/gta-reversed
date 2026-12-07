@@ -5837,14 +5837,24 @@ void CVehicle::AddWaterSplashParticles() {
 
 // 0x6DE240
 void CVehicle::AddExhaustParticles() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Exh58Scope exh58{this, m_bOffscreen ? 1 : 0}; // BOOTLOG58 (log only, pure reads)
+    exh58.stage = 'O';
+#endif
     if (m_bOffscreen)
         return;
 
+#ifdef NOTSA_STATEHASH
+    exh58.stage = 'D';
+#endif
     float dist = DistanceBetweenPointsSquared(GetPosition(), TheCamera.GetPosition());
     if (dist > 256.0f || dist > 64.0f && !((CTimer::GetFrameCounter() + m_nModelIndex) & 1)
     ) {
         return;
     }
+#ifdef NOTSA_STATEHASH
+    exh58.stage = 'Z';
+#endif
     auto mi = GetVehicleModelInfo();
     CVector firstExhaustPos = mi->GetModelDummyPosition(DUMMY_EXHAUST);
     CVector secondExhaustPos = firstExhaustPos;
@@ -5882,7 +5892,12 @@ void CVehicle::AddExhaustParticles() {
         vecParticleVelocity.x = m_vecMoveSpeed.x * 30.0f;
         vecParticleVelocity.y = m_vecMoveSpeed.y * 30.0f;
     } else {
+#ifdef NOTSA_STATEHASH
+        exh58.rev = 1; // BOOTLOG58
+        static float randomFactor = (notsa::rr::BootLog58Init(this), CGeneral::GetRandomNumberInRange(-1.8f, -0.9f)); // BOOTLOG58: the I row is written only by the one-time initialisation
+#else
         static float randomFactor = CGeneral::GetRandomNumberInRange(-1.8f, -0.9f);
+#endif
         vecParticleVelocity.x = randomFactor * GetForward().x;
         vecParticleVelocity.y = randomFactor * GetForward().y;
     }
@@ -5904,8 +5919,14 @@ void CVehicle::AddExhaustParticles() {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    exh58.stage = 'G';
+#endif
     if (!(CGeneral::GetRandomNumberInRange(1.0f, 3.0f) * (m_GasPedal + 1.1f) > 2.5f)) // 0x6DE596: `fcomp; test ah,0x41; jne` returns for <= and for NaN
         return;
+#ifdef NOTSA_STATEHASH
+    exh58.stage = 'P';
+#endif
 
     float fMoveSpeed = m_vecMoveSpeed.Magnitude() * 0.5f;
     const float alphaRaw = 0.25f - fMoveSpeed;

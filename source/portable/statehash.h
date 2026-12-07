@@ -223,6 +223,11 @@ void BootLog56Ik(char stage, const CEntity* ped, const CEntity* target, const ch
 // C = camera at entry (m_mViewMatrix right / forward / up / pos, GetPosition, CDraw::ms_fFOV, SCREEN_WIDTH / HEIGHT), O = per ProcessOneOccluder (occluder index, interior, result, int16 DistToCam,
 // CenterOnScreen, min / max x / y, LinesUsed + each line Origin / Dir / Length, NumFaces + normals / offsets), D = the removal pass drops active index o (occluder id) hidden behind i,
 // E = final active list; plus N rows per CEntity::IsEntityOccluded of the listed models (stage, result, active index / occluder id that hit, centre and its screen position, radius)
+// BOOTLOG58 (log only, off by default): NOTSA_BOOTLOG_EXH58=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = X row per CVehicle::AddExhaustParticles call in the window: vehicle pool slot / model,
+// m_bOffscreen, distSqr to the camera (hex), fc, rand count at entry / exit and draws, the exit stage (O offscreen, D distance / frame parity, Z no exhaust dummy, G gas rand <= 2.5, P particles added),
+// rev = the reversing branch (static randomFactor) was taken, 4 callers; I row (whole run, any frame) when the static randomFactor is initialised (its one rand draw)
+struct Exh58Scope { const CEntity* v = nullptr; char stage = 'P'; int rev = 0; int offscreen = 0; float dist = 0.f; uint64_t rc0 = 0; Exh58Scope(const CEntity* veh, int offscreen); ~Exh58Scope(); };
+void BootLog58Init(const CEntity* veh);
 void BootLog57Begin();
 void BootLog57Occ(int interior, int idx, int ok, const void* active);
 void BootLog57Rm(int o, int i, int distO, int distI);

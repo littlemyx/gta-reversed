@@ -10,7 +10,7 @@
 #include "GameLogic.h"
 #include "Streaming.h"
 #ifdef NOTSA_STATEHASH
-#include "statehash.h"
+#include "portable/statehash.h"
 #define CH69D(v) (unsigned long long)std::bit_cast<uint64_t>((double)(v)), (double)(v)
 #endif
 

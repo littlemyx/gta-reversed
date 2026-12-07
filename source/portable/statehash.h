@@ -191,6 +191,9 @@ void BootLog50Arm();
 // BOOTLOG51 (log only, off by default): NOTSA_BOOTLOG_RACE51=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOT=vehicle pool index, default -1 = all) =
 // CCarCtrl::SteerAICarWithPhysicsFollowPath_Racing rows: B = one DealWithBend_Racing call of the bend loop (i, result, curSpeed, orientation / speed limit before and after),
 // S = after speedDiff (curSpeed and its move speed / forward inputs, outSpeedLimit, bendLink, traffic limit, speed factor, cruise, targetSpeed as the x87 double and as float, speedDiff)
+// BOOTLOG52 (log only, off by default): NOTSA_BOOTLOG_FOG52=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = at OnFrame an F row on the first frame and on every frame where
+// CTimeCycle::m_FogReduction, CCullZones::CurrentFlags_Player / _Camera, m_CurrentColours.m_fFarClip or CCutsceneMgr::ms_running changed (player / game camera position when a flag word changed)
+void BootLog52Frame();
 bool BootLog51On(const CEntity* veh);
 void BootLog51Bend(const CEntity* veh, int i, int ret, float curSpeed, float orientPre, float limitPre, float orient, float limit);
 void BootLog51Main(const CEntity* veh, float curSpeed, const CVector& mv, const CVector& fwd, float outSpeedLimit, int bendLink, float trafficLimit, float speedFactor, int cruise, double targetSpeed, float speedDiff);

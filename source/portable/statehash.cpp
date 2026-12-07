@@ -41,6 +41,9 @@
 #include "Draw.h"
 #include "CarGenerator.h"
 #include "TheCarGenerators.h"
+#include "TimeCycle.h"
+#include "CullZones.h"
+#include "CutsceneMgr.h"
 #include <map>
 #include "Hud.h"
 #include "Messages.h"
@@ -2800,6 +2803,22 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG52 (log only, off by default). See statehash.h.
+static FILE* Fog52File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FOG52", f, init); }
+void BootLog52Frame() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Fog52File() || !Boot34In("NOTSA_BOOTLOG_FOG52_REC", "0-0", ranges, init)) return;
+    static bool first = true; static int fog = 0, fp = 0, fc = 0, cut = 0; static uint32_t farBits = 0;
+    const int nFog = (int)CTimeCycle::m_FogReduction, nFp = (int)CCullZones::CurrentFlags_Player, nFc = (int)CCullZones::CurrentFlags_Camera, nCut = (int)CCutsceneMgr::ms_running;
+    const uint32_t nFar = std::bit_cast<uint32_t>(CTimeCycle::GetFarClip());
+    const bool flags = first || nFp != fp || nFc != fc;
+    if (!first && nFog == fog && !flags && nCut == cut && nFar == farBits) return;
+    FILE* h = Fog52File();
+    std::fprintf(h, "F rec=%d fc=%u fogReduction=%d flagsPlayer=%04x flagsCamera=%04x farClip=%08x/%.9g cutscene=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), nFog, nFp & 0xFFFF, nFc & 0xFFFF, nFar, (double)std::bit_cast<float>(nFar), nCut);
+    if (flags) { Boot30V(h, "player", FindPlayerCoors()); if (const CVector* g = TheCamera.GetGameCamPosition()) Boot30V(h, "gameCam", *g); }
+    std::fprintf(h, "\n"); std::fflush(h);
+    first = false; fog = nFog; fp = nFp; fc = nFc; cut = nCut; farBits = nFar;
+}
 // BOOTLOG51 (log only, off by default). See statehash.h.
 static FILE* Race51File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_RACE51", f, init); }
 bool BootLog51On(const CEntity* veh) {
@@ -3591,6 +3610,7 @@ void OnFrame() {
     BootLog47Arm(); // BOOTLOG47
     BootLog49Frame(); // BOOTLOG49
     BootLog50Arm(); // BOOTLOG50
+    BootLog52Frame(); // BOOTLOG52
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19

@@ -2803,6 +2803,24 @@ void BootLog47Arm() {
 #else
 void BootLog47Arm() {}
 #endif
+// BOOTLOG55 (log only, off by default). See statehash.h.
+static FILE* Far55File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FAR55", f, init); }
+static bool g_far55On = false; static unsigned g_far55Call = 0;
+void BootLog55In(const float* v, int n, int currSample, int nextSample, int oldWeather, int newWeather, int fog, const void* weatherBox, const void* farBoxA, const void* farBoxB, int extraOn) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    g_far55On = g_recording && Far55File() && Boot34In("NOTSA_BOOTLOG_FAR55_REC", "0-0", ranges, init);
+    if (!g_far55On) return;
+    static const char* const nm[] = { "pointX", "pointY", "pointZ", "hours", "timeT", "interp", "camHeightF", "weatherBoxT", "farBoxAT", "farBoxBT", "underwater", "tunnel", "extraInter" };
+    FILE* h = Far55File();
+    std::fprintf(h, "I rec=%d fc=%u call=%u currSample=%d nextSample=%d oldWeather=%d newWeather=%d fogReduction=%d weatherBox=%d farBoxA=%d farBoxB=%d extraOn=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), ++g_far55Call,
+        currSample, nextSample, oldWeather, newWeather, fog, weatherBox ? 1 : 0, farBoxA ? 1 : 0, farBoxB ? 1 : 0, extraOn);
+    for (int i = 0; i < n && i < (int)std::size(nm); i++) Boot30F(h, nm[i], v[i]);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog55Stage(const char* stage, float farClip) {
+    if (!g_far55On) return;
+    FILE* h = Far55File(); std::fprintf(h, "S rec=%d call=%u %s", LoadLogRecFrame(), g_far55Call, stage); Boot30F(h, "farClip", farClip); std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG53 (log only, off by default). See statehash.h.
 static FILE* Tcyc53File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TCYC53", f, init); }
 #ifdef _WIN32

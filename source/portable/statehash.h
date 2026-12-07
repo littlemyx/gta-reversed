@@ -197,6 +197,11 @@ void BootLog52Frame();
 // BOOTLOG53 (log only, off by default): NOTSA_BOOTLOG_TCYC53=<file> (+_REC=lo-hi[,..] recorded frames for the frame rows, default 0-0) = X row per CTimeCycle::StartExtraColour /
 // StopExtraColour call over the whole run (colour, noExtraColorInterior, 5 callers as offsets from StableId), C row at OnFrame of the window when m_bExtraColourOn / m_ExtraColour /
 // m_ExtraColourInter changed (and on its first frame), Z rows once at the first window frame: m_NumBoxes and each box with FarClip != 0 (min, max, farClip, lodMult, extra colour, strength, falloff)
+// BOOTLOG55 (log only, off by default): NOTSA_BOOTLOG_FAR55=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = CTimeCycle::CalcColoursForPoint far clip terms: I row at entry
+// of each call (call index, point, hours, sample indices, timeT, old / new weather, interpolation, camera height factor, fog reduction, weather / far box pointers and T, underwaterness,
+// tunnelness, extra colour state), S row per stage with m_fFarClip after it (interp, fog, weatherBox, farBoxA, farBoxB, extra, underwater, tunnel, altitude)
+void BootLog55In(const float* v, int n, int currSample, int nextSample, int oldWeather, int newWeather, int fog, const void* weatherBox, const void* farBoxA, const void* farBoxB, int extraOn);
+void BootLog55Stage(const char* stage, float farClip);
 void BootLog53Extra(int start, int color, int noInterior);
 void BootLog53Frame();
 // BOOTLOG54 (log only, off by default): NOTSA_BOOTLOG_WAVE54=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = rows for the CWaterLevel::GetWaterLevel calls made from

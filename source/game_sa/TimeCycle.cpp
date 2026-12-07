@@ -384,6 +384,13 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    { // BOOTLOG55 (log only)
+        const float in55[] = { point.x, point.y, point.z, (float)hours, timeT, t, f, weatherBox ? weatherBox_T : 0.f, farBoxA ? farBoxA_T : 0.f, farBoxB ? farBoxB_T : 0.f, CWeather::UnderWaterness, CWeather::InTunnelness, (float)m_ExtraColourInter };
+        notsa::rr::BootLog55In(in55, (int)std::size(in55), currSampleIdx, nextSampleIdx, (int)CWeather::OldWeatherType, (int)CWeather::NewWeatherType, (int)m_FogReduction, weatherBox, farBoxA, farBoxB, (int)m_bExtraColourOn);
+        notsa::rr::BootLog55Stage("interp", set->m_fFarClip);
+    }
+#endif
     // 0x5608C6 - sky colours: ftol(channel * ((1 / LightsMult + 3) * 0.25)), low 16 bits, clamped (unsigned) to 255
     {
         const x87d lightMult = ((x87d)1.0 / (x87d)CCoronas::LightsMult + 3.0f) * 0.25f;
@@ -400,6 +407,9 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         set->m_fFarClip = (set->m_fFarClip > x) ? set->m_fFarClip : (float)x;
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("fog", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     // 0x560A26 - sun vector: the angle is not rounded to float before fsin / fcos
     m_CurrentStoredValue = (m_CurrentStoredValue + 1) & 15;
     {
@@ -440,6 +450,9 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         Lerp(set->m_fPostFx2Red, m_fPostFx2Red); Lerp(set->m_fPostFx2Green, m_fPostFx2Green); Lerp(set->m_fPostFx2Blue, m_fPostFx2Blue); Lerp(set->m_fPostFx2Alpha, m_fPostFx2Alpha);
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("weatherBox", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     if (lodBoxA) { // 0x560E6F
         set->m_fLodDistMult = (float)(((x87d)lodBoxA->LodDistMult * (x87d)std::bit_cast<float>(0x3D000000u)) * (x87d)lodBoxA_T + ((x87d)1.0 - (x87d)lodBoxA_T) * (x87d)set->m_fLodDistMult);
     }
@@ -452,9 +465,15 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
     if (farBoxA) {
         FarClipBox(farBoxA, farBoxA_T);
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("farBoxA", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     if (farBoxB) {
         FarClipBox(farBoxB, farBoxB_T);
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("farBoxB", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
 
     // 0x560F1B - extra colour fade
     {
@@ -486,6 +505,9 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("extra", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     if (CWeather::UnderWaterness > 0.0f) { // 0x561003
         CColourSet current(currSampleIdx, 20);
         CColourSet next(nextSampleIdx, 20);
@@ -494,6 +516,9 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         set->Interpolate(set, &tmp, (float)((x87d)1.0 - (x87d)CWeather::UnderWaterness), CWeather::UnderWaterness, false);
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("underwater", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     if (CWeather::InTunnelness > 0.0f) { // 0x561124
         const int32 tHour = TunnelWeather % NUM_HOURS, tWeather = TunnelWeather / NUM_HOURS + WEATHER_EXTRA_START;
         CColourSet  tunnel(tHour, tWeather);
@@ -501,6 +526,9 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         set->Interpolate(set, &tunnel, (float)((x87d)1.0 - (x87d)CWeather::InTunnelness), CWeather::InTunnelness, ignoreSky);
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("tunnel", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     // 0x5611C2 - ambient: ftol(channel) * (1/255f): the channels are TRUNCATED to integers first
     for (float* v : { &set->m_fAmbientRed, &set->m_fAmbientGreen, &set->m_fAmbientBlue, &set->m_fAmbientRed_Obj, &set->m_fAmbientGreen_Obj, &set->m_fAmbientBlue_Obj }) {
         *v = (float)((x87d)NOTSA_FTOL(int32, *v) * (x87d)std::bit_cast<float>(0x3B808081u));
@@ -537,6 +565,9 @@ void CTimeCycle::CalcColoursForPoint(CVector point, CColourSet* set) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog55Stage("altitude", set->m_fFarClip); // BOOTLOG55 (log only)
+#endif
     // 0x5613A6 - the colour below the horizon: an integer grey (ftol, low byte) blended with the previous sky-bottom colour
     {
         const int32 grey = NOTSA_FTOL(int32, (x87d)GreyValuesDuringDay[currSampleIdx] * invTimeT + (x87d)GreyValuesDuringDay[nextSampleIdx] * timeT);

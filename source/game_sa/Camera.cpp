@@ -1585,6 +1585,17 @@ bool CCamera::IsSphereVisible(const CVector& origin, float radius, RwMatrix* tra
     RwV3dTransformPoints(&pos, &pos, 1, transformMatrix);
 
     const x87d r = radius;
+#ifdef NOTSA_STATEHASH // BOOTLOG67 (log only, pure reads: the same 6 tests as below)
+    if (notsa::rr::Sv67Want()) {
+        const auto& n67 = m_avecFrustumNormals;
+        const int t67[6] = {
+            (x87d)pos.y + r < (double)CDraw::ms_fNearClipZ, (x87d)pos.y - r > (double)CDraw::ms_fFarClipZ,
+            (x87d)pos.x * n67[0].x + (x87d)pos.y * n67[0].y > r, (x87d)pos.x * n67[1].x + (x87d)pos.y * n67[1].y > r,
+            (x87d)pos.z * n67[2].z + (x87d)pos.y * n67[2].y > r, (x87d)pos.z * n67[3].z + (x87d)pos.y * n67[3].y > r,
+        };
+        notsa::rr::BootLog67Sv(transformMatrix == (RwMatrix*)&m_mMatInverse ? "inv" : "other", pos, radius, CDraw::ms_fNearClipZ, CDraw::ms_fFarClipZ, n67.data(), t67);
+    }
+#endif
     if ((x87d)pos.y + r < (double)CDraw::ms_fNearClipZ) {
         return false;
     }

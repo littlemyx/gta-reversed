@@ -3159,6 +3159,26 @@ void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, fl
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG67 (log only, off by default). See statehash.h.
+static const CEntity* g_sv67Ent = nullptr;
+static FILE* Sv67File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SV67", f, init); }
+Sv67Scope::Sv67Scope(const CEntity* e) : prev(g_sv67Ent) { g_sv67Ent = e; }
+Sv67Scope::~Sv67Scope() { g_sv67Ent = prev; }
+bool Sv67Want() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_SV67_SLOT"); return e && *e ? std::atoi(e) : 8; }();
+    if (!g_sv67Ent || !g_sv67Ent->IsPed() || !g_recording || !Sv67File() || !Boot34In("NOTSA_BOOTLOG_SV67_REC", "0-0", ranges, init)) return false;
+    auto* pool = GetPedPool();
+    return pool && (int)pool->GetIndex(const_cast<CPed*>(static_cast<const CPed*>(g_sv67Ent))) == slot;
+}
+void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, float farZ, const CVector* n, const int* t) {
+    FILE* f = Sv67File();
+    char st[200]; Sh12Stack(st, sizeof st, 1);
+    std::fprintf(f, "V rec=%d fc=%u timeInMS=%u %s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), which); Say48Ent(f, "ent", g_sv67Ent);
+    Boot30V(f, "pos", pos); Boot30F(f, "r", r); Boot30F(f, "near", nearZ); Boot30F(f, "far", farZ);
+    for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
+    std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
+}
 // BOOTLOG66 (log only, off by default). See statehash.h.
 static FILE* Mp66File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MP66", f, init); }
 void BootLog66Mp(const CPed* p, const char* tag, float dist) {

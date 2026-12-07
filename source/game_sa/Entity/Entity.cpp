@@ -1401,6 +1401,9 @@ bool CEntity::GetIsTouching(const CVector& centre, float radius) const {
 // Checks if the entity's bounding sphere is visible within the camera's view frustum
 // 0x534540
 bool CEntity::GetIsOnScreen() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sv67Scope sv67(this); // BOOTLOG67 (log only): IsSphereVisible logs for this entity
+#endif
     return TheCamera.IsSphereVisible(GetBoundCentre(), GetBoundRadius());
 }
 

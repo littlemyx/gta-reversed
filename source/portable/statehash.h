@@ -234,6 +234,12 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG67 (log only, off by default): NOTSA_BOOTLOG_SV67=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 8) = V row per CCamera::IsSphereVisible(origin, r, matrix)
+// reached from CEntity::GetIsOnScreen of that ped: which matrix (inv / mirror), transformed pos, r, CDraw near / far clip z, the 4 frustum normals, the 6 rejection tests
+// (1 = that test rejects, in the function's order: near, far, n0, n1, n2, n3), callers
+struct Sv67Scope { const CEntity* prev; explicit Sv67Scope(const CEntity* e); ~Sv67Scope(); };
+bool Sv67Want();
+void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, float farZ, const CVector* normals, const int* tests);
 // BOOTLOG66 (log only, off by default): NOTSA_BOOTLOG_MP66=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 8) = CPopulation::ManagePed rows of that ped:
 // E row at entry (timeInMS, model, player / inVehicle / attached / fadeOut / pedState), D row once pedsRemovalDist is known: dist, onScreen, bound centre / radius, m_nTimeTillWeNeedThisPed,
 // creation / camera generation multipliers, bCullExtraFarAway, TheCamera.m_mMatInverse (the first 16 dwords, hex)

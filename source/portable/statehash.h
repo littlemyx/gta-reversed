@@ -234,6 +234,11 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG64 (log only, off by default): NOTSA_BOOTLOG_TM64=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 20) = T row per task manager event of that ped:
+// ev (Flush / FlushImm / ClearEvResp / Change:pN|sN / MT:delNonSimple / MT:finished / PC< / PC> = CPed::ProcessControl entry / exit / RemovePed / ~CPed), model, move state, pos,
+// every primary (pN=type>type..) and secondary (sN=..) task chain at that moment (Change / MT rows: before the change), 6 callers (offsets from StableId)
+void BootLog64Tm(const CPed* ped, const char* ev);
+struct Tm64Scope { const CPed* p; explicit Tm64Scope(const CPed* ped) : p(ped) { BootLog64Tm(p, "PC<"); } ~Tm64Scope() { BootLog64Tm(p, "PC>"); } };
 // BOOTLOG63 (log only, off by default): NOTSA_BOOTLOG_PEDCOL63=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=ped model, default 108) = C row per CPedModelInfo::AnimatePedColModelSkinned
 // (non-create path) of the ped that owns the clump: callers, usesCollision, attachedTo, ped / clump frame position, bone id 3 hierarchy matrix (world) position, the 12 sphere centres
 // (ped space) and radii. Arguments: RpClump*, CColModel*, RpHAnimHierarchy* (void* to keep RW out of this header).

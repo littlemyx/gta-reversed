@@ -14,6 +14,9 @@
 #include <numbers>
 
 #include "Population.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "portable/sh13log.h" // SH13 debug logs (NOTSA_STATEHASH only)
 #include "portable/statehash.h"
 #include "portable/attrlog.h"
@@ -295,6 +298,9 @@ float CPopulation::FindPedDensityMultiplierCullZone() {
 
 // 0x610F20
 void CPopulation::RemovePed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog64Tm(ped, "RemovePed"); // BOOTLOG64 (log only)
+#endif
     CWorld::Remove(ped);
     delete ped;
 }

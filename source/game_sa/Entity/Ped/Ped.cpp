@@ -353,6 +353,9 @@ CPed::CPed(ePedType pedType) : CPhysical(), m_pedIK{CPedIK(this)} {
 * @addr 0x5E8620
  */
 CPed::~CPed() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog64Tm(this, "~CPed"); // BOOTLOG64 (log only)
+#endif
     CReplay::RecordPedDeleted(this);
 
     // Remove script brain
@@ -5010,6 +5013,7 @@ void CPed::ProcessControl()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPed::ProcessControl", this); // BOOTLOG45 (log only)
+    const notsa::rr::Tm64Scope tm64(this); // BOOTLOG64 (log only)
 #endif
     // x87 keeps the (x*x + y*y) + z*z sum in extended precision (0x406DA0 returns it in ST0 without a sqrt)
     const auto SquaredMagnitudeExt = [](const CVector& v) -> double {

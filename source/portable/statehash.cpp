@@ -3159,6 +3159,30 @@ void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, fl
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG64 (log only, off by default). See statehash.h.
+static FILE* Tm64File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TM64", f, init); }
+void BootLog64Tm(const CPed* p, const char* ev) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_TM64_SLOT"); return e && *e ? std::atoi(e) : 20; }();
+    if (!p || !g_recording || !Tm64File() || !Boot34In("NOTSA_BOOTLOG_TM64_REC", "0-0", ranges, init)) return;
+    auto* pool = GetPedPool();
+    if (!pool || (int)pool->GetIndex(const_cast<CPed*>(p)) != slot) return;
+    FILE* f = Tm64File();
+    char st[200]; Sh12Stack(st, sizeof st, 1);
+    std::fprintf(f, "T rec=%d fc=%u %s model=%d mstate=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), ev, (int)p->m_nModelIndex, (int)p->m_nMoveState);
+    Boot30V(f, "pos", p->GetPosition());
+    if (p->GetIntelligence()) {
+        const CTaskManager& tm = p->GetTaskManager();
+        const auto chain = [f](const char* k, int i, CTask* t) {
+            if (!t) return;
+            std::fprintf(f, " %s%d=", k, i);
+            for (int d = 0; t && d < 12; d++, t = t->GetSubTask()) std::fprintf(f, "%s%d", d ? ">" : "", (int)t->GetTaskType());
+        };
+        for (int i = 0; i < TASK_PRIMARY_MAX; i++) chain("p", i, tm.m_aPrimaryTasks[i]);
+        for (int i = 0; i < TASK_SECONDARY_MAX; i++) chain("s", i, tm.m_aSecondaryTasks[i]);
+    }
+    std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
 // BOOTLOG63 (log only, off by default). See statehash.h.
 static FILE* PedCol63File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PEDCOL63", f, init); }
 void BootLog63PedCol(const void* clumpV, const void* colModelV, const void* hierarchyV) {

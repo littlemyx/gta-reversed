@@ -10,6 +10,12 @@
 #include "TaskManager.h"
 
 #include "TaskComplexFacial.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define TM64(ev) notsa::rr::BootLog64Tm(m_pPed, ev) // BOOTLOG64 (log only)
+#else
+#define TM64(ev) ((void)0)
+#endif
 
 void CTaskManager::InjectHooks() {
     RH_ScopedClass(CTaskManager);
@@ -144,11 +150,13 @@ bool CTaskManager::HasTaskSecondary(const CTask* task) {
 
 // 0x681850
 void CTaskManager::Flush() {
+    TM64("Flush");
     ApplyToRootTasks(DeleteTaskAndNull);
 }
 
 // 0x6818A0
 void CTaskManager::FlushImmediately() {
+    TM64("FlushImm");
     ApplyToRootTasks([this](CTask*& task) {
         if (task && task->MakeAbortable(m_pPed, ABORT_PRIORITY_IMMEDIATE, nullptr)) {
             delete std::exchange(task, nullptr);
@@ -245,6 +253,7 @@ void CTaskManager::AbortFirstPrimaryTaskIn(std::initializer_list<ePrimaryTasks> 
 
 // 0x681BD0
 void CTaskManager::ClearTaskEventResponse() {
+    TM64("ClearEvResp");
     // Looking at the code, I think `nontemp` is only present if `temp` is, as it's not deleted otherwise.
     for (const auto idx : { TASK_PRIMARY_EVENT_RESPONSE_TEMP, TASK_PRIMARY_EVENT_RESPONSE_NONTEMP }) {
         if (auto& task = m_aPrimaryTasks[idx]) {
@@ -309,6 +318,7 @@ void CTaskManager::ManageTasks() {
         auto*& activePrimaryTask = m_aPrimaryTasks[activeTaskIdx];
 
         if (!GetLastTaskOf(activePrimaryTask)->IsSimple()) {
+            TM64("MT:delNonSimple");
             delete std::exchange(activePrimaryTask, nullptr);
             return;
         }
@@ -318,6 +328,7 @@ void CTaskManager::ManageTasks() {
             const auto res = ProcessTaskTree(activePrimaryTask, true);
 
             if (res == TT_FINISHED) {
+                TM64("MT:finished");
                 delete std::exchange(activePrimaryTask, nullptr);
             }
 
@@ -359,6 +370,16 @@ void CTaskManager::ChangeTaskInSlot(CTask*& taskInSlot, CTask* changeTo) {
     if (taskInSlot == changeTo) {
         return;
     }
+#ifdef NOTSA_STATEHASH
+    {
+        char ev[24];
+        const auto pi = &taskInSlot - m_aPrimaryTasks.data(), si = &taskInSlot - m_aSecondaryTasks.data();
+        if (pi >= 0 && pi < TASK_PRIMARY_MAX) std::snprintf(ev, sizeof ev, "Change:p%d:%d", (int)pi, changeTo ? (int)changeTo->GetTaskType() : -1);
+        else if (si >= 0 && si < TASK_SECONDARY_MAX) std::snprintf(ev, sizeof ev, "Change:s%d:%d", (int)si, changeTo ? (int)changeTo->GetTaskType() : -1);
+        else std::snprintf(ev, sizeof ev, "Change:?:%d", changeTo ? (int)changeTo->GetTaskType() : -1);
+        TM64(ev);
+    }
+#endif
 
     // Delete current
     delete taskInSlot;

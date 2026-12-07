@@ -3168,7 +3168,7 @@ void BootLog63PedCol(const void* clumpV, const void* colModelV, const void* hier
     auto* const clump = (RpClump*)clumpV; auto* const cm = (const CColModel*)colModelV; auto* const h = (RpHAnimHierarchy*)hierarchyV;
     CPed* ped = nullptr;
     auto* pool = GetPedPool();
-    for (int i = 0; pool && i < pool->GetSize(); i++) { if (auto* q = pool->GetAt(i); q && (const void*)q->m_pRwObject == clumpV) { ped = q; break; } }
+    for (int i = 0; pool && i < pool->GetSize(); i++) { if (auto* q = pool->GetAt(i); q && (const void*)q->GetRwObject() == clumpV) { ped = q; break; } }
     if (!ped || (int)ped->m_nModelIndex != model) return;
     FILE* f = PedCol63File();
     char st[200]; Sh12Stack(st, sizeof st, 1);

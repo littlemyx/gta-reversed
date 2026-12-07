@@ -9,6 +9,10 @@
 #include "SurfaceInfos_c.h"
 #include "GameLogic.h"
 #include "Streaming.h"
+#ifdef NOTSA_STATEHASH
+#include "statehash.h"
+#define CH69D(v) (unsigned long long)std::bit_cast<uint64_t>((double)(v)), (double)(v)
+#endif
 
 void CTaskComplexWanderStandard::InjectHooks() {
     RH_ScopedVirtualClass(CTaskComplexWanderStandard, 0x85A200, 15);
@@ -30,6 +34,13 @@ CTaskComplexWanderStandard::CTaskComplexWanderStandard(eMoveState MoveState, uin
 
 // 0x672600
 void CTaskComplexWanderStandard::ScanForStuff(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const bool ch69 = notsa::rr::Ch69Want(ped);
+    if (ch69) {
+        notsa::rr::BootLog69(ped, "S", "minNext=%u started=%d stopped=%d tstart=%u interval=%u wanderType=%d moveState=%d", (unsigned)m_nMinNextScanTime, (int)m_TaskTimer.m_bStarted,
+            (int)m_TaskTimer.m_bStopped, (unsigned)m_TaskTimer.m_nStartTime, (unsigned)m_TaskTimer.m_nInterval, (int)GetWanderType(), (int)m_nMoveState);
+    }
+#endif
     if (!m_TaskTimer.m_bStarted) {
         m_TaskTimer.m_nStartTime = CTimer::GetTimeInMS();
         m_TaskTimer.m_nInterval = 50;
@@ -49,6 +60,11 @@ void CTaskComplexWanderStandard::ScanForStuff(CPed* ped) {
             m_TaskTimer.m_nInterval = 50;
             m_TaskTimer.m_nStartTime = CTimer::GetTimeInMS();
             m_TaskTimer.m_bStarted = true;
+#ifdef NOTSA_STATEHASH
+            if (ch69) {
+                notsa::rr::BootLog69(ped, "F", "scanner=%d", (int)std::count_if(std::begin(ped->GetIntelligence()->m_pedScanner.m_apEntities), std::end(ped->GetIntelligence()->m_pedScanner.m_apEntities), [](auto* e) { return e != nullptr; }));
+            }
+#endif
             if (!LookForGangMembers(ped) && !LookForChatPartners(ped)) {
                 CTaskComplexWanderStandard::LookForSexyCars(ped);
             }
@@ -135,6 +151,26 @@ bool CTaskComplexWanderStandard::LookForSexyCars(CPed* ped) {
 
 // 0x66FDA0
 bool CTaskComplexWanderStandard::LookForChatPartners(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    // Log only: the exit stage below repeats the checks of this function with pure reads (IsVeryBusy is inlined to keep its own logs out)
+    const bool ch69 = notsa::rr::Ch69Want(ped);
+    if (ch69) {
+        const auto* const pp = CWorld::Players[CWorld::PlayerInFocus].m_pPed;
+        const auto* const pv = pp->m_pVehicle;
+        const bool inVeh = pp->bInVehicle && pv;
+        x87d sp2 = 0;
+        if (inVeh) { const auto& ms = pv->m_vecMoveSpeed; sp2 = ((x87d)ms.x * ms.x + (x87d)ms.y * ms.y) + (x87d)ms.z * ms.z; }
+        const bool pav = g_surfaceInfos.IsPavement(ped->m_nContactSurface);
+        const bool busy = CRenderer::m_loadingPriority || CStreaming::ms_numModelsRequested > 5;
+        const bool riots = CGameLogic::LaRiotsActiveHere();
+        const char* const st = !pav ? "surface" : (int)m_nMoveState > PEDMOVE_WALK ? "moveState" : inVeh && sp2 > std::bit_cast<float>(0x3D23D70Bu) ? "playerVeh" : busy ? "veryBusy" : riots ? "laRiots" : "scan";
+        int n = 0;
+        for (auto* const e : ped->GetIntelligence()->m_pedScanner.m_apEntities) { n += e != nullptr; }
+        notsa::rr::BootLog69(ped, "L", "surface=%d pav=%d moveState=%d playerInVeh=%d speed2=%016llx/%.17g busy=%d riots=%d cands=%d minNext=%u stage=%s", (int)ped->m_nContactSurface, (int)pav,
+            (int)m_nMoveState, (int)inVeh, CH69D(sp2), (int)busy, (int)riots, n, (unsigned)m_nMinNextScanTime, st);
+    }
+    int ch69Idx = -1;
+#endif
     if (!g_surfaceInfos.IsPavement(ped->m_nContactSurface)) {
         return false;
     }
@@ -163,9 +199,36 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed* ped) {
     const auto& pedPos = ped->GetPosition();
     for (auto* const partner : ped->GetIntelligence()->m_pedScanner.m_apEntities) {
         auto* const other = static_cast<CPed*>(partner);
+#ifdef NOTSA_STATEHASH
+        ++ch69Idx;
+#endif
         if (!other) {
             continue;
         }
+#ifdef NOTSA_STATEHASH
+        if (ch69) {
+            auto* const pi = ped->GetIntelligence(); auto* const oi = other->GetIntelligence();
+            const bool pav = g_surfaceInfos.IsPavement(other->m_nContactSurface);
+            const auto act = oi->GetTaskManager().GetActiveTask();
+            const int actType = act ? (int)act->GetTaskType() : -1;
+            const bool chP = pi->FindTaskByType(TASK_COMPLEX_PARTNER_CHAT) != nullptr, chO = oi->FindTaskByType(TASK_COMPLEX_PARTNER_CHAT) != nullptr;
+            const bool evP = pi->m_eventGroup.GetEventOfType(EVENT_CHAT_PARTNER) != nullptr, evO = oi->m_eventGroup.GetEventOfType(EVENT_CHAT_PARTNER) != nullptr;
+            const bool cpP = pi->FindTaskByType(TASK_COMPLEX_BE_IN_COUPLE) != nullptr, cpO = oi->FindTaskByType(TASK_COMPLEX_BE_IN_COUPLE) != nullptr;
+            const bool will = WillChat(*ped, *other);
+            const bool friends = CPedIntelligence::AreFriends(*ped, *other);
+            const CVector d = other->GetPosition() - ped->GetPosition();
+            const x87d dsq = ((x87d)d.x * d.x + (x87d)d.y * d.y) + (x87d)d.z * d.z;
+            const auto& pf = ped->GetForward(); const auto& of = other->GetForward();
+            const x87d dotP = (x87d)d.y * pf.y + (x87d)d.z * pf.z + (x87d)d.x * pf.x;
+            const x87d dotO = (x87d)d.y * of.y + (x87d)d.z * of.z + (x87d)d.x * of.x;
+            const char* const st = !pav ? "surface" : !act ? "noActive" : actType != (int)GetTaskType() ? "taskType" : chP || chO ? "chatTask" : evP || evO ? "chatEvent" : cpP || cpO ? "couple"
+                : !will ? "willChat" : !(dsq < (x87d)10.0f * (x87d)10.0f) ? "dist" : !(dotP > 0.0) ? "dotPed" : !(dotO < 0.0) ? "dotOther" : "toLos";
+            notsa::rr::BootLog69(ped, "C", "i=%d other=%d omodel=%d osurface=%d opav=%d otask=%d mytask=%d chatTask=%d,%d chatEv=%d,%d couple=%d,%d willChat=%d friends=%d ptype=%d,%d "
+                "distSq=%016llx/%.17g dotPed=%016llx/%.17g dotOther=%016llx/%.17g stage=%s", ch69Idx, notsa::rr::Ch69Slot(other), (int)other->m_nModelIndex, (int)other->m_nContactSurface, (int)pav,
+                actType, (int)GetTaskType(), (int)chP, (int)chO, (int)evP, (int)evO, (int)cpP, (int)cpO, (int)will, (int)friends, (int)ped->m_nPedType, (int)other->m_nPedType,
+                CH69D(dsq), CH69D(dotP), CH69D(dotO), st);
+        }
+#endif
         if (!g_surfaceInfos.IsPavement(other->m_nContactSurface)) {
             continue;
         }
@@ -214,6 +277,11 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed* ped) {
             continue;
         }
 
+#ifdef NOTSA_STATEHASH
+        if (ch69) {
+            notsa::rr::BootLog69(ped, "E", "i=%d other=%d los=1 chat events added", ch69Idx, notsa::rr::Ch69Slot(other));
+        }
+#endif
         CEventChatPartner evForPed{true, other};
         ped->GetIntelligence()->m_eventGroup.Add(&evForPed, false);
         CEventChatPartner evForOther{false, ped};

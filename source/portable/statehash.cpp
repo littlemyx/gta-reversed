@@ -3201,6 +3201,21 @@ void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, fl
     for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
     std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
 }
+// BOOTLOG69 (log only, off by default). See statehash.h.
+static FILE* Ch69File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CHAT69", f, init); }
+int Ch69Slot(const CPed* p) { auto* pool = GetPedPool(); return p && pool ? (int)pool->GetIndex(const_cast<CPed*>(p)) : -1; }
+bool Ch69Want(const CPed* p) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_CHAT69_SLOT"); return e && *e ? std::atoi(e) : -1; }();
+    if (!p || !g_recording || !Ch69File() || !Boot34In("NOTSA_BOOTLOG_CHAT69_REC", "0-0", ranges, init)) return false;
+    return slot < 0 || Ch69Slot(p) == slot;
+}
+void BootLog69(const CPed* p, const char* tag, const char* fmt, ...) {
+    FILE* f = Ch69File(); if (!f || !p) return;
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u rc=%llu slot=%d model=%d ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), Ch69Slot(p), (int)p->m_nModelIndex);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG66 (log only, off by default). See statehash.h.
 static FILE* Mp66File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MP66", f, init); }
 void BootLog66Mp(const CPed* p, const char* tag, float dist) {

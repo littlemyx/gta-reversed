@@ -234,6 +234,14 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG69 (log only, off by default): NOTSA_BOOTLOG_CHAT69=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default -1 = every ped) = rows of
+// CTaskComplexWanderStandard::ScanForStuff (S entry: min next scan time vs timeInMS, scan timer; F when the timer fires) and LookForChatPartners (L entry: ped surface, move state,
+// player vehicle speed, very busy, LA riots, scanner candidate count, exit stage; C per non-null scanner candidate: slot, surface, active task, partner chat / couple tasks,
+// chat events, WillChat, distSq, both dot products, the stage the checks stop at (toLos = only the LOS test is left); E = the chat events are added, so the LOS was clear).
+// Each row: tag rec fc timeInMS rc slot model, then the fields. Ch69Want gates by ped; Ch69Slot gives a ped pool index.
+bool Ch69Want(const CPed* ped);
+int Ch69Slot(const CPed* ped);
+void BootLog69(const CPed* ped, const char* tag, const char* fmt, ...);
 // BOOTLOG68 (log only, off by default): NOTSA_BOOTLOG_NC68=<file> (+_REC=lo-hi[,..], default 0-0) = S row per RwCameraSetNearClipPlane on Scene.m_pRwCamera (value, active cam mode,
 // m_bUseNearClipScript / m_fNearClipScript, callers) and F row after CCamera::Process copies the RW near / far plane into CDraw (final ms_fNearClipZ / ms_fFarClipZ, mode, script flags).
 // The RW hook pointer is installed by the first F call.

@@ -215,6 +215,19 @@ bool BootLog51On(const CEntity* veh);
 void BootLog51Bend(const CEntity* veh, int i, int ret, float curSpeed, float orientPre, float limitPre, float orient, float limit);
 void BootLog51Main(const CEntity* veh, float curSpeed, const CVector& mv, const CVector& fwd, float outSpeedLimit, int bendLink, float trafficLimit, float speedFactor, int cruise, double targetSpeed, float speedDiff);
 void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, int gCtx, int pedless, int rejected);
+// BOOTLOG56 (log only, off by default): NOTSA_BOOTLOG_IK56=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = IKChainManager_c rows: L = LookAt entry (ped slot / model, purpose, target,
+// time, bone, useTorso, blendTime, priority, force, speed, IsLooking before), R = LookAt outcome (canaccept=0 / lowprio / update / aborttorso / new), A = AbortLookAt (blendOut, hasTask),
+// M = the IK manager task is created (GetPedIKManagerTask(ped, true)); every row has 6 callers (offsets from StableId)
+void BootLog56Ik(char stage, const CEntity* ped, const CEntity* target, const char* text, const char* names, std::initializer_list<int> v, float speed);
+// BOOTLOG57 (log only, off by default): NOTSA_BOOTLOG_OCC57=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _MODELS=a,b,.. default 7422,7505,7917) = COcclusion::ProcessBeforeRendering:
+// C = camera at entry (m_mViewMatrix right / forward / up / pos, GetPosition, CDraw::ms_fFOV, SCREEN_WIDTH / HEIGHT), O = per ProcessOneOccluder (occluder index, interior, result, int16 DistToCam,
+// CenterOnScreen, min / max x / y, LinesUsed + each line Origin / Dir / Length, NumFaces + normals / offsets), D = the removal pass drops active index o (occluder id) hidden behind i,
+// E = final active list; plus N rows per CEntity::IsEntityOccluded of the listed models (stage, result, active index / occluder id that hit, centre and its screen position, radius)
+void BootLog57Begin();
+void BootLog57Occ(int interior, int idx, int ok, const void* active);
+void BootLog57Rm(int o, int i, int distO, int distI);
+void BootLog57End(int numActive);
+void BootLog57Ent(const CEntity* e, char stage, int result, int activeIdx, const CVector& center, const CVector* scr, float radius);
 void BootLog46Scan(const CEntity* e, int vis, int site, int sectorX, int sectorY);
 void BootLog46PreRender(const CEntity* e);
 void BootLog46Frame();

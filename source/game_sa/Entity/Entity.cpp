@@ -2335,12 +2335,18 @@ bool CEntity::IsEntityOccluded() {
     const CVector center = GetBoundCentre();
 
     if (COcclusion::GetActiveOccluders().empty()) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog57Ent(this, '0', 0, -1, center, nullptr, 0.f); // BOOTLOG57 (log only)
+#endif
         return false;
     }
 
     CVector centerScrPos;
     float   scaleX, scaleY;
     if (!CalcScreenCoors(center, centerScrPos, scaleX, scaleY)) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog57Ent(this, 'S', 0, -1, center, nullptr, 0.f); // BOOTLOG57 (log only)
+#endif
         return false;
     }
 
@@ -2354,7 +2360,13 @@ bool CEntity::IsEntityOccluded() {
     const CVector min = bb.m_vecMin,
                   max = bb.m_vecMax;
 
+#ifdef NOTSA_STATEHASH
+    int occ57Idx = -1; // BOOTLOG57
+#endif
     for (const auto& o : COcclusion::GetActiveOccluders()) {
+#ifdef NOTSA_STATEHASH
+        occ57Idx++; // BOOTLOG57
+#endif
         // 0x71FB96: the distance is a signed 16-bit value there (movsx), compared as `dist < z - radius` (NaN skips the occluder)
         if (!((float)(int16)o.m_DistToCam < centerScrPos.z - boundingRadius)) {
             continue;
@@ -2363,6 +2375,9 @@ bool CEntity::IsEntityOccluded() {
         // Checking the center with the occlusion radius
         if (o.IsPointWithinOcclusionArea(centerScrPos, occlusionRadius)) {
             if (o.IsPointBehindOccluder(center, boundingRadius)) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog57Ent(this, 'C', 1, occ57Idx, center, &centerScrPos, boundingRadius); // BOOTLOG57 (log only)
+#endif
                 return true;
             }
         }
@@ -2399,6 +2414,9 @@ bool CEntity::IsEntityOccluded() {
         const auto length = max.y - min.y;
         const auto height = max.z - min.z;
         if ((!(width > 60.0f) && !(length > 60.0f)) || !(height > 30.0f)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog57Ent(this, 'B', 1, occ57Idx, center, &centerScrPos, boundingRadius); // BOOTLOG57 (log only)
+#endif
             return true;
         }
 
@@ -2407,8 +2425,14 @@ bool CEntity::IsEntityOccluded() {
         if (!OccludedPt({ max.x, min.y, max.z }, failed)) {                       // Point 6
             continue;
         }
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog57Ent(this, 'L', 1, occ57Idx, center, &centerScrPos, boundingRadius); // BOOTLOG57 (log only)
+#endif
         return true;
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog57Ent(this, 'N', 0, -1, center, &centerScrPos, boundingRadius); // BOOTLOG57 (log only)
+#endif
     return false;
 }
 

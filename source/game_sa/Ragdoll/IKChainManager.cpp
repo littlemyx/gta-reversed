@@ -7,6 +7,9 @@
 #include "TaskSimpleIKManager.h"
 #include "TaskSimpleIKLookAt.h"
 #include "TaskSimpleIKPointArm.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 NOTSA_GLOBAL(g_ikChainMan, 0xC15448, (IKChainManager_c), {}); VALIDATE_SIZE(g_ikChainMan, 2840);
 
@@ -148,6 +151,9 @@ CTaskSimpleIKManager* GetPedIKManagerTask(CPed* ped, bool createIfNotExists = fa
     }
 
     if (createIfNotExists) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog56Ik('M', ped, nullptr, "create", "", {}, 0.f); // BOOTLOG56 (log only)
+#endif
         auto taskIKMgr = new CTaskSimpleIKManager{};
         ped->GetTaskManager().SetTaskSecondary(taskIKMgr, TASK_SECONDARY_IK);
         return taskIKMgr;
@@ -188,6 +194,9 @@ void IKChainManager_c::GetLookAtOffset(CPed* ped, CVector& offset) {
 
 // 0x618280
 void IKChainManager_c::AbortLookAt(CPed* ped, uint32 blendOutTime) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog56Ik('A', ped, nullptr, "", "blendOut,hasTask", {(int)blendOutTime, GetPedIKLookAtTask(ped) ? 1 : 0}, 0.f); // BOOTLOG56 (log only, pure reads)
+#endif
     if (const auto task = GetPedIKLookAtTask(ped)) {
         task->BlendOut(blendOutTime);
     }
@@ -239,7 +248,14 @@ void IKChainManager_c::LookAt(
     int32       priority,
     bool        bForceLooking
 ) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog56Ik('L', ped, lookAtEntity, purpose, "time,bone,useTorso,blendTime,priority,force,isLooking,hasMgr", // BOOTLOG56 (log only, pure reads)
+        {time, (int)offsetBone, useTorso ? 1 : 0, blendTime, priority, bForceLooking ? 1 : 0, GetPedIKLookAtTask(ped) ? 1 : 0, GetPedIKManagerTask(ped) ? 1 : 0}, fSpeed);
+#endif
     if (!bForceLooking && !CanAcceptLookAt(ped)) { // byte_C1542C
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog56Ik('R', ped, lookAtEntity, "canaccept=0", "", {}, 0.f); // BOOTLOG56
+#endif
         return;
     }
 
@@ -252,9 +268,15 @@ void IKChainManager_c::LookAt(
     // Now, either update existing task or createIfNotExists one
     if (const auto tLookAt = notsa::dyn_cast_if_present<CTaskSimpleIKLookAt>(taskIKMgr.GetTaskAtSlot(eIKChainSlot::LOOK_AT))) {
         if (priority < tLookAt->m_nPriority) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog56Ik('R', ped, lookAtEntity, "lowprio", "oldPriority", {(int)tLookAt->m_nPriority}, 0.f); // BOOTLOG56
+#endif
             return;
         }
         if (useTorso || !tLookAt->m_bUseTorso) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog56Ik('R', ped, lookAtEntity, "update", "oldPriority", {(int)tLookAt->m_nPriority}, 0.f); // BOOTLOG56
+#endif
             tLookAt->UpdateLookAtInfo(
                 purpose,
                 ped,
@@ -268,9 +290,15 @@ void IKChainManager_c::LookAt(
                 priority
             );
         } else {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog56Ik('R', ped, lookAtEntity, "aborttorso", "", {}, 0.f); // BOOTLOG56
+#endif
             AbortLookAt(ped);
         }
     } else { // Doesn't have task yet, createIfNotExists it
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog56Ik('R', ped, lookAtEntity, "new", "", {}, 0.f); // BOOTLOG56
+#endif
         taskIKMgr.AddIKChainTask(
             new CTaskSimpleIKLookAt{purpose, lookAtEntity, time, offsetBone, lookAtOffset, useTorso, fSpeed, blendTime, (int8)priority},
             eIKChainSlot::LOOK_AT

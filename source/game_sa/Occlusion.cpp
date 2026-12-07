@@ -134,6 +134,7 @@ void COcclusion::ProcessBeforeRendering() {
     NumActiveOccluders = 0;
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog25Begin(CGame::CanSeeOutSideFromCurrArea(), ListWalkThroughFA, PreviousListWalkThroughFA, FarAwayList, NearbyList); // BOOTLOG25
+    notsa::rr::BootLog57Begin(); // BOOTLOG57 (log only)
 #endif
 
     // Update nearby and far-away lists
@@ -173,9 +174,15 @@ void COcclusion::ProcessBeforeRendering() {
                 const auto occl25Before = NumActiveOccluders; // BOOTLOG25
 #endif
                 if (NumActiveOccluders < ActiveOccluders.size()) {
+#ifdef NOTSA_STATEHASH
+                    const auto* const occ57Out = &ActiveOccluders[NumActiveOccluders]; // BOOTLOG57
+#endif
                     if (occluder.ProcessOneOccluder(&ActiveOccluders[NumActiveOccluders])) {
                         NumActiveOccluders++;
                     }
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog57Occ(0, i, NumActiveOccluders != occl25Before ? 1 : 0, occ57Out); // BOOTLOG57 (log only)
+#endif
                 }
 
                 // If the occluder is now far away move it into the faraway list
@@ -213,12 +220,18 @@ void COcclusion::ProcessBeforeRendering() {
         // 0x7203F3 - Process interior occluders (ONLY when the outside can't be seen; the outdoor branch jumps over this to 0x72043A)
         for (size_t i{}; i < NumInteriorOccludersOnMap; i++) {
             if (NumActiveOccluders < ActiveOccluders.size()) { // 0x720403: `cmp edi, 0x1c / jge` skips, it does not stop the loop
+#ifdef NOTSA_STATEHASH
+                const auto* const occ57Out = &ActiveOccluders[NumActiveOccluders]; const auto occ57Before = NumActiveOccluders; // BOOTLOG57
+#endif
                 if (InteriorOccluders[i].ProcessOneOccluder(&ActiveOccluders[NumActiveOccluders])) {
                     NumActiveOccluders++;
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog25Ev('i', (int)i); // BOOTLOG25
 #endif
                 }
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog57Occ(1, (int)i, NumActiveOccluders != occ57Before ? 1 : 0, occ57Out); // BOOTLOG57 (log only)
+#endif
             }
         }
     }
@@ -239,6 +252,9 @@ void COcclusion::ProcessBeforeRendering() {
             if (!OccluderHidesBehind(&ActiveOccluders[o], &ActiveOccluders[i])) {
                 continue;
             }
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog57Rm(o, i, (int)(int16)ActiveOccluders[o].m_DistToCam, (int)(int16)ActiveOccluders[i].m_DistToCam); // BOOTLOG57 (log only)
+#endif
             const auto last = (int32)NumActiveOccluders - 1;
             std::memmove(&ActiveOccluders[o], &ActiveOccluders[o + 1], (size_t)(last - o) * sizeof(CActiveOccluder));
             NumActiveOccluders = last;
@@ -248,5 +264,6 @@ void COcclusion::ProcessBeforeRendering() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog25End((int)NumActiveOccluders); // BOOTLOG25
+    notsa::rr::BootLog57End((int)NumActiveOccluders); // BOOTLOG57 (log only)
 #endif
 }

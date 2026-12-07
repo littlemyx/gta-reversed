@@ -39,6 +39,8 @@
 #include "Game.h"
 #include "Camera.h"
 #include "Draw.h"
+#include "Occluder.h"
+#include "ActiveOccluder.h"
 #include "CarGenerator.h"
 #include "TheCarGenerators.h"
 #include "TimeCycle.h"
@@ -3015,6 +3017,108 @@ void BootLog48Say(char stage, const CEntity* posEntity, const CEntity* speaker, 
     void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 6, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
     for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
 #endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+// BOOTLOG56 (log only, off by default). See statehash.h.
+static FILE* Ik56File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IK56", f, init); }
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+void BootLog56Ik(char stage, const CEntity* ped, const CEntity* target, const char* text, const char* names, std::initializer_list<int> v, float speed) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Ik56File() || !Boot34In("NOTSA_BOOTLOG_IK56_REC", "0-0", ranges, init)) return;
+    FILE* h = Ik56File();
+    std::fprintf(h, "%c rec=%d fc=%u rc=%llu", stage, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount());
+    Say48Ent(h, "ped", ped); Say48Ent(h, "target", target);
+    std::fprintf(h, " text=%s", text ? text : "-");
+    const char* p = names ? names : "";
+    for (const int x : v) {
+        const char* q = p; while (*q && *q != ',') q++;
+        std::fprintf(h, " %.*s=%d", (int)(q - p), p, x);
+        p = *q ? q + 1 : q;
+    }
+    if (stage == 'L') Boot30F(h, "speed", speed);
+    std::fprintf(h, " callers=");
+#ifdef _WIN32
+    void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 6, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+// BOOTLOG57 (log only, off by default). See statehash.h.
+static FILE* Occ57File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCC57", f, init); }
+static bool g_occ57On = false;
+static std::vector<int> g_occ57Ids; // occluder id per active slot (interior ids are 10000 + index)
+static const std::vector<int>& Occ57Models() {
+    static std::vector<int> m; static bool init = false;
+    if (!init) {
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_OCC57_MODELS"); if (!e || !*e) e = "7422,7505,7917";
+        for (const char* p = e; *p;) { m.push_back(std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    return m;
+}
+void BootLog57Begin() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    g_occ57On = g_recording && Occ57File() && Boot34In("NOTSA_BOOTLOG_OCC57_REC", "0-0", ranges, init);
+    g_occ57Ids.clear();
+    if (!g_occ57On) return;
+    FILE* h = Occ57File();
+    const CMatrix& vm = TheCamera.m_mViewMatrix;
+    std::fprintf(h, "C rec=%d fc=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter());
+    Boot30V(h, "vRight", vm.GetRight()); Boot30V(h, "vForward", vm.GetForward()); Boot30V(h, "vUp", vm.GetUp()); Boot30V(h, "vPos", vm.GetPosition());
+    Boot30V(h, "camPos", TheCamera.GetPosition()); Boot30F(h, "fov", CDraw::ms_fFOV);
+    Boot30F(h, "scrW", (float)SCREEN_WIDTH); Boot30F(h, "scrH", (float)SCREEN_HEIGHT);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog57Occ(int interior, int idx, int ok, const void* active) {
+    if (!g_occ57On) return;
+    FILE* h = Occ57File();
+    const auto* a = static_cast<const CActiveOccluder*>(active);
+    std::fprintf(h, "O rec=%d fc=%u occ=%d interior=%d ok=%d slot=%d dist=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), idx, interior, ok, (int)g_occ57Ids.size(), (int)(int16)a->m_DistToCam);
+    Boot30V(h, "centerScr", COccluder::CenterOnScreen);
+    Boot30F(h, "minX", COccluder::MinXInOccluder); Boot30F(h, "maxX", COccluder::MaxXInOccluder); Boot30F(h, "minY", COccluder::MinYInOccluder); Boot30F(h, "maxY", COccluder::MaxYInOccluder);
+    const int lines = (int)(int8)a->m_LinesUsed;
+    std::fprintf(h, " lines=%d", lines);
+    for (int i = 0; i < lines && i < 6; i++) {
+        const auto& l = a->m_Lines[i];
+        std::fprintf(h, " L%d=%08x,%08x,%08x,%08x,%08x/%.9g,%.9g,%.9g,%.9g,%.9g", i, std::bit_cast<uint32_t>(l.Origin.x), std::bit_cast<uint32_t>(l.Origin.y), std::bit_cast<uint32_t>(l.Dir.x), std::bit_cast<uint32_t>(l.Dir.y),
+            std::bit_cast<uint32_t>(l.Length), (double)l.Origin.x, (double)l.Origin.y, (double)l.Dir.x, (double)l.Dir.y, (double)l.Length);
+    }
+    if (ok) {
+        const int faces = (int)(int8)a->m_NumFaces;
+        std::fprintf(h, " faces=%d", faces);
+        for (int i = 0; i < faces && i < 3; i++) {
+            char n[8]; std::snprintf(n, sizeof n, "N%d", i); Boot30V(h, n, a->m_FaceNormals[i]);
+            std::snprintf(n, sizeof n, "F%d", i); Boot30F(h, n, a->m_FaceOffsets[i]);
+        }
+        g_occ57Ids.push_back(interior ? 10000 + idx : idx);
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog57Rm(int o, int i, int distO, int distI) {
+    if (!g_occ57On) return;
+    FILE* h = Occ57File();
+    const int idO = o < (int)g_occ57Ids.size() ? g_occ57Ids[o] : -1, idI = i < (int)g_occ57Ids.size() ? g_occ57Ids[i] : -1;
+    std::fprintf(h, "D rec=%d fc=%u drop=%d(occ %d dist %d) behind=%d(occ %d dist %d)\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), o, idO, distO, i, idI, distI);
+    if (o < (int)g_occ57Ids.size()) g_occ57Ids.erase(g_occ57Ids.begin() + o);
+    std::fflush(h);
+}
+void BootLog57End(int numActive) {
+    if (!g_occ57On) return;
+    FILE* h = Occ57File();
+    std::fprintf(h, "E rec=%d fc=%u active=%d ids=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), numActive);
+    for (size_t k = 0; k < g_occ57Ids.size(); k++) std::fprintf(h, k ? ",%d" : "%d", g_occ57Ids[k]);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog57Ent(const CEntity* e, char stage, int result, int activeIdx, const CVector& center, const CVector* scr, float radius) {
+    if (!g_occ57On || !e) return;
+    const int model = (int)e->m_nModelIndex; bool want = false;
+    for (const int m : Occ57Models()) want = want || m == model;
+    if (!want) return;
+    FILE* h = Occ57File();
+    std::fprintf(h, "N rec=%d fc=%u model=%d sid=%08x stage=%c result=%d slot=%d occ=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), model, (unsigned)StableId(e), stage, result, activeIdx,
+        activeIdx >= 0 && activeIdx < (int)g_occ57Ids.size() ? g_occ57Ids[activeIdx] : -1);
+    Boot30V(h, "center", center); if (scr) Boot30V(h, "scr", *scr); Boot30F(h, "radius", radius);
     std::fprintf(h, "\n"); std::fflush(h);
 }
 // BOOTLOG46 (log only, off by default). See statehash.h.

@@ -3413,7 +3413,14 @@ void BootLog42Row(const char* sysName, const void* sys, int playStatus, int kill
     Boot30F(h, "localX", localPos[0]); Boot30F(h, "localY", localPos[1]); Boot30F(h, "localZ", localPos[2]);
     std::fprintf(h, " vis=%d culled=%d prevCulled=%d\n", vis, culled, prevCulled); std::fflush(h);
 }
-void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0) {
+void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0,
+                   int stop0, int stop1, float length, float loopMin, float loopInterval, const int* primTypes) {
+    if (FILE* h0 = Fx42File()) {
+        std::fprintf(h0, "S rec=%d fc=%u %s sys=%p stop=%d->%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), sysName ? sysName : "?", sys, stop0, stop1);
+        Boot30F(h0, "length", length); Boot30F(h0, "loopIntervalMin", loopMin); Boot30F(h0, "loopInterval", loopInterval);
+        std::fprintf(h0, " primTypes="); for (int i = 0; i < numPrims && i < 8; i++) std::fprintf(h0, i ? ",%d" : "%d", primTypes[i]);
+        std::fprintf(h0, "\n");
+    }
     FILE* h = Fx42File(); if (!h) return;
     const uint64_t rc1 = RandCount();
     std::fprintf(h, "P rec=%d fc=%u %s sys=%p ran=%d result=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), sysName ? sysName : "?", sys, ran, result);

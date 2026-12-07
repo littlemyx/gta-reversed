@@ -256,7 +256,9 @@ bool BootLog42On(const char* sysName);
 // BOOTLOG60 (same file / windows / _SYS filter as BOOTLOG42): P row after the cull / Process decision of FxSystem_c::Update: ran = Process() was called, result, m_fCurrentTime before / after,
 // m_UseConstTime, m_nConstTime, m_nTimeMult, timeDelta, the m_bEnabled flag of every prim (bit i = prim i), rand count before / after (draws inside Process: particle creation)
 uint64_t RandCountNow();
-void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0);
+// (+ m_stopParticleCreation before / after, the blueprint's m_fLength / m_fLoopIntervalMin, m_LoopInterval, each prim's FxPrimBP_c::m_Type)
+void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0,
+                   int stop0, int stop1, float length, float loopMin, float loopInterval, const int* primTypes);
 void BootLog42Row(const char* sysName, const void* sys, int playStatus, int killStatus, int playMode, float cullDist, float camDist, float prevCamDist, const float* camPos, const float* matPos,
                   const void* parent, const float* parentPos, const float* localPos, int vis, int culled, int prevCulled);
 struct Hud33Scope { const char* tag; explicit Hud33Scope(const char* t); ~Hud33Scope(); };

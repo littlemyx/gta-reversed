@@ -3167,7 +3167,7 @@ Sv67Scope::~Sv67Scope() { g_sv67Ent = prev; }
 bool Sv67Want() {
     static std::vector<std::pair<int, int>> ranges; static bool init = false;
     static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_SV67_SLOT"); return e && *e ? std::atoi(e) : 8; }();
-    if (!g_sv67Ent || !g_sv67Ent->IsPed() || !g_recording || !Sv67File() || !Boot34In("NOTSA_BOOTLOG_SV67_REC", "0-0", ranges, init)) return false;
+    if (!g_sv67Ent || !g_sv67Ent->GetIsTypePed() || !g_recording || !Sv67File() || !Boot34In("NOTSA_BOOTLOG_SV67_REC", "0-0", ranges, init)) return false;
     auto* pool = GetPedPool();
     return pool && (int)pool->GetIndex(const_cast<CPed*>(static_cast<const CPed*>(g_sv67Ent))) == slot;
 }

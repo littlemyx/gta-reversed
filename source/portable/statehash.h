@@ -239,6 +239,14 @@ void BootLog61Frame();
 // player vehicle speed, very busy, LA riots, scanner candidate count, exit stage; C per non-null scanner candidate: slot, surface, active task, partner chat / couple tasks,
 // chat events, WillChat, distSq, both dot products, the stage the checks stop at (toLos = only the LOS test is left); E = the chat events are added, so the LOS was clear).
 // Each row: tag rec fc timeInMS rc slot model, then the fields. Ch69Want gates by ped; Ch69Slot gives a ped pool index.
+// BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the
+// CWorld::GetIsLineOfSightClear of LookForChatPartners between ped A and candidate B: H row (origin, target), one row per entity of the visited sector lists (skip reason scan / nocol / ignore / cam,
+// or the CCollision::TestLineOfSight result hit / miss with type, pool slot, model, pos, right / fwd / up, usesCollision, col model sphere / box / tri counts and bbox) and, for a hit, an X row with
+// the col element that hit (S sphere / B box / T triangle, its index, surface, the line in object space)
+struct Los70Scope { bool prev; Los70Scope(const CPed* a, const CPed* b, const CVector& origin, const CVector& target); ~Los70Scope(); };
+bool Los70On();
+void BootLog70Ent(const CEntity* e, const char* res);
+void BootLog70Elem(char kind, int i, int surface, const CVector& s, const CVector& e);
 bool Ch69Want(const CPed* ped);
 int Ch69Slot(const CPed* ped);
 void BootLog69(const CPed* ped, const char* tag, const char* fmt, ...);

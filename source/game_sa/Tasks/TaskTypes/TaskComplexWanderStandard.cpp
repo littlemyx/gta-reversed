@@ -273,6 +273,9 @@ bool CTaskComplexWanderStandard::LookForChatPartners(CPed* ped) {
         if (!((x87d)diff.y * otherFwd.y + (x87d)diff.z * otherFwd.z + (x87d)diff.x * otherFwd.x < 0.0)) {
             continue;
         }
+#ifdef NOTSA_STATEHASH
+        const notsa::rr::Los70Scope los70(ped, other, pedPos, otherPos); // BOOTLOG70 (log only): rows of the LOS test below
+#endif
         if (!CWorld::GetIsLineOfSightClear(pedPos, otherPos, true, false, false, true, false, false, false)) {
             continue;
         }

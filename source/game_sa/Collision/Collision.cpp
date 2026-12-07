@@ -1482,6 +1482,9 @@ bool CCollision::TestLineOfSight(const CColLine& lnws, const CMatrix& transform,
     for (auto i = 0; i < cd->m_nNumSpheres; i++) {
         const auto& sphere = cd->m_pSpheres[i];
         if (!ShouldSkip(sphere.m_Surface.m_nMaterial) && TestLineSphere(lnos, sphere)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Elem('S', i, (int)sphere.m_Surface.m_nMaterial, lnos.m_vecStart, lnos.m_vecEnd); // BOOTLOG70 (log only)
+#endif
             return true;
         }
     }
@@ -1489,6 +1492,9 @@ bool CCollision::TestLineOfSight(const CColLine& lnws, const CMatrix& transform,
     for (auto i = 0; i < cd->m_nNumBoxes; i++) {
         const auto& box = cd->m_pBoxes[i];
         if (!ShouldSkip(box.m_Surface.m_nMaterial) && TestLineBox_DW(lnos, box)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Elem('B', i, (int)box.m_Surface.m_nMaterial, lnos.m_vecStart, lnos.m_vecEnd);
+#endif
             return true;
         }
     }
@@ -1498,6 +1504,9 @@ bool CCollision::TestLineOfSight(const CColLine& lnws, const CMatrix& transform,
     for (auto i = 0; i < cd->m_nNumTriangles; i++) {
         const auto& tri = cd->m_pTriangles[i];
         if (!ShouldSkip(tri.m_nMaterial) && TestLineTriangle(lnos, cd->m_pVertices, tri, cd->m_pTrianglePlanes[i])) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Elem('T', i, (int)tri.m_nMaterial, lnos.m_vecStart, lnos.m_vecEnd);
+#endif
             return true;
         }
     }

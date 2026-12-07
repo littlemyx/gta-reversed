@@ -3201,6 +3201,50 @@ void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, fl
     for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
     std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
 }
+// BOOTLOG70 (log only, off by default). See statehash.h.
+static FILE* Los70File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS70", f, init); }
+static bool g_los70 = false;
+bool Los70On() { return g_los70; }
+Los70Scope::Los70Scope(const CPed* a, const CPed* b, const CVector& origin, const CVector& target) : prev(g_los70) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int sa = [] { const char* e = std::getenv("NOTSA_BOOTLOG_LOS70_A"); return e && *e ? std::atoi(e) : 15; }();
+    static const int sb = [] { const char* e = std::getenv("NOTSA_BOOTLOG_LOS70_B"); return e && *e ? std::atoi(e) : 9; }();
+    if (!a || !b || !g_recording || !Los70File() || !Boot34In("NOTSA_BOOTLOG_LOS70_REC", "0-0", ranges, init)) return;
+    const int ia = Ch69Slot(a), ib = Ch69Slot(b);
+    if ((sa >= 0 && ia != sa) || (sb >= 0 && ib != sb)) return;
+    g_los70 = true;
+    FILE* f = Los70File();
+    std::fprintf(f, "H rec=%d fc=%u a=%d b=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), ia, ib); Boot30V(f, "origin", origin); Boot30V(f, "target", target);
+    std::fprintf(f, "\n"); std::fflush(f);
+}
+Los70Scope::~Los70Scope() { g_los70 = prev; }
+void BootLog70Ent(const CEntity* e, const char* res) {
+    if (!g_los70 || !e) return;
+    FILE* f = Los70File();
+    auto* ee = const_cast<CEntity*>(e);
+    const char* kind = "other"; int slot = -1;
+    if (e->GetIsTypeBuilding()) { kind = "building"; slot = (int)GetBuildingPool()->GetIndex(static_cast<CBuilding*>(ee)); }
+    else if (e->GetIsTypeObject()) { kind = "object"; slot = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(ee)); }
+    else if (e->GetIsTypeDummy()) { kind = "dummy"; }
+    std::fprintf(f, "E %s %s type=%d slot=%d model=%d usesCol=%d", res, kind, (int)e->GetType(), slot, (int)e->m_nModelIndex, e->GetUsesCollision() ? 1 : 0);
+    Boot30V(f, "pos", e->GetPosition());
+    if (res[0] == 'h' || res[0] == 'm') { // TestLineOfSight already read GetMatrix (no allocation here)
+        const CMatrix& m = ee->GetMatrix();
+        Boot30V(f, "right", m.GetRight()); Boot30V(f, "fwd", m.GetForward()); Boot30V(f, "up", m.GetUp());
+        if (const CColModel* cm = ee->GetColModel()) {
+            const auto& bb = cm->m_boundBox;
+            Boot30V(f, "bbMin", bb.m_vecMin); Boot30V(f, "bbMax", bb.m_vecMax);
+            if (cm->m_pColData) std::fprintf(f, " spheres=%d boxes=%d tris=%d", (int)cm->m_pColData->m_nNumSpheres, (int)cm->m_pColData->m_nNumBoxes, (int)cm->m_pColData->m_nNumTriangles);
+        }
+    }
+    std::fprintf(f, "\n"); std::fflush(f);
+}
+void BootLog70Elem(char kind, int i, int surface, const CVector& s, const CVector& e) {
+    if (!g_los70) return;
+    FILE* f = Los70File();
+    std::fprintf(f, "X %c i=%d surface=%d", kind, i, surface); Boot30V(f, "osStart", s); Boot30V(f, "osEnd", e);
+    std::fprintf(f, "\n"); std::fflush(f);
+}
 // BOOTLOG69 (log only, off by default). See statehash.h.
 static FILE* Ch69File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CHAT69", f, init); }
 int Ch69Slot(const CPed* p) { auto* pool = GetPedPool(); return p && pool ? (int)pool->GetIndex(const_cast<CPed*>(p)) : -1; }

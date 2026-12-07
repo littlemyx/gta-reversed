@@ -894,22 +894,37 @@ template<typename PtrListType>
 bool CWorld::GetIsLineOfSightSectorListClear(PtrListType& ptrList, const CColLine& colLine, bool doSeeThroughCheck, bool doCameraIgnoreCheck) {
     for (auto* const entity : ptrList) {
         if (entity->IsScanCodeCurrent() || !entity->GetUsesCollision()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Ent(entity, entity->IsScanCodeCurrent() ? "scan" : "nocol"); // BOOTLOG70 (log only)
+#endif
             continue;
         }
 
         entity->SetCurrentScanCode();
 
         if (entity == pIgnoreEntity) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Ent(entity, "ignore");
+#endif
             continue;
         }
 
         if (doCameraIgnoreCheck && CameraToIgnoreThisObject(entity)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Ent(entity, "cam");
+#endif
             continue;
         }
 
         if (CCollision::TestLineOfSight(colLine, entity->GetMatrix(), *entity->GetColModel(), doSeeThroughCheck, false)) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog70Ent(entity, "hit");
+#endif
             return false;
         }
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog70Ent(entity, "miss");
+#endif
     }
     return true;
 }

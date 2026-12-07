@@ -65,6 +65,7 @@ CTaskSimpleGangDriveBy::CTaskSimpleGangDriveBy(CEntity* target, const CVector* t
     m_nRequiredAnimGroup   = ANIM_GROUP_DEFAULT;
     m_pWeaponInfo          = nullptr;
     CEntity::SafeRegisterRef(m_pTargetEntity);
+    m_vecCoords = CVector{}; // exe 0x621836..0x62183C: the three floats at +0x38 are zeroed before the optional copy (a null targetPos, as GangWars::Update passes, left them uninitialised here)
     if (targetPos) {
         m_vecCoords = *targetPos;
     }

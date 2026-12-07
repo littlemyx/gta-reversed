@@ -369,11 +369,19 @@ RwFrustumTestResult RwCameraFrustumTestSphere(const RwCamera* camera, const RwSp
     return static_cast<RwFrustumTestResult>(res);
 }
 
+#ifdef NOTSA_STATEHASH
+void (*g_nc68Hook)(const void* camera, float nearClip) = nullptr; // BOOTLOG68 (log only, pure reads): installed by statehash.cpp (this file stays PCH-less)
+#endif
 // D: also refreshes zScale/zShift (librw) and marks the camera's frame dirty so the frustum is rebuilt on the next sync.
 RwCamera* RwCameraSetNearClipPlane(RwCamera* camera, RwReal nearClip) {
     if (!camera) {
         return nullptr;
     }
+#ifdef NOTSA_STATEHASH
+    if (g_nc68Hook) {
+        g_nc68Hook(camera, nearClip);
+    }
+#endif
     camera->setNearPlane(nearClip);
     CalcZShiftScale(camera);
     return camera;

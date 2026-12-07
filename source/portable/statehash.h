@@ -234,6 +234,10 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG68 (log only, off by default): NOTSA_BOOTLOG_NC68=<file> (+_REC=lo-hi[,..], default 0-0) = S row per RwCameraSetNearClipPlane on Scene.m_pRwCamera (value, active cam mode,
+// m_bUseNearClipScript / m_fNearClipScript, callers) and F row after CCamera::Process copies the RW near / far plane into CDraw (final ms_fNearClipZ / ms_fFarClipZ, mode, script flags).
+// The RW hook pointer is installed by the first F call.
+void BootLog68Final();
 // BOOTLOG67 (log only, off by default): NOTSA_BOOTLOG_SV67=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 8) = V row per CCamera::IsSphereVisible(origin, r, matrix)
 // reached from CEntity::GetIsOnScreen of that ped: which matrix (inv / mirror), transformed pos, r, CDraw near / far clip z, the 4 frustum normals, the 6 rejection tests
 // (1 = that test rejects, in the function's order: near, far, n0, n1, n2, n3), callers

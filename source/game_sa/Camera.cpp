@@ -2898,6 +2898,9 @@ void CCamera::Process() {
     RwCameraSetFarClipPlane(Scene.m_pRwCamera, (float)((x87d)NOTSA_FTOL(int32, (x87d)Scene.m_pRwCamera->farPlane * (x87d)100.0) * (x87d)0.01f));
     CDraw::ms_fNearClipZ = m_pRwCamera->nearPlane;
     CDraw::ms_fFarClipZ  = m_pRwCamera->farPlane;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog68Final(); // BOOTLOG68 (log only, pure reads)
+#endif
 
     // Camera's average speed
     if (m_bJustInitialized || m_bJust_Switched) {

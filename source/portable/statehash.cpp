@@ -97,6 +97,7 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 #include "Tasks/TaskTypes/TaskSimpleGoToPoint.h"
 #include "GameLogic.h"
 #include "Entity/Vehicle/Bike.h"
+extern void (*g_nc68Hook)(const void* camera, float nearClip); // BOOTLOG68: standalone/rw/camera.cpp
 namespace notsa::rr {
 uint32_t LoadLogFrameCounter() { return CTimer::GetFrameCounter(); }
 namespace {
@@ -3158,6 +3159,27 @@ void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, fl
         Say48Ent(h, "ent", ent); if (ent) std::fprintf(h, " entSid=%08x", (unsigned)StableId(ent));
     }
     std::fprintf(h, "\n"); std::fflush(h);
+}
+// BOOTLOG68 (log only, off by default). See statehash.h.
+static FILE* Nc68File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_NC68", f, init); }
+static bool Nc68Want() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Nc68File() && Boot34In("NOTSA_BOOTLOG_NC68_REC", "0-0", ranges, init); }
+static void Nc68Tail(FILE* f) {
+    std::fprintf(f, " mode=%d useScript=%d", (int)CCamera::GetActiveCamera().m_nMode, (int)TheCamera.m_bUseNearClipScript); Boot30F(f, "scriptNear", TheCamera.m_fNearClipScript);
+}
+static void Nc68Set(const void* cam, float nearClip) {
+    if (cam != (const void*)Scene.m_pRwCamera || !Nc68Want()) return;
+    FILE* f = Nc68File();
+    char st[200]; Sh12Stack(st, sizeof st, 1);
+    std::fprintf(f, "S rec=%d fc=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter()); Boot30F(f, "near", nearClip); Nc68Tail(f);
+    std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
+void BootLog68Final() {
+    if (!Nc68File()) return;
+    g_nc68Hook = &Nc68Set;
+    if (!Nc68Want()) return;
+    FILE* f = Nc68File();
+    std::fprintf(f, "F rec=%d fc=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter()); Boot30F(f, "near", CDraw::ms_fNearClipZ); Boot30F(f, "far", CDraw::ms_fFarClipZ); Nc68Tail(f);
+    std::fprintf(f, "\n"); std::fflush(f);
 }
 // BOOTLOG67 (log only, off by default). See statehash.h.
 static const CEntity* g_sv67Ent = nullptr;

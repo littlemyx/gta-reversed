@@ -3107,6 +3107,29 @@ Heli59Scope::~Heli59Scope() {
 #endif
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG61 (log only, off by default). See statehash.h.
+static FILE* Fxe61File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FXENT61", f, init); }
+static const CEntity* g_fxe61Ent = nullptr; static const void* g_fxe61Mat = nullptr;
+static void Fxe61Pos(FILE* h, const CEntity* e, const void* mat) {
+    auto* ee = const_cast<CEntity*>(e);
+    std::fprintf(h, " matAlloc=%d", ee->m_matrix ? 1 : 0); Boot30V(h, "placePos", ee->GetPosition());
+    if (mat) { const auto* m = static_cast<const RwMatrix*>(mat); Boot30V(h, "rwPos", CVector{ m->pos.x, m->pos.y, m->pos.z }); }
+    if (ee->GetRwObject()) { if (RwMatrix* cur = ee->GetModellingMatrix()) std::fprintf(h, " curRwMat=%p", (void*)cur); }
+}
+void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat, const CVector& matPos) {
+    FILE* h = Fxe61File(); if (!h || !e) return;
+    std::fprintf(h, "X rec=%d fc=%u rc=%llu name=%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), name ? name : "?");
+    Say48Ent(h, "ent", e); std::fprintf(h, " sid=%08x hadRw=%d mat=%p", (unsigned)StableId(e), hadRw, mat); Boot30V(h, "matPos", matPos);
+    Fxe61Pos(h, e, nullptr); std::fprintf(h, "\n"); std::fflush(h);
+    g_fxe61Ent = e; g_fxe61Mat = mat;
+}
+void BootLog61Frame() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_fxe61Ent || !g_recording || !Fxe61File() || !Boot34In("NOTSA_BOOTLOG_FXENT61_REC", "0-0", ranges, init)) return;
+    FILE* h = Fxe61File();
+    std::fprintf(h, "E rec=%d fc=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter()); Say48Ent(h, "ent", g_fxe61Ent); std::fprintf(h, " mat=%p", g_fxe61Mat);
+    Fxe61Pos(h, g_fxe61Ent, g_fxe61Mat); std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG57 (log only, off by default). See statehash.h.
 static FILE* Occ57File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCC57", f, init); }
 static bool g_occ57On = false;
@@ -3876,6 +3899,7 @@ void OnFrame() {
     BootLog49Frame(); // BOOTLOG49
     BootLog50Arm(); // BOOTLOG50
     BootLog52Frame(); // BOOTLOG52
+    BootLog61Frame(); // BOOTLOG61
     BootLog53Frame(); // BOOTLOG53
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13

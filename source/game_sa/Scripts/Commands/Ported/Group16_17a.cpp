@@ -18,6 +18,9 @@
 #include "Fx/Fx.h"
 #include "Fx/FxManager.h"
 #include "Fx/FxSystem.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "Ragdoll/IKChainManager.h"
 #include "DecisionMakers/DecisionMakerTypesFileLoader.h"
 #include "Models/VehicleModelInfo.h"
@@ -312,10 +315,16 @@ void TaskShootAtCoord(CRunningScript& S, eScriptCommands cmd, int32 pedHandle, C
 //! The ped's RW object is created if missing; the system is attached to its modelling matrix. Failure (no matrix / no fx) => -1.
 int32 CreateFxSystemOnEntity(CRunningScript& S, const char* name, CEntity& entity, CVector offsetIn, bool flag) {
     const CVector offset{ offsetIn.x, offsetIn.y, GroundZIfAuto(offsetIn.x, offsetIn.y, offsetIn.z) };
+#ifdef NOTSA_STATEHASH
+    const int hadRw61 = entity.GetRwObject() ? 1 : 0; // BOOTLOG61
+#endif
     if (!entity.GetRwObject()) {
         entity.CreateRwObject();
     }
     RwMatrix* const mat = entity.GetModellingMatrix();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog61Fx(name, &entity, hadRw61, mat, mat ? CVector{ mat->pos.x, mat->pos.y, mat->pos.z } : CVector{}); // BOOTLOG61 (log only, pure reads)
+#endif
     if (!mat) {
         return -1;
     }

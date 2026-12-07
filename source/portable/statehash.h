@@ -228,6 +228,10 @@ void BootLog56Ik(char stage, const CEntity* ped, const CEntity* target, const ch
 // rev = the reversing branch (static randomFactor) was taken, 4 callers; I row (whole run, any frame) when the static randomFactor is initialised (its one rand draw)
 struct Exh58Scope { const CEntity* v = nullptr; char stage = 'P'; int rev = 0; int offscreen = 0; float dist = 0.f; uint64_t rc0 = 0; Exh58Scope(const CEntity* veh, int offscreen); ~Exh58Scope(); };
 void BootLog58Init(const CEntity* veh);
+// BOOTLOG61 (log only, off by default): NOTSA_BOOTLOG_FXENT61=<file> = whole run: X row per script CreateFxSystemOnEntity (name, entity kind / slot / model / sid, had an RwObject before,
+// CPlaceable position and matrix-allocated flag, the modelling RwMatrix pointer and its pos, all hex); E rows at every OnFrame of _REC (default 0-0) with the same entity's positions (last X entity)
+void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat, const CVector& matPos);
+void BootLog61Frame();
 // BOOTLOG59 (log only, off by default): NOTSA_BOOTLOG_PRE59=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = V row per vehicle that CRenderer::PreRender calls PreRender on
 // (list: l lods, v visible, s superlods, i invisible, a alpha, u alpha underwater; order index, vehicle slot / model, ptr id, pos hex, m_bOffscreen before), H row per CAutomobile::DoHeliDustEffect
 // (vehicle, distSqr hex, rotor speed, subtype, exit stage: D dist >= 50 m, R rotor < 0.1125, T not heli / plane, Z too high, F fx create failed, C created, U updated; rand count entry / exit, 4 callers)

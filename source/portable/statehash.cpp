@@ -3159,6 +3159,31 @@ void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, fl
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG66 (log only, off by default). See statehash.h.
+static FILE* Mp66File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MP66", f, init); }
+void BootLog66Mp(const CPed* p, const char* tag, float dist) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MP66_SLOT"); return e && *e ? std::atoi(e) : 8; }();
+    if (!p || !g_recording || !Mp66File() || !Boot34In("NOTSA_BOOTLOG_MP66_REC", "0-0", ranges, init)) return;
+    auto* pool = GetPedPool();
+    if (!pool || (int)pool->GetIndex(const_cast<CPed*>(p)) != slot) return;
+    auto* ped = const_cast<CPed*>(p);
+    FILE* f = Mp66File();
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u model=%d", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (int)p->m_nModelIndex);
+    if (tag[0] == 'E') {
+        std::fprintf(f, " player=%d inVeh=%d attached=%d fadeOut=%d pedState=%d deathTime=%u\n", ped->IsPlayer() ? 1 : 0, (int)p->bInVehicle, p->m_pAttachedTo ? 1 : 0, (int)p->bFadeOut, (int)p->m_nPedState, (unsigned)p->m_nDeathTimeMS);
+        std::fflush(f); return;
+    }
+    Boot30F(f, "dist", dist);
+    std::fprintf(f, " onScreen=%d", ped->GetIsOnScreen() ? 1 : 0);
+    Boot30V(f, "boundCentre", ped->GetBoundCentre()); Boot30F(f, "boundRadius", ped->GetBoundRadius());
+    std::fprintf(f, " timeTill=%u cullExtraFar=%d", (unsigned)p->m_nTimeTillWeNeedThisPed, (int)p->bCullExtraFarAway);
+    Boot30F(f, "creationMult", (float)CPopulation::PedCreationDistMultiplier()); Boot30F(f, "camGenMult", TheCamera.m_fGenerationDistMultiplier); Boot30F(f, "removalMult", p->m_fRemovalDistMultiplier);
+    const uint32_t* mi = reinterpret_cast<const uint32_t*>(&TheCamera.m_mMatInverse);
+    std::fprintf(f, " matInv=");
+    for (int i = 0; i < 16; i++) std::fprintf(f, "%s%08x", i ? "," : "", mi[i]);
+    std::fprintf(f, "\n"); std::fflush(f);
+}
 // BOOTLOG65 (log only, off by default). See statehash.h.
 static FILE* Sl65File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SL65", f, init); }
 void BootLog65Sl(int idx, const char* which, const CEntity* e, const CVector& target, const CVector& bulbPos, const CVector& dir, double rotX, float rotZ, const CVector& fwdRotX, const CVector& upRotX) {

@@ -234,6 +234,10 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG66 (log only, off by default): NOTSA_BOOTLOG_MP66=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 8) = CPopulation::ManagePed rows of that ped:
+// E row at entry (timeInMS, model, player / inVehicle / attached / fadeOut / pedState), D row once pedsRemovalDist is known: dist, onScreen, bound centre / radius, m_nTimeTillWeNeedThisPed,
+// creation / camera generation multipliers, bCullExtraFarAway, TheCamera.m_mMatInverse (the first 16 dwords, hex)
+void BootLog66Mp(const CPed* ped, const char* tag, float dist);
 // BOOTLOG65 (log only, off by default): NOTSA_BOOTLOG_SL65=<file> (+_REC=lo-hi[,..], default 0-0) = L row per CTheScripts::ProcessAllSearchLights Transform (bulb, then housing) of every active
 // search light: index, entity, m_Target, bulb position before the transform, tgtBulbDir, rotX (double + float bits), rotZ, forward / up right after SetRotateX, final right / forward / up / pos
 void BootLog65Sl(int idx, const char* which, const CEntity* e, const CVector& target, const CVector& bulbPos, const CVector& dir, double rotX, float rotZ, const CVector& fwdRotX, const CVector& upRotX);

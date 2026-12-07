@@ -718,6 +718,9 @@ float CPopulation::FindPedMultiplierMotorway() {
 
 // 0x611FC0
 void CPopulation::ManagePed(CPed* ped, const CVector& playerPosn) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog66Mp(ped, "E", 0.0f); // BOOTLOG66 (log only, pure reads)
+#endif
     if (ped->IsPlayer()) {
         return;
     }
@@ -764,6 +767,9 @@ void CPopulation::ManagePed(CPed* ped, const CVector& playerPosn) {
         }
     }(); // exe 0x6120F2-0x61214F: NOT divided; the thresholds are scaled by PedCreationDistMultiplier() instead
     const x87d creationMult = PedCreationDistMultiplier();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog66Mp(ped, "D", pedsRemovalDist); // BOOTLOG66 (log only, pure reads)
+#endif
 
     // exe compares `mult * camMult * 65` (always) and, when !bCullExtraFarAway, `mult * camMult * 54.5` against the distance with a STRICT `threshold < dist` (fcomp + `test ah,5 / jnp`)
     if ((creationMult * TheCamera.m_fGenerationDistMultiplier * 65.f < (x87d)pedsRemovalDist) || (!ped->bCullExtraFarAway && creationMult * TheCamera.m_fGenerationDistMultiplier * 54.5f < (x87d)pedsRemovalDist)) {

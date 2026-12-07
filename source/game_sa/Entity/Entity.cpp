@@ -348,6 +348,17 @@ void CEntity::DeleteRwObject() {
     // as parent matrix. DestroyEffects (below, after the frame is freed) only Kills them; a killed system lives on for a couple of FxManager updates and
     // CAEFireAudioEntity::UpdateParameters still reads its composite matrix = the freed frame. Give those systems their own snapshot of the matrix first
     // (same pattern as the CopyParentMatrix callers in Weapon / Ped / Fx.cpp). Only changes what the dying system reads (freed heap -> the real matrix).
+    // Not in the exe either (same latent use-after-free): the script CREATE_FX_SYSTEM_ON_OBJECT / _ON_CHAR / _ON_CAR systems use the same modelling matrix as parent
+    // matrix and live on while the entity's RwObject is deleted and recreated (LOAD_SCENE: CStreaming::DeleteAllRwObjects + InstanceLoadedModels, m77 rec 9033:
+    // the smoke flare then read freed heap, a different position in every run). The exe's RW freelist leaves the freed frame's matrix in place until the block is
+    // reused, so the snapshot of the current matrix is what it reads in the normal case.
+    if (RwMatrix* const modelling = GetModellingMatrix()) {
+        for (FxSystem_c* it = g_fxMan.m_FxSystems.GetHead(); it; it = g_fxMan.m_FxSystems.GetNext(it)) {
+            if (it->m_ParentMatrix == modelling && !it->m_allocatedParentMat) {
+                it->CopyParentMatrix();
+            }
+        }
+    }
     if (GetModelInfo()->m_n2dfxCount) {
         for (auto* it = g_fx.m_FxEntities.GetHead(); it; it = g_fx.m_FxEntities.GetNext(it)) {
             if (it->m_Entity == this && it->m_System && it->m_System->m_ParentMatrix && !it->m_System->m_allocatedParentMat) {

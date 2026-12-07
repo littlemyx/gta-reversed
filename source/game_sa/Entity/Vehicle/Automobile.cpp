@@ -6376,6 +6376,10 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult, float fxMaxZMult) {
     };
 
     const auto& myPos = GetPosition();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Heli59Scope heli59{this}; // BOOTLOG59 (log only, pure reads)
+    heli59.stage = 'D';
+#endif
 
     // 0x6B07E9
     // Moved early out here instead
@@ -6384,8 +6388,14 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult, float fxMaxZMult) {
         return;
     }
 
+#ifdef NOTSA_STATEHASH
+    heli59.stage = 'T';
+#endif
     switch (m_nVehicleSubType) {
     case eVehicleType::VEHICLE_TYPE_HELI: {
+#ifdef NOTSA_STATEHASH
+        heli59.stage = 'R';
+#endif
         if (m_fHeliRotorSpeed < 0.1125f) {
             KillDustFx();
             return;
@@ -6400,6 +6410,9 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult, float fxMaxZMult) {
         return;
     }
     }
+#ifdef NOTSA_STATEHASH
+    heli59.stage = 'Z';
+#endif
 
     // 0x6B0705
 
@@ -6433,6 +6446,9 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult, float fxMaxZMult) {
         KillDustFx();
         return;
     }
+#ifdef NOTSA_STATEHASH
+    heli59.stage = 'U';
+#endif
 
     // Early out moved to top
 
@@ -6450,6 +6466,9 @@ void CAutomobile::DoHeliDustEffect(float timeConstMult, float fxMaxZMult) {
     if (!m_pDustParticle) {
         CVector fxPos{0.f, 0.f, 0.f};
         m_pDustParticle = g_fxMan.CreateFxSystem("heli_dust", CVector{0.f, 0.f, 0.f}, nullptr, true);
+#ifdef NOTSA_STATEHASH
+        heli59.stage = m_pDustParticle ? 'C' : 'F';
+#endif
         if (!m_pDustParticle) { // Failed, return
             return;
         }

@@ -228,6 +228,11 @@ void BootLog56Ik(char stage, const CEntity* ped, const CEntity* target, const ch
 // rev = the reversing branch (static randomFactor) was taken, 4 callers; I row (whole run, any frame) when the static randomFactor is initialised (its one rand draw)
 struct Exh58Scope { const CEntity* v = nullptr; char stage = 'P'; int rev = 0; int offscreen = 0; float dist = 0.f; uint64_t rc0 = 0; Exh58Scope(const CEntity* veh, int offscreen); ~Exh58Scope(); };
 void BootLog58Init(const CEntity* veh);
+// BOOTLOG59 (log only, off by default): NOTSA_BOOTLOG_PRE59=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = V row per vehicle that CRenderer::PreRender calls PreRender on
+// (list: l lods, v visible, s superlods, i invisible, a alpha, u alpha underwater; order index, vehicle slot / model, ptr id, pos hex, m_bOffscreen before), H row per CAutomobile::DoHeliDustEffect
+// (vehicle, distSqr hex, rotor speed, subtype, exit stage: D dist >= 50 m, R rotor < 0.1125, T not heli / plane, Z too high, F fx create failed, C created, U updated; rand count entry / exit, 4 callers)
+void BootLog59Pre(char list, const CEntity* e);
+struct Heli59Scope { const CEntity* v = nullptr; char stage = 'U'; float dist = 0.f; uint64_t rc0 = 0; Heli59Scope(const CEntity* veh); ~Heli59Scope(); };
 void BootLog57Begin();
 void BootLog57Occ(int interior, int idx, int ok, const void* active);
 void BootLog57Rm(int o, int i, int distO, int distI);

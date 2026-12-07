@@ -3073,6 +3073,40 @@ void BootLog58Init(const CEntity* veh) {
     std::fprintf(h, "I rec=%d fc=%u rc=%llu recording=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), g_recording ? 1 : 0);
     Say48Ent(h, "veh", veh); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG59 (log only, off by default). See statehash.h.
+static FILE* Pre59File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRE59", f, init); }
+static bool Pre59On() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Pre59File() && Boot34In("NOTSA_BOOTLOG_PRE59_REC", "0-0", ranges, init); }
+void BootLog59Pre(char list, const CEntity* e) {
+    if (!e || !e->GetIsTypeVehicle() || !Pre59On()) return;
+    static unsigned lastFc = ~0u; static int seq = 0;
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    FILE* h = Pre59File();
+    std::fprintf(h, "V rec=%d fc=%u seq=%d list=%c", LoadLogRecFrame(), fc, seq++, list);
+    Say48Ent(h, "veh", e); std::fprintf(h, " sid=%08x offscreen=%d", (unsigned)StableId(e), e->m_bOffscreen ? 1 : 0);
+    Boot30V(h, "pos", const_cast<CEntity*>(e)->GetPosition());
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+Heli59Scope::Heli59Scope(const CEntity* veh) {
+    if (!Pre59On()) return;
+    v = veh; rc0 = RandCount();
+    dist = DistanceBetweenPointsSquared(TheCamera.GetPosition(), const_cast<CEntity*>(veh)->GetPosition());
+}
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+Heli59Scope::~Heli59Scope() {
+    if (!v) return;
+    FILE* h = Pre59File(); const uint64_t rc1 = RandCount();
+    const auto* a = static_cast<const CAutomobile*>(v);
+    std::fprintf(h, "H rec=%d fc=%u rc0=%llu rc1=%llu", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)rc0, (unsigned long long)rc1);
+    Say48Ent(h, "veh", v); Boot30F(h, "distSqr", dist); Boot30F(h, "rotor", a->m_fHeliRotorSpeed);
+    std::fprintf(h, " subtype=%d stage=%c dustFx=%d callers=", (int)a->m_nVehicleSubType, stage, a->m_pDustParticle ? 1 : 0);
+#ifdef _WIN32
+    void* bt[6] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 4, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG57 (log only, off by default). See statehash.h.
 static FILE* Occ57File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCC57", f, init); }
 static bool g_occ57On = false;

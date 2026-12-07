@@ -3123,6 +3123,20 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
     Fxe61Pos(h, e, nullptr); std::fprintf(h, "\n"); std::fflush(h);
     g_fxe61Ent = e; g_fxe61Mat = mat;
 }
+#ifdef _WIN32
+__declspec(noinline)
+#endif
+void BootLog61Rw(char kind, const CEntity* e) {
+    if (!e || e != g_fxe61Ent) return;
+    FILE* h = Fxe61File(); if (!h) return;
+    std::fprintf(h, "R%c rec=%d fc=%u rc=%llu", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount()); Say48Ent(h, "ent", e);
+    std::fprintf(h, " rwObj=%p callers=", (void*)const_cast<CEntity*>(e)->GetRwObject());
+#ifdef _WIN32
+    void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 6, bt, nullptr); const uintptr_t base = (uintptr_t)&StableId;
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 void BootLog61Frame() {
     static std::vector<std::pair<int, int>> ranges; static bool init = false;
     if (!g_fxe61Ent || !g_recording || !Fxe61File() || !Boot34In("NOTSA_BOOTLOG_FXENT61_REC", "0-0", ranges, init)) return;

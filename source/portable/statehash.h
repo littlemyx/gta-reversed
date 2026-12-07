@@ -232,6 +232,8 @@ void BootLog58Init(const CEntity* veh);
 // CPlaceable position and matrix-allocated flag, the modelling RwMatrix pointer and its pos, all hex); E rows at every OnFrame of _REC (default 0-0) with the same entity's positions (last X entity)
 void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat, const CVector& matPos);
 void BootLog61Frame();
+// BOOTLOG61 R rows: CEntity::CreateRwObject (C, after the instance exists) / DeleteRwObject (D, entry) of the last X entity, any frame, with 6 callers (offsets from StableId)
+void BootLog61Rw(char kind, const CEntity* e);
 // BOOTLOG59 (log only, off by default): NOTSA_BOOTLOG_PRE59=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0) = V row per vehicle that CRenderer::PreRender calls PreRender on
 // (list: l lods, v visible, s superlods, i invisible, a alpha, u alpha underwater; order index, vehicle slot / model, ptr id, pos hex, m_bOffscreen before), H row per CAutomobile::DoHeliDustEffect
 // (vehicle, distSqr hex, rotor speed, subtype, exit stage: D dist >= 50 m, R rotor < 0.1125, T not heli / plane, Z too high, F fx create failed, C created, U updated; rand count entry / exit, 4 callers)

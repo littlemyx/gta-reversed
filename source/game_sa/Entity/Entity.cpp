@@ -283,6 +283,9 @@ void CEntity::CreateRwObject() {
     if (!GetRwObject()) {
         return;
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog61Rw('C', this); // BOOTLOG61 (log only, pure reads)
+#endif
 
     // Update building counter and RenderWare state
     if (GetIsTypeBuilding()) {
@@ -343,6 +346,9 @@ void CEntity::DeleteRwObject() {
     if (!GetRwObject()) {
         return;
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog61Rw('D', this); // BOOTLOG61 (log only, pure reads)
+#endif
 
     // Not in the exe (MAC-STAB4, latent use-after-free that the exe has too): the 2dfx particle systems of this entity use the modelling matrix of its RwFrame
     // as parent matrix. DestroyEffects (below, after the frame is freed) only Kills them; a killed system lives on for a couple of FxManager updates and

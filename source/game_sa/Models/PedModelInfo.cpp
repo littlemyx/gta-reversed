@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "PedModelInfo.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CPedModelInfo::InjectHooks() {
     RH_ScopedVirtualClass(CPedModelInfo, 0x85BDC0, 17);
@@ -123,6 +126,9 @@ CColModel* CPedModelInfo::AnimatePedColModelSkinned(RpClump* clump) {
         { vecSpine.x - 1.2F, vecSpine.y - 1.2F, vecSpine.z - 1.2F },
         { vecSpine.x + 1.2F, vecSpine.y + 1.2F, vecSpine.z + 1.2F }
     );
+#ifdef NOTSA_STATEHASH // BOOTLOG63 (log only, pure reads)
+    notsa::rr::BootLog63PedCol(clump, m_pHitColModel, hierarchy);
+#endif
 
     return m_pHitColModel;
 }

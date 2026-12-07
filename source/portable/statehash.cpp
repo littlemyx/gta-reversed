@@ -3159,6 +3159,37 @@ void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, fl
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG63 (log only, off by default). See statehash.h.
+static FILE* PedCol63File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PEDCOL63", f, init); }
+void BootLog63PedCol(const void* clumpV, const void* colModelV, const void* hierarchyV) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int model = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PEDCOL63_MODEL"); return e && *e ? std::atoi(e) : 108; }();
+    if (!clumpV || !colModelV || !g_recording || !PedCol63File() || !Boot34In("NOTSA_BOOTLOG_PEDCOL63_REC", "0-0", ranges, init)) return;
+    auto* const clump = (RpClump*)clumpV; auto* const cm = (const CColModel*)colModelV; auto* const h = (RpHAnimHierarchy*)hierarchyV;
+    CPed* ped = nullptr;
+    auto* pool = GetPedPool();
+    for (int i = 0; pool && i < pool->GetSize(); i++) { if (auto* q = pool->GetAt(i); q && (const void*)q->m_pRwObject == clumpV) { ped = q; break; } }
+    if (!ped || (int)ped->m_nModelIndex != model) return;
+    FILE* f = PedCol63File();
+    char st[200]; Sh12Stack(st, sizeof st, 1);
+    std::fprintf(f, "C rec=%d fc=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter()); Say48Ent(f, "ped", ped);
+    std::fprintf(f, " usesCol=%d", ped->GetUsesCollision() ? 1 : 0); Say48Ent(f, "attachedTo", ped->m_pAttachedTo);
+    Boot30V(f, "pedPos", ped->GetPosition());
+    if (RwFrame* fr = RpClumpGetFrame(clump)) Boot30V(f, "clumpPos", *(const CVector*)&RwFrameGetMatrix(fr)->pos);
+    if (h) {
+        const int idx = RpHAnimIDGetIndex(h, 3);
+        std::fprintf(f, " bone3idx=%d", idx);
+        if (idx >= 0) Boot30V(f, "bone3Pos", *(const CVector*)&RpHAnimHierarchyGetMatrixArray(h)[idx].pos);
+        Boot30V(f, "mat3Pos", *(const CVector*)&RpHAnimHierarchyGetMatrixArray(h)[3].pos);
+    }
+    if (cm->m_pColData) {
+        for (int i = 0; i < (int)cm->m_pColData->m_nNumSpheres; i++) {
+            const auto& s = cm->m_pColData->m_pSpheres[i];
+            char n[8]; std::snprintf(n, sizeof n, "s%d", i); Boot30V(f, n, s.m_vecCenter); std::snprintf(n, sizeof n, "r%d", i); Boot30F(f, n, s.m_fRadius);
+        }
+    }
+    std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
 // BOOTLOG57 (log only, off by default). See statehash.h.
 static FILE* Occ57File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OCC57", f, init); }
 static bool g_occ57On = false;

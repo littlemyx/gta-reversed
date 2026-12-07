@@ -234,6 +234,10 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG63 (log only, off by default): NOTSA_BOOTLOG_PEDCOL63=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=ped model, default 108) = C row per CPedModelInfo::AnimatePedColModelSkinned
+// (non-create path) of the ped that owns the clump: callers, usesCollision, attachedTo, ped / clump frame position, bone id 3 hierarchy matrix (world) position, the 12 sphere centres
+// (ped space) and radii. Arguments: RpClump*, CColModel*, RpHAnimHierarchy* (void* to keep RW out of this header).
+void BootLog63PedCol(const void* clump, const void* colModel, const void* hierarchy);
 void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, float endZ, int ret, const CVector& hit, const CVector& normal, int lighting, int surface, const CEntity* ent);
 // BOOTLOG61 R rows: CEntity::CreateRwObject (C, after the instance exists) / DeleteRwObject (D, entry) of the last X entity, any frame, with 6 callers (offsets from StableId)
 void BootLog61Rw(char kind, const CEntity* e);

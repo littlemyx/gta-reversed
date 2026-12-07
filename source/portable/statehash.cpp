@@ -3413,6 +3413,13 @@ void BootLog42Row(const char* sysName, const void* sys, int playStatus, int kill
     Boot30F(h, "localX", localPos[0]); Boot30F(h, "localY", localPos[1]); Boot30F(h, "localZ", localPos[2]);
     std::fprintf(h, " vis=%d culled=%d prevCulled=%d\n", vis, culled, prevCulled); std::fflush(h);
 }
+void BootLog60Emit(const void* emitter, const void* system, uint32_t nameKey, int enabled, int stop, float curTime, float dt) {
+    const auto it = FxNameMap().find(nameKey); const char* nm = it != FxNameMap().end() ? it->second.c_str() : "?";
+    if (!BootLog42On(nm)) return;
+    FILE* h = Fx42File(); if (!h) return;
+    std::fprintf(h, "U rec=%d fc=%u %s emitter=%p system=%p enabled=%d stop=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), nm, emitter, system, enabled, stop);
+    Boot30F(h, "curTime", curTime); Boot30F(h, "dt", dt); std::fprintf(h, " rc=%llu\n", (unsigned long long)RandCount());
+}
 void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0,
                    int stop0, int stop1, float length, float loopMin, float loopInterval, const int* primTypes) {
     if (FILE* h0 = Fx42File()) {

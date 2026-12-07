@@ -256,6 +256,8 @@ bool BootLog42On(const char* sysName);
 // BOOTLOG60 (same file / windows / _SYS filter as BOOTLOG42): P row after the cull / Process decision of FxSystem_c::Update: ran = Process() was called, result, m_fCurrentTime before / after,
 // m_UseConstTime, m_nConstTime, m_nTimeMult, timeDelta, the m_bEnabled flag of every prim (bit i = prim i), rand count before / after (draws inside Process: particle creation)
 uint64_t RandCountNow();
+// BOOTLOG60 U row (same file / windows; system name looked up from the emitter's own m_System): FxEmitter_c::Update entry: emitter, its m_System, m_bEnabled, m_System->m_stopParticleCreation
+void BootLog60Emit(const void* emitter, const void* system, uint32_t nameKey, int enabled, int stop, float curTime, float dt);
 // (+ m_stopParticleCreation before / after, the blueprint's m_fLength / m_fLoopIntervalMin, m_LoopInterval, each prim's FxPrimBP_c::m_Type)
 void BootLog60Proc(const char* sysName, const void* sys, int ran, int result, float t0, float t1, int useConst, int constTime, int timeMult, float timeDelta, int primMask, int numPrims, uint64_t rc0,
                    int stop0, int stop1, float length, float loopMin, float loopInterval, const int* primTypes);

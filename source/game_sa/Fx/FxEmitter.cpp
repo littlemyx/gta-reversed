@@ -35,6 +35,9 @@ bool FxEmitter_c::Init(FxPrimBP_c* primBP, FxSystem_c* system) {
 
 // 0x4A4460
 void FxEmitter_c::Update(float currentTime, float deltaTime) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog60Emit(this, m_System, m_System ? m_System->m_SystemBP->GetNameKey() : 0u, m_bEnabled ? 1 : 0, m_System && m_System->m_stopParticleCreation ? 1 : 0, currentTime, deltaTime); // BOOTLOG60 (log only, pure reads)
+#endif
     if (m_bEnabled && !m_System->m_stopParticleCreation) {
         CreateParticles(currentTime, deltaTime);
     }

@@ -234,6 +234,9 @@ void BootLog61Fx(const char* name, const CEntity* e, int hadRw, const void* mat,
 void BootLog61Frame();
 // BOOTLOG62 (log only, off by default): NOTSA_BOOTLOG_PVL62=<file> (+_REC=lo-hi[,..], default 0-0; _MODEL=vehicle model, default 406) = L row per CWorld::ProcessVerticalLine of
 // CAutomobile::PlaceOnRoadProperly (frontUp / frontDown / rearUp / rearDown): vehicle, origin, end z, result, hit point, normal, lighting B byte, surface B, hit entity (all floats hex)
+// BOOTLOG65 (log only, off by default): NOTSA_BOOTLOG_SL65=<file> (+_REC=lo-hi[,..], default 0-0) = L row per CTheScripts::ProcessAllSearchLights Transform (bulb, then housing) of every active
+// search light: index, entity, m_Target, bulb position before the transform, tgtBulbDir, rotX (double + float bits), rotZ, forward / up right after SetRotateX, final right / forward / up / pos
+void BootLog65Sl(int idx, const char* which, const CEntity* e, const CVector& target, const CVector& bulbPos, const CVector& dir, double rotX, float rotZ, const CVector& fwdRotX, const CVector& upRotX);
 // BOOTLOG64 (log only, off by default): NOTSA_BOOTLOG_TM64=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 20) = T row per task manager event of that ped:
 // ev (Flush / FlushImm / ClearEvResp / Change:pN|sN / MT:delNonSimple / MT:finished / PC< / PC> = CPed::ProcessControl entry / exit / RemovePed / ~CPed), model, move state, pos,
 // every primary (pN=type>type..) and secondary (sN=..) task chain at that moment (Change / MT rows: before the change), 6 callers (offsets from StableId)

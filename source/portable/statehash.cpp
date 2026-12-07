@@ -3159,6 +3159,20 @@ void BootLog62Pvl(const CEntity* veh, const char* tag, const CVector& origin, fl
     }
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG65 (log only, off by default). See statehash.h.
+static FILE* Sl65File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SL65", f, init); }
+void BootLog65Sl(int idx, const char* which, const CEntity* e, const CVector& target, const CVector& bulbPos, const CVector& dir, double rotX, float rotZ, const CVector& fwdRotX, const CVector& upRotX) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!e || !g_recording || !Sl65File() || !Boot34In("NOTSA_BOOTLOG_SL65_REC", "0-0", ranges, init)) return;
+    FILE* f = Sl65File();
+    std::fprintf(f, "L rec=%d fc=%u sl=%d %s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), idx, which); Say48Ent(f, "ent", e);
+    Boot30V(f, "target", target); Boot30V(f, "bulbPos", bulbPos); Boot30V(f, "dir", dir);
+    std::fprintf(f, " rotX=%016llx/%.17g rotXf=%08x", (unsigned long long)std::bit_cast<uint64_t>(rotX), rotX, std::bit_cast<uint32_t>((float)rotX)); Boot30F(f, "rotZ", rotZ);
+    Boot30V(f, "fwdRotX", fwdRotX); Boot30V(f, "upRotX", upRotX);
+    CMatrix& m = *const_cast<CEntity*>(e)->m_matrix;
+    Boot30V(f, "right", m.GetRight()); Boot30V(f, "fwd", m.GetForward()); Boot30V(f, "up", m.GetUp()); Boot30V(f, "pos", m.GetPosition());
+    std::fprintf(f, "\n"); std::fflush(f);
+}
 // BOOTLOG64 (log only, off by default). See statehash.h.
 static FILE* Tm64File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TM64", f, init); }
 void BootLog64Tm(const CPed* p, const char* ev) {

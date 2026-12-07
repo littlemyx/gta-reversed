@@ -6,6 +6,9 @@
 #include "portable/scmtrace.h"
 #endif
 #include "UpsideDownCarCheck.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "Lines.h"
 #include "FireManager.h"
 #include "PedGroups.h"
@@ -1598,10 +1601,16 @@ void CTheScripts::ProcessAllSearchLights() {
             const auto rotZ = tgtBulbDir.Heading();
 
             entity->m_matrix->SetRotateX(rotX); // 0x493D31 / 0x493DA2: SetRotateX (resets the orientation), not RotateX (which turned the already rotated matrix again every frame)
+#ifdef NOTSA_STATEHASH // BOOTLOG65 (log only, pure reads): the matrix right after SetRotateX
+            const CVector sl65Fwd = entity->m_matrix->GetForward(), sl65Up = entity->m_matrix->GetUp();
+#endif
             entity->m_matrix->RotateZ(rotZ);
             entity->GetPosition() += prevPos;
             entity->UpdateRwMatrix();
             entity->UpdateRwFrame();
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog65Sl((int)(&sl - &ScriptSearchLightArray[0]), entity == bulb ? "bulb" : "housing", entity, sl.m_Target, prevPos, tgtBulbDir, (double)rotX, (float)rotZ, sl65Fwd, sl65Up);
+#endif
         };
 
         Transform(bulb);

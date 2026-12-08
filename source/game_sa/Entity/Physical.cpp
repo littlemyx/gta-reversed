@@ -4214,6 +4214,14 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
     float fBoundingSphereRadius = mi->GetColModel()->GetBoundRadius();
 
     CVector vecBoundCentre = GetBoundCentre();
+#ifdef NOTSA_STATEHASH
+    const bool pcm74 = notsa::rr::Pcm74Self(this); // BOOTLOG74 (log only)
+    if (pcm74) {
+        notsa::rr::BootLog74("S", "self=%s sx=%d sy=%d centre=%08x,%08x,%08x/%.9g,%.9g,%.9g radius=%08x/%.9g usesCol=%d status=%d", notsa::rr::Pcm74Ent(this), sectorX, sectorY,
+            std::bit_cast<uint32_t>(vecBoundCentre.x), std::bit_cast<uint32_t>(vecBoundCentre.y), std::bit_cast<uint32_t>(vecBoundCentre.z), (double)vecBoundCentre.x, (double)vecBoundCentre.y, (double)vecBoundCentre.z,
+            std::bit_cast<uint32_t>(fBoundingSphereRadius), (double)fBoundingSphereRadius, GetUsesCollision() ? 1 : 0, (int)GetStatus());
+    }
+#endif
 
     const auto ProcessSectorList = [&]<typename PtrListType>(PtrListType& list) {
         auto* const thisObject = AsObject();
@@ -4224,6 +4232,14 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
             auto* const entityObject = entity->AsObject();
             auto* const entityPed = entity->AsPed();
             auto* const entityVehicle = entity->AsVehicle();
+#ifdef NOTSA_STATEHASH
+            if (pcm74) {
+                const char* const st74 = !entity->m_bUsesCollision ? "usesCol" : physicalEntity == this ? "self" : entity->IsScanCodeCurrent() ? "scan"
+                    : !entity->GetIsTouching(vecBoundCentre, fBoundingSphereRadius) ? "notTouching" : "check";
+                notsa::rr::BootLog74("E", "self=%s ent=%s stage=%s", notsa::rr::Pcm74Ent(this), notsa::rr::Pcm74Ent(entity), st74);
+            }
+            const notsa::rr::Pcm74Scope pcm74s(notsa::rr::Pcm74Pair(this, entity)); // P / C rows of this pair's ProcessEntityCollision
+#endif
 
             if (!entity->m_bUsesCollision || physicalEntity == this || entity->IsScanCodeCurrent()) {
                 continue;

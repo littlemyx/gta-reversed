@@ -1759,6 +1759,9 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoin
     // Though, in the original code there was an edge case if `m_pTractor == entity || m_pTrailer == entity` => crash
     // but since I moved the assignment to the outside of the function now it always crashes xD
     if (!tcd || !ocd) {
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::Pcm74On()) notsa::rr::BootLog74("P", "self=%s ent=%s nocoldata tcd=%d ocd=%d result=0", notsa::rr::Pcm74Ent(this), notsa::rr::Pcm74Ent(entity), tcd ? 1 : 0, ocd ? 1 : 0); // BOOTLOG74
+#endif
         return 0;
     }
 #endif
@@ -1818,6 +1821,12 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoin
             false
         );
 
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Pcm74On()) { // BOOTLOG74 (log only)
+        notsa::rr::BootLog74("P", "self=%s ent=%s status=%d ghost=%d lines=%d(was %d) hideTris=%d skipLineCol=%d processingShift=%d result=%d", notsa::rr::Pcm74Ent(this), notsa::rr::Pcm74Ent(entity), (int)GetStatus(),
+            GetStatus() == STATUS_GHOST ? 1 : 0, (int)tcd->m_nNumLines, (int)tNumLines, (int)didHideTriangles, (int)physicalFlags.bSkipLineCol, (int)physicalFlags.bProcessingShift, (int)numColPts);
+    }
+#endif
     // Restore hidden triangles
     if (didHideTriangles) {
         tcd->m_nNumTriangles = tNumTri;

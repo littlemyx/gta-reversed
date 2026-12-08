@@ -239,6 +239,16 @@ void BootLog61Frame();
 // player vehicle speed, very busy, LA riots, scanner candidate count, exit stage; C per non-null scanner candidate: slot, surface, active task, partner chat / couple tasks,
 // chat events, WillChat, distSq, both dot products, the stage the checks stop at (toLos = only the LOS test is left); E = the chat events are added, so the LOS was clear).
 // Each row: tag rec fc timeInMS rc slot model, then the fields. Ch69Want gates by ped; Ch69Slot gives a ped pool index.
+// BOOTLOG74 (log only, off by default): NOTSA_BOOTLOG_PCM74=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = vehicle pool indices, default 27 / 3, -1 = any) =
+// CPhysical::ProcessCollisionSectorList of vehicle A: S row per call (sector, bound centre / radius), E row per entity of the visited lists (skip stage usesCol / self / scan / notTouching, or check);
+// while vehicle A meets vehicle B (either way round): P rows of CAutomobile::ProcessEntityCollision (status, col data, counts, result) and C rows of CCollision::ProcessColModels
+// (entry: both col models' counts / bound sphere / box; the stage it returns 0 at; the sphere / box / tri counts that touched; the returned point count)
+bool Pcm74Self(const CEntity* self);
+bool Pcm74Pair(const CEntity* a, const CEntity* b);
+bool Pcm74On();
+struct Pcm74Scope { bool prev; explicit Pcm74Scope(bool on); ~Pcm74Scope(); };
+void BootLog74(const char* tag, const char* fmt, ...);
+const char* Pcm74Ent(const CEntity* e); // "kind:slot:model" (static buffer, one use per call)
 // BOOTLOG73 (log only, off by default): NOTSA_BOOTLOG_FXF73=<file> (+_REC=lo-hi[,..], default 0-0; _NAME=fx system name, default cigarette_smoke, * = any) = F row per
 // FxSystem_c::IsVisible with a bounding sphere: system, world sphere centre / radius, planes passed before / after, FxFrustumInfo sphere, the 4 planes (normal, d), the sphere test and each
 // plane's distance (the IsCollision x87 order, double) and test (1 = dist > radius rejects) in the IsCollision visiting order, final result; floats as hex/decimal.

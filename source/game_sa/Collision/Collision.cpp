@@ -1758,12 +1758,34 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
 ) {
     ZoneScoped;
 
+#ifdef NOTSA_STATEHASH
+    const bool pcm74 = notsa::rr::Pcm74On(); // BOOTLOG74 (log only)
+    if (pcm74) {
+        const auto Cm = [](const char* n, const CColModel& cm) {
+            const auto* d = cm.m_pColData; const auto& s = cm.m_boundSphere; const auto& b = cm.m_boundBox;
+            notsa::rr::BootLog74("C", "%s cm=%p colData=%d spheres=%d boxes=%d tris=%d lines=%d disks=%d faceGroups=%d bsphere=%08x,%08x,%08x,%08x/%.9g,%.9g,%.9g,%.9g bbMin=%.9g,%.9g,%.9g bbMax=%.9g,%.9g,%.9g", n, (const void*)&cm, d ? 1 : 0,
+                d ? (int)d->m_nNumSpheres : -1, d ? (int)d->m_nNumBoxes : -1, d ? (int)d->m_nNumTriangles : -1, d ? (int)d->m_nNumLines : -1, d ? (int)d->bUsesDisks : -1, d ? (int)d->bHasFaceGroups : -1,
+                std::bit_cast<uint32_t>(s.m_vecCenter.x), std::bit_cast<uint32_t>(s.m_vecCenter.y), std::bit_cast<uint32_t>(s.m_vecCenter.z), std::bit_cast<uint32_t>(s.m_fRadius),
+                (double)s.m_vecCenter.x, (double)s.m_vecCenter.y, (double)s.m_vecCenter.z, (double)s.m_fRadius,
+                (double)b.m_vecMin.x, (double)b.m_vecMin.y, (double)b.m_vecMin.z, (double)b.m_vecMax.x, (double)b.m_vecMax.y, (double)b.m_vecMax.z);
+        };
+        Cm("A", cmA); Cm("B", cmB);
+        const auto& pa = transformA.GetPosition(); const auto& pb = transformB.GetPosition();
+        notsa::rr::BootLog74("C", "posA=%.9g,%.9g,%.9g posB=%.9g,%.9g,%.9g returnAll=%d lineCPs=%d", (double)pa.x, (double)pa.y, (double)pa.z, (double)pb.x, (double)pb.y, (double)pb.z, (int)bReturnAllCollisions, lineCPs ? 1 : 0);
+    }
+#define PCM74_RET0(stage) do { if (pcm74) notsa::rr::BootLog74("C", "return 0 at %s", stage); } while (0)
+#else
+#define PCM74_RET0(stage) do {} while (0)
+#endif
+
     // Don't think this should ever happen, but okay?
     if (!cmA.m_pColData) {
+        PCM74_RET0("noColDataA");
         return 0;
     }
 
     if (!cmB.m_pColData) {
+        PCM74_RET0("noColDataB");
         return 0;
     }
 
@@ -1783,6 +1805,9 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
     const CColSphere colABoundSphereSpaceB{ TransformPointOG(transformAtoB, cmA.m_boundSphere.m_vecCenter), cmA.m_boundSphere.m_fRadius };
 
     if (!TestSphereBox(colABoundSphereSpaceB, cmB.m_boundBox)) {
+#ifdef NOTSA_STATEHASH
+        if (pcm74) notsa::rr::BootLog74("C", "return 0 at boundSphereAvsBoxB sphereAinB=%.9g,%.9g,%.9g r=%.9g", (double)colABoundSphereSpaceB.m_vecCenter.x, (double)colABoundSphereSpaceB.m_vecCenter.y, (double)colABoundSphereSpaceB.m_vecCenter.z, (double)colABoundSphereSpaceB.m_fRadius);
+#endif
         return 0;
     }
 
@@ -1842,7 +1867,11 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
     uint32        numCollSphB{};
     TestSpheresAgainstBB(std::span{ sphB, cdB.m_nNumSpheres }, cmA.GetBoundingBox(), numCollSphB, collSphB);
 
+#ifdef NOTSA_STATEHASH
+    if (pcm74) notsa::rr::BootLog74("C", "collSphA=%u collSphB=%u linesA=%d", numCollSphA, numCollSphB, (int)cdA.m_nNumLines);
+#endif
     if (!numCollSphA && !cdA.m_nNumLines && !numCollSphB) {
+        PCM74_RET0("noSpheresOrLines");
         return 0;
     }
 
@@ -1938,7 +1967,11 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    if (pcm74) notsa::rr::BootLog74("C", "collBoxB=%u collTrisB=%u disksB=%u", numCollBoxB, numCollTrisB, numDisksB);
+#endif
     if (!numCollSphB && !numCollBoxB && !numCollTrisB) {
+        PCM74_RET0("noSphBoxTriB");
         return 0;
     }
 
@@ -2383,6 +2416,10 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
     // Originally here there was a loop to transform all CPs that were added in the above section
     // I moved it into the above section to keep things clear.
 
+#ifdef NOTSA_STATEHASH
+    if (pcm74) notsa::rr::BootLog74("C", "return %d sphereCPs", (int)nNumSphereCPs);
+#endif
+#undef PCM74_RET0
     return (int32)nNumSphereCPs;
 }
 

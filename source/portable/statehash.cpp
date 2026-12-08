@@ -3201,6 +3201,47 @@ void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, fl
     for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
     std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
 }
+// BOOTLOG74 (log only, off by default). See statehash.h.
+static FILE* Pcm74File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PCM74", f, init); }
+static bool g_pcm74 = false;
+static bool Pcm74Window() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_recording && Pcm74File() && Boot34In("NOTSA_BOOTLOG_PCM74_REC", "0-0", ranges, init);
+}
+static int Pcm74VehSlot(const CEntity* e) { return e && e->GetIsTypeVehicle() ? (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))) : -2; }
+static int Pcm74Env(const char* n, int def) { const char* e = std::getenv(n); return e && *e ? std::atoi(e) : def; }
+bool Pcm74Self(const CEntity* self) {
+    static const int sa = Pcm74Env("NOTSA_BOOTLOG_PCM74_A", 27);
+    if (!self || !Pcm74Window()) return false;
+    const int s = Pcm74VehSlot(self); return s != -2 && (sa < 0 || s == sa);
+}
+bool Pcm74Pair(const CEntity* a, const CEntity* b) {
+    static const int sa = Pcm74Env("NOTSA_BOOTLOG_PCM74_A", 27), sb = Pcm74Env("NOTSA_BOOTLOG_PCM74_B", 3);
+    if (!a || !b || !Pcm74Window()) return false;
+    const int ia = Pcm74VehSlot(a), ib = Pcm74VehSlot(b);
+    const auto m = [](int s, int w) { return s != -2 && (w < 0 || s == w); };
+    return (m(ia, sa) && m(ib, sb)) || (m(ia, sb) && m(ib, sa));
+}
+bool Pcm74On() { return g_pcm74; }
+Pcm74Scope::Pcm74Scope(bool on) : prev(g_pcm74) { if (on) g_pcm74 = true; }
+Pcm74Scope::~Pcm74Scope() { g_pcm74 = prev; }
+const char* Pcm74Ent(const CEntity* e) {
+    static char buf[4][48]; static int k = 0; char* b = buf[k++ & 3];
+    if (!e) { std::snprintf(b, 48, "-"); return b; }
+    auto* ee = const_cast<CEntity*>(e);
+    if (e->GetIsTypePed()) std::snprintf(b, 48, "ped:%d:%d", (int)GetPedPool()->GetIndex(static_cast<CPed*>(ee)), (int)e->m_nModelIndex);
+    else if (e->GetIsTypeVehicle()) std::snprintf(b, 48, "veh:%d:%d", (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(ee)), (int)e->m_nModelIndex);
+    else if (e->GetIsTypeObject()) std::snprintf(b, 48, "obj:%d:%d", (int)GetObjectPool()->GetIndex(static_cast<CObject*>(ee)), (int)e->m_nModelIndex);
+    else if (e->GetIsTypeBuilding()) std::snprintf(b, 48, "bld:%d:%d", (int)GetBuildingPool()->GetIndex(static_cast<CBuilding*>(ee)), (int)e->m_nModelIndex);
+    else std::snprintf(b, 48, "other%d:%d", (int)e->GetType(), (int)e->m_nModelIndex);
+    return b;
+}
+void BootLog74(const char* tag, const char* fmt, ...) {
+    FILE* f = Pcm74File(); if (!f) return;
+    std::fprintf(f, "%s rec=%d fc=%u rc=%llu ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount());
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG73 (log only, off by default). See statehash.h.
 FILE* Fxf73File(const char* name) {
     static FILE* f = nullptr; static bool fi = false;

@@ -46,6 +46,7 @@
 #include "TimeCycle.h"
 #include "CullZones.h"
 #include "CutsceneMgr.h"
+#include "PedGroups.h"
 #include <map>
 #include "Hud.h"
 #include "Messages.h"
@@ -3660,12 +3661,21 @@ Gang44Scope::Gang44Scope(const char* f, const CPed* p) {
     const uintptr_t base = (uintptr_t)&StableId; size_t k = 0;
     for (USHORT i = 0; i < n && k + 20 < sizeof callers; i++) k += (size_t)std::snprintf(callers + k, sizeof callers - k, i ? ",%llx" : "%llx", (unsigned long long)((uintptr_t)bt[i] - base));
 #endif
+    { // entry state (pure reads)
+        auto* q = const_cast<CPed*>(p);
+        const CVector& pos = q->GetPosition();
+        const bool rw = q->GetRwObject() != nullptr, vis = q->GetIsVisible(), on = q->GetIsOnScreen();
+        CPedGroup* const g = CPedGroups::GetPedsGroup(q);
+        std::snprintf(extra, sizeof extra, "model=%d pos=%08x,%08x,%08x/%.9g,%.9g,%.9g isVisible=%d rw=%d bIsVisible=%d onScreen=%d group=%d count=%d", (int)q->m_nModelIndex,
+            std::bit_cast<uint32_t>(pos.x), std::bit_cast<uint32_t>(pos.y), std::bit_cast<uint32_t>(pos.z), (double)pos.x, (double)pos.y, (double)pos.z,
+            (rw && vis && on) ? 1 : 0, rw ? 1 : 0, vis ? 1 : 0, on ? 1 : 0, g ? CPedGroups::GetGroupId(g) : -1, g ? (int)g->GetMembership().CountMembers() : -1);
+    }
 }
 Gang44Scope::~Gang44Scope() {
     if (!fn) return;
     FILE* h = Gang44File();
-    std::fprintf(h, "G rec=%d fc=%u %s ped=%d rc0=%llu rc1=%llu draws=%llu chain=%s callers=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), fn, Gang44Slot(ped),
-        (unsigned long long)rc0, (unsigned long long)RandCount(), (unsigned long long)(RandCount() - rc0), chain, callers[0] ? callers : "-");
+    std::fprintf(h, "G rec=%d fc=%u %s ped=%d rc0=%llu rc1=%llu draws=%llu chain=%s callers=%s %s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), fn, Gang44Slot(ped),
+        (unsigned long long)rc0, (unsigned long long)RandCount(), (unsigned long long)(RandCount() - rc0), chain, callers[0] ? callers : "-", extra);
     std::fflush(h);
 }
 void BootLog44Frame() {

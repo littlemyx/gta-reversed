@@ -168,7 +168,8 @@ void BootLog41Drag(const CEntity* veh, const CVector& target, float len, float f
 // static / waiting-for-collision / in moving list / safe position flags, anim association count, move / turn speed, the matrix (rz = right.z, fx = forward.x)
 // BOOTLOG44 (log only, off by default): NOTSA_BOOTLOG_GANG44=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _PEDS=lo-hi ped pool slots for the frame-end chains, default 13-16) =
 // G row per call of the scoped function (written at exit): fn, ped slot, randCount at entry / exit, the ped's primary task chain (type ids, root > leaf) at entry,
-// callers = 4 return addresses (offsets from StableId, hex; the first is inside the function); T row per ped of _PEDS at OnFrame (end of the frame): its primary task chain
+// callers = 4 return addresses (offsets from StableId, hex; the first is inside the function), then (at entry) model, pos (hex/decimal), IsVisible, rwObject, m_bIsVisible,
+// GetIsOnScreen, the ped's group id (-1 none) and its CountMembers; T row per ped of _PEDS at OnFrame (end of the frame): its primary task chain
 // BOOTLOG45 (log only, off by default): NOTSA_BOOTLOG_PED45=<file> (+_REC=lo-hi[,..] recorded frames, default 0-0; _SLOT=ped pool index, required) = ped matrix / speed / slope rows:
 // S row per scoped call (at exit): tag, chg=0 or chg=1 + the state before and after (matrix right/fwd/up/pos, move / turn speed, slope pitch / roll, move state, swim move state; floats hex/decimal),
 // A row = CPed::SetMoveAnimSpeed (pitch, the speed it set, created-by-mission), W row = CWorld::Process entry state, E row = OnFrame (frame end) state
@@ -325,7 +326,7 @@ void BootLog45Row(const char* kind);
 // BOOTLOG45 vehicle target (+_VEH=vehicle pool slot): the generic scopes (CPhysical / CPlaceable / CBike / CBmx ProcessControl) log that vehicle too (who=veh), every row has seq = order index,
 // W / E / X rows list both; Q row = entry of CPed::SetPedPositionInCar / CTaskSimpleCarDrive::SetPedPosition for the ped: the vehicle's and the ped's right / forward bits + 5 callers (offsets from StableId)
 void BootLog45Q(const char* tag, const CEntity* ped);
-struct Gang44Scope { const char* fn = nullptr; const CPed* ped = nullptr; uint64_t rc0 = 0; char chain[160]{}; char callers[96]{}; Gang44Scope(const char* f, const CPed* p); ~Gang44Scope(); };
+struct Gang44Scope { const char* fn = nullptr; const CPed* ped = nullptr; uint64_t rc0 = 0; char chain[160]{}; char callers[96]{}; char extra[256]{}; Gang44Scope(const char* f, const CPed* p); ~Gang44Scope(); };
 void BootLog44Frame();
 void BootLog43Obj(const char* tag, const CEntity* e);
 void BootLog43World();

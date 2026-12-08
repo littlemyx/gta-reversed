@@ -3330,6 +3330,7 @@ static bool Mr79On() {
     return g_recording && Mr79File() && Boot34In("NOTSA_BOOTLOG_MR79_REC", "0-0", ranges, init);
 }
 bool Mr79Any() { return Mr79On(); }
+bool Mr79NAll() { static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_NALL"); return e && *e == '1'; }(); return on && Mr79On(); }
 bool Mr79Want(int id) {
     if (!Mr79On()) return false;
     for (const int m : Mr79Models()) if (m == id) return true;

@@ -120,7 +120,7 @@ CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
         }
     }
 #ifdef NOTSA_STATEHASH
-    if (notsa::rr::Mr79Want(m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
+    if (notsa::rr::Mr79Want(m_nModelIndex) || notsa::rr::Mr79NAll()) { // BOOTLOG79 (log only, pure reads)
         const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb, db; std::memcpy(&hb, &h, 4); std::memcpy(&db, &dummyHeading79, 4);
         notsa::rr::BootLog79(m_nModelIndex, "N", "obj=%p dummy=%p dummyHadRw=%d pos=%.3f,%.3f,%.3f dummyHeading=%.9g/%08x heading=%.9g/%08x", (const void*)this, (const void*)dummyObj, dummyHadRw79, p.x, p.y, p.z, dummyHeading79, db, h, hb);
     }

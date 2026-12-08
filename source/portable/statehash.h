@@ -291,6 +291,7 @@ void BootLog77(const CPed* ped, const char* tag, const char* fmt, ...);
 // Rows: tag rec fc timeInMS rc model, the fields, callers (offsets from StableId; not on L rows).
 bool Mr79Want(int modelId);
 bool Mr79Any(); // inside the _REC frames (any model)
+bool Mr79NAll(); // _NALL=1: the N rows (CObject(CDummyObject*)) for every model inside the _REC frames
 // BOOTLOG79 matrix rows: MA CPlaceable::AllocateMatrix / AllocateStaticMatrix of a wanted model (placement heading), MR RemoveMatrix of a wanted model (forward, heading
 // before / after, evicted or not), MV every matrix-pool eviction inside the _REC frames (evicted owner and the allocating entity: pointer, type, model, link index).
 int Mr79IdOf(const void* modelInfo); // the wanted model id of this CBaseModelInfo, else -1

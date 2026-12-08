@@ -303,6 +303,12 @@ bool Mr79Rlu();
 // and exit, fTimeDelta after the scale, divider, frameDelta (the UpdateVariables quotient), step / non-clipped step / old step, the clocks, callers. Rows: tag rec fc rc, fields.
 bool Tm82Want();
 void BootLog82(const char* fmt, ...);
+// BOOTLOG86 (log only, off by default): NOTSA_BOOTLOG_CT86=<file> (+_REC=lo-hi[,..], default 0-0) = camera transition rows: S = end of CCamera::StartTransition,
+// I = after the transition interpolation (source before the transition LOS test), L = after that LOS test, E = end of CCamera::Process. Each row: clock, transition
+// start / duration / just-started / state, fraction to stop moving, starting source, source speed at start, source when interpolating, active cam mode, source and
+// source / target speed over one frame (hex/decimal), plus the row's own fields. Rows: tag rec fc rc, fields, callers.
+bool Ct86Want();
+void BootLog86(const char* tag, const char* fmt, ...);
 bool Ev81Want(const CPed* ped);
 void BootLog81(const CPed* ped, const char* tag, const char* fmt, ...);
 bool Ik78Want(const CPed* ped);

@@ -30,6 +30,31 @@
 
 #include <numbers>
 #include "game_sa/DetachedShared.h"
+#ifdef NOTSA_STATEHASH
+// BOOTLOG86 (log only, pure reads): camera transition state; `extra` is the row's own fields
+static void Ct86Row(const CCamera& c, const char* tag, const char* extra) {
+    if (!notsa::rr::Ct86Want()) return;
+    const auto F = &notsa::rr::BootLog13F;
+    const auto& cam = c.m_aCams[c.m_nActiveCam];
+    notsa::rr::BootLog86(tag,
+        "timeInMS=%u tStart=%u dur=%u just=%d state=%d frac=%s startSrc=%s,%s,%s srcSpeedStart=%s,%s,%s srcWhen=%s,%s,%s cam=%d mode=%d "
+        "camSrc=%s,%s,%s camSrcSpeed=%s,%s,%s camTgtSpeed=%s,%s,%s %s",
+        (unsigned)CTimer::GetTimeInMS(), (unsigned)c.m_nTimeTransitionStart, (unsigned)c.m_nTransitionDuration, (int)c.m_bTransitionJUSTStarted, (int)c.m_bTransitionState,
+        F(c.m_fFractionInterToStopMoving),
+        F(c.m_vecStartingSourceForInterPol.x), F(c.m_vecStartingSourceForInterPol.y), F(c.m_vecStartingSourceForInterPol.z),
+        F(c.m_vecSourceSpeedAtStartInter.x), F(c.m_vecSourceSpeedAtStartInter.y), F(c.m_vecSourceSpeedAtStartInter.z),
+        F(c.m_vecSourceWhenInterPol.x), F(c.m_vecSourceWhenInterPol.y), F(c.m_vecSourceWhenInterPol.z),
+        (int)c.m_nActiveCam, (int)cam.m_nMode,
+        F(cam.m_vecSource.x), F(cam.m_vecSource.y), F(cam.m_vecSource.z),
+        F(cam.m_vecSourceSpeedOverOneFrame.x), F(cam.m_vecSourceSpeedOverOneFrame.y), F(cam.m_vecSourceSpeedOverOneFrame.z),
+        F(cam.m_vecTargetSpeedOverOneFrame.x), F(cam.m_vecTargetSpeedOverOneFrame.y), F(cam.m_vecTargetSpeedOverOneFrame.z),
+        extra);
+}
+static const char* Ct86Vec(char (&buf)[160], const char* name, const CVector& v) {
+    std::snprintf(buf, sizeof buf, "%s=%s,%s,%s", name, notsa::rr::BootLog13F(v.x), notsa::rr::BootLog13F(v.y), notsa::rr::BootLog13F(v.z));
+    return buf;
+}
+#endif
 #line 18
 
 // The exe loads the ms timer with `fild dword` (SIGNED) and adds 2^32 when it is negative (the add rounds to the current precision, PC24 in game mode), then keeps the value unrounded on the FPU
@@ -2520,6 +2545,9 @@ void CCamera::ProcessScriptedCommands() {
 // 0x52B730
 void CCamera::Process() {
     ZoneScoped;
+#ifdef NOTSA_STATEHASH
+    struct Ct86End { const CCamera* c; ~Ct86End() { char b86[160]; Ct86Row(*c, "E", Ct86Vec(b86, "matPos", c->GetPosition())); } } ct86End{ this }; // BOOTLOG86 (log only, pure reads)
+#endif
 
     constexpr float PI     = std::numbers::pi_v<float>; // 0x858CB8
     constexpr float TWO_PI = 2.f * PI;                  // 0x858CBC
@@ -2793,6 +2821,9 @@ void CCamera::Process() {
         GetActiveCam().KeepTrackOfTheSpeed(source, target, up, alpha, beta, fov);
     }
 
+#ifdef NOTSA_STATEHASH
+    { char b86[160]; Ct86Row(*this, "I", Ct86Vec(b86, "src", source)); } // BOOTLOG86 (log only, pure reads)
+#endif
     // Don't let the camera go through the walls when transitioning
     if (m_bTransitionState && !m_bLookingAtVector && m_bLookingAtPlayer && !CCullZones::CamStairsForPlayer() && !m_bPlayerIsInGarage) {
         CColPoint colPoint;
@@ -2802,6 +2833,9 @@ void CCamera::Process() {
             RwCameraSetNearClipPlane(Scene.m_pRwCamera, 0.05f);
         }
     }
+#ifdef NOTSA_STATEHASH
+    { char b86[160]; Ct86Row(*this, "L", Ct86Vec(b86, "src", source)); } // BOOTLOG86 (log only, pure reads)
+#endif
 
     // Drunk camera
     if (CMBlur::Drunkness > 0.f) {
@@ -5572,6 +5606,9 @@ void CCamera::StartTransition(eCamMode newCamMode) {
         m_fFractionInterToStopMovingTarget  = m_fFractionInterToStopMoving;
         m_fFractionInterToStopCatchUpTarget = m_fFractionInterToStopCatchUp;
     }
+#ifdef NOTSA_STATEHASH
+    { char b86[64]; std::snprintf(b86, sizeof b86, "newMode=%d lookingAtPlayer=%d", (int)newCamMode, (int)m_bLookingAtPlayer); Ct86Row(*this, "S", b86); } // BOOTLOG86 (log only, pure reads)
+#endif
 }
 
 auto CCamera::GetFrustumPoints() -> std::array<CVector, 5> {

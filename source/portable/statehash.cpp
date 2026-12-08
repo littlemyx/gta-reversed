@@ -3331,6 +3331,11 @@ static bool Mr79On() {
 }
 bool Mr79Any() { return Mr79On(); }
 bool Mr79NAll() { static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_NALL"); return e && *e == '1'; }(); return on && Mr79On(); }
+bool Mr79MxAll() { static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_MXALL"); return e && *e == '1'; }(); return on && Mr79On(); }
+void BootLog79Frame() {
+    if (!Mr79MxAll()) return;
+    BootLog79(-1, "MS", "free=%d list1=%d list2=%d", gMatrixList.GetNumFree(), gMatrixList.GetNumUsed1(), gMatrixList.GetNumUsed2());
+}
 bool Mr79Want(int id) {
     if (!Mr79On()) return false;
     for (const int m : Mr79Models()) if (m == id) return true;
@@ -4395,6 +4400,7 @@ static void BootLog93Frame() {
 
 void OnFrame() {
     BootLog93Frame(); // BOOTLOG93
+    BootLog79Frame(); // BOOTLOG79 MS row
     BootLogRow('F'); // SH5 NOTSA_SH_BOOTLOG
     BootLogFrame(); // BOOTLOG camera row of the boot frames
     BootLogCam2(); // BOOTLOG2

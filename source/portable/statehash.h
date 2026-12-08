@@ -294,6 +294,11 @@ bool Mr79Any(); // inside the _REC frames (any model)
 bool Mr79NAll(); // _NALL=1: the N rows (CObject(CDummyObject*)) for every model inside the _REC frames
 // BOOTLOG79 matrix rows: MA CPlaceable::AllocateMatrix / AllocateStaticMatrix of a wanted model (placement heading), MR RemoveMatrix of a wanted model (forward, heading
 // before / after, evicted or not), MV every matrix-pool eviction inside the _REC frames (evicted owner and the allocating entity: pointer, type, model, link index).
+// M2 AllocateStaticMatrix of an entity that already has a matrix (moved to list 2), M1 FreeStaticMatrix (moved to list 1). MA / MR / MV / M1 / M2 end with free / list1 / list2
+// counts at the row (MA, M1, M2 after the move, MR before the link goes to the free list, MV before the eviction). _MXALL=1: MA / MR / M1 / M2 rows of every placeable
+// (model=-1 type=-1 = TheCamera) and one MS row (free / list1 / list2) at the start of every _REC frame.
+bool Mr79MxAll();
+void BootLog79Frame();
 int Mr79IdOf(const void* modelInfo); // the wanted model id of this CBaseModelInfo, else -1
 void BootLog79(int modelId, const char* tag, const char* fmt, ...);
 bool Mr79Rlu();

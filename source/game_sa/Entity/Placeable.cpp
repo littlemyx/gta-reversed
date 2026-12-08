@@ -14,6 +14,9 @@ static int s_evict79 = 0;
 static int Mr79Model(const CPlaceable* p) { return p && p != &TheCamera ? (int)static_cast<const CEntity*>(p)->GetModelIndex() : -1; }
 static int Mr79Type(const CPlaceable* p) { return p && p != &TheCamera ? (int)static_cast<const CEntity*>(p)->GetType() : -1; }
 static int Mr79Link(const CMatrixLink* l) { return l ? (int)(l - gMatrixList.m_pObjects) : -1; }
+static bool Mx79(int model) { return notsa::rr::Mr79Want(model) || notsa::rr::Mr79MxAll(); } // the model filter, or every placeable with _MXALL=1
+#define MX79_SIZES " free=%d list1=%d list2=%d"
+#define MX79_SIZE_ARGS gMatrixList.GetNumFree(), gMatrixList.GetNumUsed1(), gMatrixList.GetNumUsed2()
 #endif
 #ifdef NOTSA_PORTABLE
 #ifdef _WIN32
@@ -231,10 +234,10 @@ void CPlaceable::RemoveMatrix() {
     m_placement.m_vPosn = m_matrix->GetPosition();
     m_placement.m_fHeading = fHeading;
 #ifdef NOTSA_STATEHASH
-    if (const int m79 = Mr79Model(this); notsa::rr::Mr79Want(m79)) { // BOOTLOG79 (log only)
+    if (const int m79 = Mr79Model(this); Mx79(m79)) { // BOOTLOG79 (log only)
         const auto F = &notsa::rr::BootLog13F; const auto& r = m_matrix->GetRight(); const auto& u = m_matrix->GetUp(); const auto& p = m_placement.m_vPosn;
-        notsa::rr::BootLog79(m79, "MR", "ent=%p type=%d evict=%d link=%d fwd=%s,%s,%s right=%s,%s,%s up=%s,%s,%s headingBefore=%s heading=%s pos=%s,%s,%s", (const void*)this, Mr79Type(this), s_evict79, Mr79Link(m_matrix),
-            F(vecForward.x), F(vecForward.y), F(vecForward.z), F(r.x), F(r.y), F(r.z), F(u.x), F(u.y), F(u.z), F(headingBefore79), F(m_placement.m_fHeading), F(p.x), F(p.y), F(p.z));
+        notsa::rr::BootLog79(m79, "MR", "ent=%p type=%d evict=%d link=%d fwd=%s,%s,%s right=%s,%s,%s up=%s,%s,%s headingBefore=%s heading=%s pos=%s,%s,%s" MX79_SIZES, (const void*)this, Mr79Type(this), s_evict79, Mr79Link(m_matrix),
+            F(vecForward.x), F(vecForward.y), F(vecForward.z), F(r.x), F(r.y), F(r.z), F(u.x), F(u.y), F(u.z), F(headingBefore79), F(m_placement.m_fHeading), F(p.x), F(p.y), F(p.z), MX79_SIZE_ARGS);
     }
 #endif
 
@@ -357,8 +360,16 @@ bool NotsaCheckMatrixLists(const char* where) {
 }
 #endif
 void CPlaceable::AllocateStaticMatrix() {
+#ifdef NOTSA_STATEHASH
+    if (m_matrix) {
+        gMatrixList.MoveToList2(m_matrix);
+        if (const int m79 = Mr79Model(this); Mx79(m79)) notsa::rr::BootLog79(m79, "M2", "ent=%p type=%d link=%d" MX79_SIZES, (const void*)this, Mr79Type(this), Mr79Link(m_matrix), MX79_SIZE_ARGS); // BOOTLOG79 (log only)
+        return;
+    }
+#else
     if (m_matrix)
         return gMatrixList.MoveToList2(m_matrix);
+#endif
 
 #ifdef NOTSA_PORTABLE
     if (gMatrixList.IsFull())
@@ -373,7 +384,7 @@ void CPlaceable::AllocateStaticMatrix() {
     m_matrix = gMatrixList.AddToList2();
     m_matrix->m_pOwner = this;
 #ifdef NOTSA_STATEHASH
-    if (const int m79 = Mr79Model(this); notsa::rr::Mr79Want(m79)) notsa::rr::BootLog79(m79, "MA", "ent=%p type=%d static=1 link=%d heading=%s", (const void*)this, Mr79Type(this), Mr79Link(m_matrix), notsa::rr::BootLog13F(m_placement.m_fHeading)); // BOOTLOG79 (log only)
+    if (const int m79 = Mr79Model(this); Mx79(m79)) notsa::rr::BootLog79(m79, "MA", "ent=%p type=%d static=1 link=%d heading=%s" MX79_SIZES, (const void*)this, Mr79Type(this), Mr79Link(m_matrix), notsa::rr::BootLog13F(m_placement.m_fHeading), MX79_SIZE_ARGS); // BOOTLOG79 (log only)
 #endif
 #ifdef NOTSA_PORTABLE
     NotsaMatrixTrace("AllocateStaticMatrix", this, m_matrix);
@@ -398,7 +409,7 @@ void CPlaceable::AllocateMatrix() {
     m_matrix = gMatrixList.AddToList1();
     m_matrix->m_pOwner = this;
 #ifdef NOTSA_STATEHASH
-    if (const int m79 = Mr79Model(this); notsa::rr::Mr79Want(m79)) notsa::rr::BootLog79(m79, "MA", "ent=%p type=%d static=0 link=%d heading=%s", (const void*)this, Mr79Type(this), Mr79Link(m_matrix), notsa::rr::BootLog13F(m_placement.m_fHeading)); // BOOTLOG79 (log only)
+    if (const int m79 = Mr79Model(this); Mx79(m79)) notsa::rr::BootLog79(m79, "MA", "ent=%p type=%d static=0 link=%d heading=%s" MX79_SIZES, (const void*)this, Mr79Type(this), Mr79Link(m_matrix), notsa::rr::BootLog13F(m_placement.m_fHeading), MX79_SIZE_ARGS); // BOOTLOG79 (log only)
 #endif
 #ifdef NOTSA_PORTABLE
     NotsaMatrixTrace("AllocateMatrix", this, m_matrix);
@@ -451,6 +462,9 @@ void CPlaceable::InitMatrixArray() {
 
 void CPlaceable::FreeStaticMatrix() {
     gMatrixList.MoveToList1(m_matrix);
+#ifdef NOTSA_STATEHASH
+    if (const int m79 = Mr79Model(this); Mx79(m79)) notsa::rr::BootLog79(m79, "M1", "ent=%p type=%d link=%d" MX79_SIZES, (const void*)this, Mr79Type(this), Mr79Link(m_matrix), MX79_SIZE_ARGS); // BOOTLOG79 (log only)
+#endif
 }
 
 void CPlaceable::GetOrientation(float& x, float& y, float& z) {

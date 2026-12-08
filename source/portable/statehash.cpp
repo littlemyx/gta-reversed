@@ -3327,6 +3327,10 @@ static const std::vector<int>& Mr79Models() {
 }
 static bool Mr79On() {
     static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static bool everRecorded = false;
+    static const bool boot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_BOOT"); return e && *e == '1'; }();
+    if (g_recording) everRecorded = true;
+    else if (boot && !everRecorded) return Mr79File() != nullptr; // _BOOT=1: every frame before the recording / replay starts (rows have rec=-1)
     return g_recording && Mr79File() && Boot34In("NOTSA_BOOTLOG_MR79_REC", "0-0", ranges, init);
 }
 bool Mr79Any() { return Mr79On(); }

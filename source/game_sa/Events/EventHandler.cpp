@@ -354,6 +354,19 @@ void CEventHandler::HandleEvents() {
         }
     }
 #endif
+#ifdef NOTSA_STATEHASH
+    const bool ev81 = notsa::rr::Ev81Want(m_Ped); // BOOTLOG81 (log only, pure reads)
+    if (ev81) {
+        auto& eg = m_Ped->GetEventGroup();
+        const CEvent* cur = m_History.GetCurrentEvent();
+        if (eg.GetNumEventsInQueue() || cur) {
+            char q[600]; int n = 0; q[0] = 0;
+            for (auto* e : eg.GetEvents()) { if (e && n < (int)sizeof(q) - 40) n += snprintf(q + n, sizeof(q) - n, "%s%d:%d:%u:%s", n ? "," : "", (int)e->GetEventType(), (int)e->GetEventPriority(), (unsigned)e->m_bValid, notsa::rr::Pcm74Ent(e->GetSourceEntity())); }
+            // (no GetHighestPriorityEvent here: it calls AffectsPed; the P row prints the one the function picks)
+            notsa::rr::BootLog81(m_Ped, "H", "n=%u q=%s cur=%d curSrc=%s", (unsigned)eg.GetNumEventsInQueue(), n ? q : "-", cur ? (int)cur->GetEventType() : -1, notsa::rr::Pcm74Ent(cur ? cur->GetSourceEntity() : nullptr));
+        }
+    }
+#endif
     m_History.TickStoredEvent(m_Ped);
 
     const auto lastAbortedTask  = m_History.GetAbortedTask();
@@ -392,6 +405,9 @@ void CEventHandler::HandleEvents() {
         // 0x4C4015: only when the current event cannot be interrupted by the same event (vfunc 0x3c)
         if (const auto currEvent = m_History.GetCurrentEvent(); currEvent && !currEvent->CanBeInterruptedBySameEvent()) {
             if (currEvent->GetEventType() == pedEGHighestPriorityEvent->GetEventType()) {
+#ifdef NOTSA_STATEHASH
+                if (ev81) notsa::rr::BootLog81(m_Ped, "S", "ev=%d src=%s", (int)priorityEvent->GetEventType(), notsa::rr::Pcm74Ent(priorityEvent->GetSourceEntity())); // BOOTLOG81
+#endif
                 pedEG->Remove(pedEGHighestPriorityEvent);
                 pedEG->RemoveInvalidEvents(false);
                 pedEG->Reorganise();
@@ -403,7 +419,11 @@ void CEventHandler::HandleEvents() {
             }
         }
 
-        if (m_History.TakesPriorityOverCurrentEvent(*priorityEvent)) { // 0x4C40DE
+        const bool takesPriority81 = m_History.TakesPriorityOverCurrentEvent(*priorityEvent); // 0x4C40DE (same single call; named for BOOTLOG81)
+#ifdef NOTSA_STATEHASH
+        if (ev81) notsa::rr::BootLog81(m_Ped, "P", "ev=%d pri=%d src=%s takesPriority=%d", (int)priorityEvent->GetEventType(), (int)priorityEvent->GetEventPriority(), notsa::rr::Pcm74Ent(priorityEvent->GetSourceEntity()), takesPriority81 ? 1 : 0); // BOOTLOG81
+#endif
+        if (takesPriority81) { // 0x4C40DE
             const auto activeTask = pedTM->GetActiveTask();
 
             const auto hasStoppedTimers = [&]{
@@ -416,6 +436,9 @@ void CEventHandler::HandleEvents() {
 
             if (primaryTask) {
                 if (!hasStoppedTimers) { // 0x4C41A9
+#ifdef NOTSA_STATEHASH
+                    if (ev81) notsa::rr::BootLog81(m_Ped, "U", "ev=%d activeTask=%d primary=%d", (int)priorityEvent->GetEventType(), activeTask ? (int)activeTask->GetTaskType() : -1, (int)primaryTask->GetTaskType()); // BOOTLOG81
+#endif
                     priorityEvent->UnTick();
                     activeTask->MakeAbortable(m_Ped, ABORT_PRIORITY_LEISURE, priorityEvent);
                     m_History.RecordAbortedTask(primaryTask); // 0x4C41FD: [esp+0x14] = the active primary task (port stored the leaf active task)
@@ -427,6 +450,9 @@ void CEventHandler::HandleEvents() {
             } else if (lastAbortedTask) { // 0x4C4176
                 m_History.RecordAbortedTask(nullptr);
             } else if (!hasStoppedTimers) {
+#ifdef NOTSA_STATEHASH
+                if (ev81) notsa::rr::BootLog81(m_Ped, "U", "ev=%d activeTask=%d primary=-1", (int)priorityEvent->GetEventType(), activeTask ? (int)activeTask->GetTaskType() : -1); // BOOTLOG81
+#endif
                 priorityEvent->UnTick();
                 pedEG->RemoveInvalidEvents(false);
                 pedEG->Reorganise();
@@ -477,6 +503,13 @@ void CEventHandler::RegisterKill(const CPed* ped, const CEntity* inflictedBy, eW
 
 // 0x4BC600
 void CEventHandler::SetEventResponseTask(const CEvent& event) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Ev81Want(m_Ped)) { // BOOTLOG81 (log only, pure reads)
+        const auto tt = [](const CTask* t) { return t ? (int)t->GetTaskType() : -1; };
+        notsa::rr::BootLog81(m_Ped, "T", "ev=%d src=%s temp=%d resp=%d phys=%d attack=%d say=%d partial=%d", (int)event.GetEventType(), notsa::rr::Pcm74Ent(event.GetSourceEntity()), IsTemporaryEvent(event) ? 1 : 0,
+                             tt(m_EventResponseTask), tt(m_PhysicalResponseTask), tt(m_AttackTask), tt(m_SayTask), tt(m_PartialAnimTask));
+    }
+#endif
     const auto i  = m_Ped->GetIntelligence();
     const auto tm = &i->GetTaskManager();
 

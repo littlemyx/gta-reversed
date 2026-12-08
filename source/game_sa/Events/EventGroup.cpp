@@ -2,6 +2,9 @@
 
 #include "Event.h"
 #include "EventGroup.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CEventGroup::InjectHooks() {
     RH_ScopedVirtualClass(CEventGroup, 0x85AAB0, 1);
@@ -34,6 +37,19 @@ CEventGroup::~CEventGroup() {
 
 // 0x4AB420
 CEvent* CEventGroup::Add(CEvent* event, bool bValid) {
+#ifdef NOTSA_STATEHASH
+    struct Ev81AddRow { // BOOTLOG81 (log only, pure reads): one A row when Add returns
+        const CPed* ped; const CEvent* ev; const char* why = "full"; int resp = -2; int will = -1;
+        ~Ev81AddRow() {
+            if (ped && notsa::rr::Ev81Want(ped)) {
+                notsa::rr::BootLog81(ped, "A", "ev=%d pri=%d src=%s resp=%d will=%d why=%s", (int)ev->GetEventType(), (int)ev->GetEventPriority(), notsa::rr::Pcm74Ent(ev->GetSourceEntity()), resp, will, why);
+            }
+        }
+    } ev81{ m_pPed, event };
+#define EV81_WHY(w) ev81.why = (w)
+#else
+#define EV81_WHY(w) ((void)0)
+#endif
     if (m_pPed) {
         bool bAddToEventGroup = true; // exe [esp+0xf]: only an editable response event that will not respond (and is not a damage event that wants to be added) clears it
         if (event->HasEditableResponse()) {
@@ -47,8 +63,12 @@ CEvent* CEventGroup::Add(CEvent* event, bool bValid) {
             eventResp->ComputeResponseTaskType(m_pPed, false);
 
             bAddToEventGroup                   = eventResp->WillRespond() || (bIsEventDamage && eventResp->m_bAddToEventGroup);
+#ifdef NOTSA_STATEHASH
+            ev81.resp = (int)eventResp->m_TaskId; ev81.will = eventResp->WillRespond() ? 1 : 0; // BOOTLOG81
+#endif
 
             if (!event->AffectsPed(m_pPed)) {
+                EV81_WHY("noaffect");
                 return nullptr;
             }
             if (bInformGroup) {
@@ -63,12 +83,14 @@ CEvent* CEventGroup::Add(CEvent* event, bool bValid) {
             eventResp->InformVehicleOccupants(m_pPed);
         } else {
             if (!event->AffectsPed(m_pPed)) {
+                EV81_WHY("noaffect");
                 return nullptr;
             }
         }
         m_pPed->GetIntelligence()->RecordEventForScript(event->GetEventType(), event->GetEventPriority());
         // exe 0x4AB549-0x4AB54F: the script record is made BEFORE the "will not be added" bail-out (the port returned first and never recorded such events)
         if (!bAddToEventGroup) {
+            EV81_WHY("noadd");
             return nullptr;
         }
     }
@@ -83,8 +105,10 @@ CEvent* CEventGroup::Add(CEvent* event, bool bValid) {
         clonedEvent->ReportCriminalEvent(m_pPed);
     }
     m_events[m_count++] = clonedEvent;
-    
+    EV81_WHY("added");
+
     return clonedEvent;
+#undef EV81_WHY
 }
 
 // 0x4AB840

@@ -3324,6 +3324,23 @@ void BootLog79(int id, const char* tag, const char* fmt, ...) {
     if (std::strcmp(tag, "L") != 0) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG81 (log only, off by default). See statehash.h.
+static FILE* Ev81File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_EV81", f, init); }
+bool Ev81Want(const CPed* p) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const std::pair<int, int> slots = [] { const char* e = std::getenv("NOTSA_BOOTLOG_EV81_SLOTS"); int lo = -1, hi = 1 << 20; if (e && *e) { lo = hi = std::atoi(e); if (const char* d = std::strchr(e, '-')) hi = std::atoi(d + 1); } return std::make_pair(lo, hi); }();
+    if (!p || !g_recording || !Ev81File() || !Boot34In("NOTSA_BOOTLOG_EV81_REC", "0-0", ranges, init)) return false;
+    const int s = Ch69Slot(p);
+    return s >= slots.first && s <= slots.second;
+}
+void BootLog81(const CPed* p, const char* tag, const char* fmt, ...) {
+    FILE* f = Ev81File(); if (!f || !p) return;
+    const auto& pos = p->GetPosition();
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u rc=%llu slot=%d model=%d pos=%.3f,%.3f,%.3f ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), Ch69Slot(p), (int)p->m_nModelIndex, pos.x, pos.y, pos.z);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    if (tag[0] == 'A' || tag[0] == 'T') { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG78 (log only, off by default). See statehash.h.
 static FILE* Ik78File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IKT78", f, init); }
 static const CPed* g_ik78Ped = nullptr;

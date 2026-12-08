@@ -287,6 +287,14 @@ bool Mr79Want(int modelId);
 int Mr79IdOf(const void* modelInfo); // the wanted model id of this CBaseModelInfo, else -1
 void BootLog79(int modelId, const char* tag, const char* fmt, ...);
 bool Mr79Rlu();
+// BOOTLOG79 also: C CEntity::CreateRwObject (after the instance exists), D DeleteRwObject (entry), N end of CObject(CDummyObject*) (dummy had an RwObject, dummy / object heading).
+// BOOTLOG81 (log only, off by default): NOTSA_BOOTLOG_EV81=<file> (+_REC=lo-hi[,..], default 0-0; _SLOTS=lo-hi ped pool slots, default all) = ped event rows:
+// A CEventGroup::Add (event type, priority, source entity, response task type / will respond for editable events, why: added / noaffect / noadd / full),
+// H CEventHandler::HandleEvents entry when the queue or the current event is not empty (queue type:priority:valid, highest, current event), P the TakesPriorityOverCurrentEvent
+// result, S the same-event bail-out, U the not-abortable bail-out, T CEventHandler::SetEventResponseTask (event, source, response / physical / attack / say / partial anim task types).
+// Rows: tag rec fc timeInMS rc slot model pos, the fields, callers on A / T rows.
+bool Ev81Want(const CPed* ped);
+void BootLog81(const CPed* ped, const char* tag, const char* fmt, ...);
 bool Ik78Want(const CPed* ped);
 void BootLog78(const CPed* ped, const char* tag, const char* fmt, ...); // event row (callers appended); "P" rows get no callers
 struct Ik78Scope { const CPed* prev; explicit Ik78Scope(const CPed* p); ~Ik78Scope(); };

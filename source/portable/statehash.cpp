@@ -3201,6 +3201,20 @@ void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, fl
     for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
     std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
 }
+// BOOTLOG71 (log only, off by default). See statehash.h.
+static FILE* Gf71File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GF71", f, init); }
+bool Gf71Want(const CPed* p) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_GF71_SLOT"); return e && *e ? std::atoi(e) : 6; }();
+    if (!p || !g_recording || !Gf71File() || !Boot34In("NOTSA_BOOTLOG_GF71_REC", "0-0", ranges, init)) return false;
+    return slot < 0 || Ch69Slot(p) == slot;
+}
+void BootLog71(const CPed* p, const char* tag, const char* fmt, ...) {
+    FILE* f = Gf71File(); if (!f || !p) return;
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u rc=%llu slot=%d model=%d ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), Ch69Slot(p), (int)p->m_nModelIndex);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG70 (log only, off by default). See statehash.h.
 static FILE* Los70File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS70", f, init); }
 static bool g_los70 = false;

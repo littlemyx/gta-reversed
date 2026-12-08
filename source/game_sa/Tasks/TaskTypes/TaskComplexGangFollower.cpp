@@ -239,6 +239,10 @@ CTask* CTaskComplexGangFollower::CreateFirstSubTask(CPed* ped) {
 CTask* CTaskComplexGangFollower::ControlSubTask(CPed* ped) {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Gang44Scope gang44("GangFollower::ControlSubTask", ped); // BOOTLOG44 (log only)
+    const bool gf71 = notsa::rr::Gf71Want(ped); // BOOTLOG71 (log only)
+    if (gf71) {
+        notsa::rr::BootLog71(ped, "G", "task=%p sub=%d leader=%d leaderIsPlayer=%d", (const void*)this, m_pSubTask ? (int)m_pSubTask->GetTaskType() : -1, m_Leader ? notsa::rr::Ch69Slot(m_Leader) : -1, (int)m_bLeaderIsPlayer);
+    }
 #endif
     ped->bDontAcceptIKLookAts = false;
 
@@ -371,6 +375,11 @@ CTask* CTaskComplexGangFollower::ControlSubTask(CPed* ped) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    if (gf71) {
+        notsa::rr::BootLog71(ped, "V", "rw=%d isVisible=%d onScreen=%d isLooking=%d", ped->GetRwObject() ? 1 : 0, ped->GetIsVisible() ? 1 : 0, ped->GetIsOnScreen() ? 1 : 0, g_ikChainMan.IsLooking(ped) ? 1 : 0);
+    }
+#endif
     if (!ped->IsVisible()) {
         return m_pSubTask;
     }

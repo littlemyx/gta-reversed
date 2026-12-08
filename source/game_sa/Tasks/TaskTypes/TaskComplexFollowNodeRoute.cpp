@@ -148,7 +148,8 @@ eTaskType CTaskComplexFollowNodeRoute::CalcGoToTaskType(CPed* ped, eTaskType sub
 // 0x66EDC0
 float CTaskComplexFollowNodeRoute::CalcBlendRatio(CPed* ped, bool slowing) const {
     const auto spdChangeDistSq = sq(slowing ? m_SpeedDecreaseDist : m_SpeedIncreaseDist);
-    const auto distToPtSq      = ((slowing ? GetCurrentPt() : GetLastWaypoint(ped)) - ped->GetPosition()).SquaredMagnitude();
+    const auto d               = (slowing ? GetCurrentPt() : GetLastWaypoint(ped)) - ped->GetPosition();
+    const auto distToPtSq      = (d.z * d.z + d.y * d.y) + d.x * d.x; // 0x66EE01 / 0x66EE4C: (dz^2 + dy^2) + dx^2
     if (distToPtSq >= spdChangeDistSq) {
         return -1.f;
     }

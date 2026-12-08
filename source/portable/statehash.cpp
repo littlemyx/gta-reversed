@@ -3984,8 +3984,17 @@ static bool Col29Window(int& r) {
     if (!Col29File() || !g_recording) return false;
     r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); return in;
 }
-static bool Col29Kind(const CEntity* e) { return e && (e->GetIsTypePed() || e->GetIsTypeVehicle()); }
-static bool Col29Pair(const CEntity* a, const CEntity* b) { return a && b && ((a->GetIsTypePed() && b->GetIsTypeVehicle()) || (a->GetIsTypeVehicle() && b->GetIsTypePed())); }
+// _MODEL=m[,m..] (optional): a vehicle of one of the models against any entity instead of ped x vehicle
+static const std::vector<int>& Col29Models() {
+    static const std::vector<int> models = [] { std::vector<int> v; const char* m = std::getenv("NOTSA_BOOTLOG_COL29_MODEL"); if (m) for (const char* p = m; *p;) { v.push_back(std::atoi(p)); while (*p && *p != ',') p++; if (*p) p++; } return v; }();
+    return models;
+}
+static bool Col29Veh(const CEntity* e) { if (!e || !e->GetIsTypeVehicle()) return false; for (int x : Col29Models()) if (x == (int)e->GetModelIndex()) return true; return false; }
+static bool Col29Kind(const CEntity* e) { return Col29Models().empty() ? e && (e->GetIsTypePed() || e->GetIsTypeVehicle()) : Col29Veh(e); }
+static bool Col29Pair(const CEntity* a, const CEntity* b) {
+    if (!Col29Models().empty()) return a && b && (Col29Veh(a) || Col29Veh(b));
+    return a && b && ((a->GetIsTypePed() && b->GetIsTypeVehicle()) || (a->GetIsTypeVehicle() && b->GetIsTypePed()));
+}
 static void Col29F(FILE* h, const char* n, float f) { std::fprintf(h, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(f), (double)f); }
 static void Col29V(FILE* h, const char* n, const CVector& v) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(v.x), std::bit_cast<uint32_t>(v.y), std::bit_cast<uint32_t>(v.z), (double)v.x, (double)v.y, (double)v.z); }
 static void Col29Ent(FILE* h, const char* p, CEntity* e) {
@@ -3993,6 +4002,7 @@ static void Col29Ent(FILE* h, const char* p, CEntity* e) {
     int id = -1;
     if (e->GetIsTypePed()) id = (int)GetPedPool()->GetIndex(static_cast<CPed*>(e));
     else if (e->GetIsTypeVehicle()) id = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(e));
+    else if (e->GetIsTypeObject()) id = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(e));
     std::fprintf(h, " %s=t%d:id%d:m%d:st%d", p, (int)e->GetType(), id, (int)e->GetModelIndex(), e->m_bIsStatic ? 1 : 0);
     if (e->GetType() == ENTITY_TYPE_PED || e->GetType() == ENTITY_TYPE_VEHICLE || e->GetType() == ENTITY_TYPE_OBJECT) {
         const auto* ph = static_cast<CPhysical*>(e);

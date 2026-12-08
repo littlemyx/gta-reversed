@@ -424,6 +424,7 @@ void BootLog28Buoy(const char* tag, const char* names, std::initializer_list<flo
 //! CPhysical::ProcessCollisionSectorList; A rows = entry (.in) / exit (.out) of CPhysical::ApplyCollision / ApplySoftCollision (1- and 2-sided),
 //! ApplyCollisionAlt, ApplyFriction (2-sided; the 1-sided one only for the col point logged last): both entities (type, pool index, model,
 //! moveSpeed, turnSpeed, mass, turnMass, static, fakePhysics, flags), the col point and the damage intensities / friction / Alt out speeds.
+//! _MODEL=m[,m..] (optional) = a vehicle of one of the models against any entity (and the 1-sided rows of that vehicle) instead of ped x vehicle.
 void BootLog29Pts(CEntity* a, CEntity* b, const CColPoint* cps, int n);
 //! BOOTLOG30 (log only, off by default, pure reads). NOTSA_BOOTLOG_WAT30=<file> (+ _REC=lo-hi[,lo-hi..], default 60-70,570-580,1590-1605):
 //! W rows = every write of TheCamera.m_fDistanceToWater over the whole recording (CWaterLevel::FindNearestWaterAndItsFlow exits, the

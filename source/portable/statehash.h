@@ -239,6 +239,12 @@ void BootLog61Frame();
 // player vehicle speed, very busy, LA riots, scanner candidate count, exit stage; C per non-null scanner candidate: slot, surface, active task, partner chat / couple tasks,
 // chat events, WillChat, distSq, both dot products, the stage the checks stop at (toLos = only the LOS test is left); E = the chat events are added, so the LOS was clear).
 // Each row: tag rec fc timeInMS rc slot model, then the fields. Ch69Want gates by ped; Ch69Slot gives a ped pool index.
+// BOOTLOG75 (log only, off by default): NOTSA_BOOTLOG_GRP75=<file> (+_REC=lo-hi[,..], default 0-0) = ped group intelligence rows of every group with a current or highest priority event:
+// I = CPedGroupIntelligence::Process entry (group id, the 8 member slots as slot:model, current / highest event types, primary / event response allocator set, IsGroupResponding,
+// IsCurrentEventValid), D = the current event was dropped by the first block, M = the member list changed (and which branch runs), H = the highest priority event became current,
+// R = CPedGroupIntelligence::ComputeEventResponseTasks (event type, member count, allocator returned); X = CPedGroups::Process removes an empty group.
+bool Grp75Want();
+void BootLog75(const char* tag, const char* fmt, ...);
 // BOOTLOG74 (log only, off by default): NOTSA_BOOTLOG_PCM74=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = vehicle pool indices, default 27 / 3, -1 = any) =
 // CPhysical::ProcessCollisionSectorList of vehicle A: S row per call (sector, bound centre / radius), E row per entity of the visited lists (skip stage usesCol / self / scan / notTouching, or check);
 // while vehicle A meets vehicle B (either way round): P rows of CAutomobile::ProcessEntityCollision (status, col data, counts, result) and C rows of CCollision::ProcessColModels

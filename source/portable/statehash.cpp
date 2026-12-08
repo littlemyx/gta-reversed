@@ -3201,6 +3201,18 @@ void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, fl
     for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
     std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
 }
+// BOOTLOG75 (log only, off by default). See statehash.h.
+static FILE* Grp75File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GRP75", f, init); }
+bool Grp75Want() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_recording && Grp75File() && Boot34In("NOTSA_BOOTLOG_GRP75_REC", "0-0", ranges, init);
+}
+void BootLog75(const char* tag, const char* fmt, ...) {
+    FILE* f = Grp75File(); if (!f) return;
+    std::fprintf(f, "%s rec=%d fc=%u rc=%llu ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount());
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG74 (log only, off by default). See statehash.h.
 static FILE* Pcm74File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PCM74", f, init); }
 static bool g_pcm74 = false;

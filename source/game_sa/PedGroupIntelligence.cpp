@@ -4,6 +4,9 @@
 #include "Tasks/Allocators/PedGroup/PedGroupDefaultTaskAllocator.h"
 #include "Tasks/Allocators/PedGroup/PedGroupDefaultTaskAllocators.h"
 #include <reversiblebugfixes/Bugs.hpp>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CPedGroupIntelligence::InjectHooks() {
     RH_ScopedClass(CPedGroupIntelligence);
@@ -163,8 +166,26 @@ eSecondaryTask CPedGroupIntelligence::GetTaskSecondarySlot(CPed* ped) {
 void CPedGroupIntelligence::Process() {
     ProcessIgnorePlayerGroup();
 
+#ifdef NOTSA_STATEHASH
+    const bool grp75 = (m_CurrentEvent || m_HighestPriorityEvent) && notsa::rr::Grp75Want(); // BOOTLOG75 (log only)
+    const int grp75Id = grp75 ? CPedGroups::GetGroupId(m_pPedGroup) : -1;
+    if (grp75) {
+        char mem[200]; int o = 0;
+        for (int32 i = 0; i < 8; i++) {
+            const CPed* const p = m_pPedGroup->GetMembership().GetMember(i);
+            o += std::snprintf(mem + o, sizeof(mem) - o, "%s%d", i ? "," : "", p ? (int)GetPedPool()->GetIndex(const_cast<CPed*>(p)) : -1);
+            if (p) o += std::snprintf(mem + o, sizeof(mem) - o, ":%d", (int)p->m_nModelIndex);
+        }
+        notsa::rr::BootLog75("I", "group=%d members=%s count=%d mission=%d cur=%d high=%d primaryAlloc=%d respAlloc=%d responding=%d curValid=%d", grp75Id, mem, (int)m_pPedGroup->GetMembership().CountMembers(),
+            (int)m_pPedGroup->m_bIsMissionGroup, m_CurrentEvent ? (int)m_CurrentEvent->GetEvent().GetEventType() : -1, m_HighestPriorityEvent ? (int)m_HighestPriorityEvent->GetEvent().GetEventType() : -1,
+            m_PrimaryTaskAllocator ? 1 : 0, m_EventResponseTaskAllocator ? 1 : 0, IsGroupResponding() ? 1 : 0, IsCurrentEventValid() ? 1 : 0);
+    }
+#endif
     if (m_CurrentEvent && !m_PrimaryTaskAllocator) {
         if (!IsGroupResponding() || !IsCurrentEventValid()) {
+#ifdef NOTSA_STATEHASH
+            if (grp75) notsa::rr::BootLog75("D", "group=%d current event %d dropped", grp75Id, (int)m_CurrentEvent->GetEvent().GetEventType());
+#endif
             delete std::exchange(m_CurrentEvent, nullptr);
             delete std::exchange(m_EventResponseTaskAllocator, nullptr);
         }
@@ -183,6 +204,11 @@ void CPedGroupIntelligence::Process() {
         m_DefaultPedTaskPairs[i].Ped   = mem;
         hasMemberListChanged             = true;
     }
+#ifdef NOTSA_STATEHASH
+    if (grp75 && hasMemberListChanged) {
+        notsa::rr::BootLog75("M", "group=%d memberListChanged branch=%s", grp75Id, m_PrimaryTaskAllocator ? "primaryAlloc" : !m_CurrentEvent ? "noEvent" : m_EventResponseTaskAllocator ? "respAlloc" : "compute");
+    }
+#endif
     if (hasMemberListChanged) {
         if (m_PrimaryTaskAllocator) { // 0x5FC616
             m_PrimaryTaskAllocator->AllocateTasks(this);
@@ -203,6 +229,9 @@ void CPedGroupIntelligence::Process() {
     CEvent* eventToAdd{};
     if (m_HighestPriorityEvent) { // 0x5FC6A2
         if (ShouldSetHighestPriorityEventAsCurrent()) {
+#ifdef NOTSA_STATEHASH
+            if (grp75) notsa::rr::BootLog75("H", "group=%d highest event %d becomes current (was %d)", grp75Id, (int)m_HighestPriorityEvent->GetEvent().GetEventType(), m_CurrentEvent ? (int)m_CurrentEvent->GetEvent().GetEventType() : -1);
+#endif
             delete std::exchange(m_CurrentEvent, std::exchange(m_HighestPriorityEvent, nullptr));
             if (notsa::bugfixes::GenericUB) {
                 if (m_PrimaryTaskAllocator == m_EventResponseTaskAllocator) {
@@ -453,6 +482,16 @@ void CPedGroupIntelligence::SetEventResponseTaskAllocator(CTaskAllocator* ta) {
 CTaskAllocator* CPedGroupIntelligence::ComputeEventResponseTasks() {
     FlushTasks(m_PedTaskPairs, nullptr);
     FlushTasks(m_SecondaryPedTaskPairs, nullptr);
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Grp75Want()) { // BOOTLOG75 (log only)
+        const int id = CPedGroups::GetGroupId(m_pPedGroup);
+        notsa::rr::BootLog75("R", "group=%d ComputeEventResponseTasks event=%d count=%d leader=%d", id, (int)m_CurrentEvent->GetEvent().GetEventType(), (int)m_pPedGroup->GetMembership().CountMembers(),
+            m_pPedGroup->GetMembership().GetLeader() ? 1 : 0);
+        CTaskAllocator* const ta = CGroupEventHandler::ComputeEventResponseTasks(*m_CurrentEvent, m_pPedGroup);
+        notsa::rr::BootLog75("R", "group=%d ComputeEventResponseTasks done alloc=%d", id, ta ? 1 : 0);
+        return ta;
+    }
+#endif
     return CGroupEventHandler::ComputeEventResponseTasks(*m_CurrentEvent, m_pPedGroup);
 }
 

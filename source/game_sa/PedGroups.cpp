@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "PedGroups.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CPedGroups::InjectHooks() {
     RH_ScopedClass(CPedGroups);
@@ -138,6 +141,13 @@ void CPedGroups::Process() {
     for (auto&& [i, g] : GetActiveGroupsWithIDs()) {
         g.Process();
         if (!g.GetMembership().CountMembers()) {
+#ifdef NOTSA_STATEHASH
+            if (notsa::rr::Grp75Want()) { // BOOTLOG75 (log only)
+                auto& gi = g.GetIntelligence();
+                notsa::rr::BootLog75("X", "group=%d RemoveGroup (no members) cur=%d high=%d", (int)i, gi.GetCurrentEvent() ? (int)gi.GetCurrentEvent()->GetEvent().GetEventType() : -1,
+                    gi.GetHighestPriorityEvent() ? (int)gi.GetHighestPriorityEvent()->GetEvent().GetEventType() : -1);
+            }
+#endif
             RemoveGroup(i);
         }
     }

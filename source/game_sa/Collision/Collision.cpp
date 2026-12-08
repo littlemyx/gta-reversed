@@ -15,6 +15,7 @@
 #include "ColHelpers.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#include "Core/Fp.h" // BOOTLOG88 (log only): notsa::fp::SlowPathCount
 #endif
 #include "PedModelInfo.h"
 #include "TaskSimpleHoldEntity.h"
@@ -1760,6 +1761,43 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
 
 #ifdef NOTSA_STATEHASH
     const bool pcm74 = notsa::rr::Pcm74On(); // BOOTLOG74 (log only)
+    // BOOTLOG88 (log only, pure reads, same file / pair as BOOTLOG74): X = the four transforms, H = every primitive hit (source, cp slot, sphere / primitive
+    // index, the sphere in the other model's space, the cp in model space, slowSince = an F24 slow path ran since the previous H row), T = the triangle of a
+    // sphere-triangle hit (vertices, plane), W = a sphere cp at its world transform (model space -> world space).
+    const auto F88 = &notsa::rr::BootLog13F;
+    uint32 slow88 = notsa::fp::SlowPathCount();
+    const auto Mx88 = [&](const char* n, const CMatrix& m) {
+        if (!pcm74) return;
+        const auto &r = m.GetRight(), &f = m.GetForward(), &u = m.GetUp(), &p = m.GetPosition();
+        notsa::rr::BootLog74("X", "%s r=%s,%s,%s f=%s,%s,%s u=%s,%s,%s p=%s,%s,%s", n, F88(r.x), F88(r.y), F88(r.z), F88(f.x), F88(f.y), F88(f.z), F88(u.x), F88(u.y), F88(u.z), F88(p.x), F88(p.y), F88(p.z));
+    };
+    const auto Hit88 = [&](const char* src, int slot, int iS, int iP, const CColSphere& s, const CColPoint& cp) {
+        if (!pcm74) return;
+        const uint32 sc = notsa::fp::SlowPathCount(); const int slow = sc != slow88 ? 1 : 0; slow88 = sc;
+        char sb[200]; std::snprintf(sb, sizeof sb, "sph=%s,%s,%s r=%s", F88(s.m_vecCenter.x), F88(s.m_vecCenter.y), F88(s.m_vecCenter.z), F88(s.m_fRadius));
+        notsa::rr::BootLog74("H", "%s slot=%d sphere=%d prim=%d %s pt=%s,%s,%s n=%s,%s,%s depth=%s surf=%d/%d piece=%d/%d slowSince=%d", src, slot, iS, iP, sb,
+            F88(cp.m_vecPoint.x), F88(cp.m_vecPoint.y), F88(cp.m_vecPoint.z), F88(cp.m_vecNormal.x), F88(cp.m_vecNormal.y), F88(cp.m_vecNormal.z), F88(cp.m_fDepth),
+            (int)cp.m_nSurfaceTypeA, (int)cp.m_nSurfaceTypeB, (int)cp.m_nPieceTypeA, (int)cp.m_nPieceTypeB, slow);
+    };
+    const auto Tri88 = [&](const CColModel& cm, uint32 triIdx) {
+        if (!pcm74) return;
+        const auto& d = *cm.m_pColData; const auto& t = d.m_pTriangles[triIdx]; const auto& pl = d.m_pTrianglePlanes[triIdx];
+        const auto V = [&](uint16 i) { return CVector{ (float)d.m_pVertices[i].x, (float)d.m_pVertices[i].y, (float)d.m_pVertices[i].z }; };
+        const CVector a = V(t.vA), b = V(t.vB), c = V(t.vC);
+        notsa::rr::BootLog74("T", "tri=%u verts=%u,%u,%u a=%s,%s,%s b=%s,%s,%s c=%s,%s,%s plane.n=%s,%s,%s plane.d=%s mat=%d", triIdx, (unsigned)t.vA, (unsigned)t.vB, (unsigned)t.vC,
+            F88(a.x), F88(a.y), F88(a.z), F88(b.x), F88(b.y), F88(b.z), F88(c.x), F88(c.y), F88(c.z),
+            F88((float)pl.m_normal.x), F88((float)pl.m_normal.y), F88((float)pl.m_normal.z), F88((float)pl.m_normalOffset), (int)t.m_nMaterial);
+    };
+    const auto W88 = [&](const char* phase, int slot, const CColPoint& local, const CColPoint& world) {
+        if (!pcm74) return;
+        notsa::rr::BootLog74("W", "%s slot=%d local.pt=%s,%s,%s local.n=%s,%s,%s world.pt=%s,%s,%s world.n=%s,%s,%s depth=%s", phase, slot,
+            F88(local.m_vecPoint.x), F88(local.m_vecPoint.y), F88(local.m_vecPoint.z), F88(local.m_vecNormal.x), F88(local.m_vecNormal.y), F88(local.m_vecNormal.z),
+            F88(world.m_vecPoint.x), F88(world.m_vecPoint.y), F88(world.m_vecPoint.z), F88(world.m_vecNormal.x), F88(world.m_vecNormal.y), F88(world.m_vecNormal.z), F88(world.m_fDepth));
+    };
+#define PCM88_HIT(src, slot, iS, iP, s, cp) Hit88(src, (int)(slot), (int)(iS), (int)(iP), s, cp)
+#define PCM88_TRI(cm, tri) Tri88(cm, (uint32)(tri))
+#define PCM88_LOCAL(cp) const CColPoint local88_{ cp }
+#define PCM88_W(phase, cp) W88(phase, (int)(&(cp) - sphereCPs.data()), local88_, cp)
     if (pcm74) {
         const auto Cm = [](const char* n, const CColModel& cm) {
             const auto* d = cm.m_pColData; const auto& s = cm.m_boundSphere; const auto& b = cm.m_boundBox;
@@ -1776,6 +1814,10 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
 #define PCM74_RET0(stage) do { if (pcm74) notsa::rr::BootLog74("C", "return 0 at %s", stage); } while (0)
 #else
 #define PCM74_RET0(stage) do {} while (0)
+#define PCM88_HIT(...) do {} while (0)
+#define PCM88_TRI(...) do {} while (0)
+#define PCM88_LOCAL(cp) do {} while (0)
+#define PCM88_W(...) do {} while (0)
 #endif
 
     // Don't think this should ever happen, but okay?
@@ -1813,6 +1855,9 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
 
     // Transform matrix from B's space to A's
     const auto transformBtoA = Invert(transformA) * transformB;
+#ifdef NOTSA_STATEHASH
+    Mx88("A", transformA); Mx88("B", transformB); Mx88("AtoB", transformAtoB); Mx88("BtoA", transformBtoA); // BOOTLOG88 (log only)
+#endif
 
     // Now, transform each cm's spheres and test them against each other's bounding bb
 
@@ -1998,6 +2043,7 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                 const auto& sphereB{ sphereBIdx < cdB.m_nNumSpheres ? cdB.m_pSpheres[sphereBIdx] : static_cast<const CColSphere&>(cdB.m_pDisks[sphereBIdx - cdB.m_nNumSpheres]) };
 
                 if (ProcessSphereSphere(sphereA, sphereB, sphereCPs[nNumSphereCPs], minTouchDist)) {
+                    PCM88_HIT("A.sph-B.sph", nNumSphereCPs, sphereAIdx, sphereBIdx, sphereA, sphereCPs[nNumSphereCPs]);
                     advanceColPointIdx = true;
                     // These tests are cheap, so continue processing
                 }
@@ -2010,6 +2056,7 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                 auto&       cp = sphereCPs[nNumSphereCPs];
 
                 if (ProcessSphereBox(sphereA, bb, cp, minTouchDist)) {
+                    PCM88_HIT("A.sph-B.box", nNumSphereCPs, sphereAIdx, boxIdx, sphereA, cp);
                     // Original: ProcessSphereBox itself sets all surface fields (A=sphere, B=box);
                     // the call-site assignments here in the original are redundant re-copies.
                     if (bReturnAllCollisions && sphereA.m_Surface.m_nPiece <= 2 && nNumSphereCPs < maxSphereCPs) { // Original: `v61 < 31` (must leave room for +1 sentinel)
@@ -2029,6 +2076,8 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                 auto& cp = sphereCPs[nNumSphereCPs];
 
                 if (ProcessSphereTriangle(sphereA, cdB.m_pVertices, cdB.m_pTriangles[triIdx], cdB.m_pTrianglePlanes[triIdx], cp, minTouchDist)) {
+                    PCM88_HIT("A.sph-B.tri", nNumSphereCPs, sphereAIdx, triIdx, sphereA, cp);
+                    PCM88_TRI(cmB, triIdx);
                     if (bReturnAllCollisions && sphereA.m_Surface.m_nPiece <= 2 && nNumSphereCPs < maxSphereCPs) { // Original: `v61 < 31` (must leave room for +1 sentinel)
                         advanceColPointIdx                    = false;
                         minTouchDist                          = 1e24f;
@@ -2053,8 +2102,10 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
         // 0x41996E
         // Transform all colpoints into world space (Originally not here)
         for (auto&& cp : std::span{ sphereCPs.data(), nNumSphereCPs }) {
+            PCM88_LOCAL(cp);
             cp.m_vecPoint  = TransformPointOG(transformB, cp.m_vecPoint);
             cp.m_vecNormal = TransformVectorOG(transformB, cp.m_vecNormal);
+            PCM88_W("B", cp);
         }
     }
 
@@ -2133,6 +2184,7 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
 
                         float minTouchDist{ 1e24f };
                         if (ProcessSphereSphere(sphereAinB, sphereB, cp, minTouchDist)) {
+                            PCM88_HIT("A.disk-B.sph", nNumSphereCPs, diskIdx, sphBIdx, sphereAinB, cp);
                             const auto cpInA{ TransformPointOG(transformBtoA, cp.m_vecPoint) };
                             const auto hitK = DiskHitK(cpInA, disk);
                             if (maxTouchDistances[diskIdx] <= hitK) { // Original: `!(hitK < max)`, NaN rejects
@@ -2152,6 +2204,7 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                         float       minTouchDist{ 1e24f };
 
                         if (ProcessSphereBox(sphereAinB, bb, cp, minTouchDist)) {
+                            PCM88_HIT("A.disk-B.box", nNumSphereCPs, diskIdx, boxIdx, sphereAinB, cp);
                             const auto cpInA     = TransformPointOG(transformBtoA, cp.m_vecPoint);
                             const auto normalInA = TransformVectorOG(transformBtoA, cp.m_vecNormal);
 
@@ -2197,6 +2250,8 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                     for (auto triIdx : std::span{ collTrisB, numCollTrisB }) {
                         triCP.m_fDepth = -1.0f; // 0x41931B - reset ONLY the depth sentinel; the rest accumulates
                         if (ProcessSphereTriangle(sphereAinB, cdB.m_pVertices, cdB.m_pTriangles[triIdx], cdB.m_pTrianglePlanes[triIdx], triCP, diskCPMaxDist)) {
+                            PCM88_HIT("A.disk-B.tri", nNumSphereCPs, diskIdx, triIdx, sphereAinB, triCP);
+                            PCM88_TRI(cmB, triIdx);
                             // Original: when the wheel rests on a roughly-horizontal face of an upright B (e.g. the roof
                             // of a car still on its wheels), override the contact normal with the triangle's PLANE normal
                             // before PDC. PDC's `|cpNormal * m_vThickness| < 0.77` test then classifies it as a wheel-tread
@@ -2240,8 +2295,10 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
             // transformed here. The original performs equivalent transforms inline
             // during the disk loop's emit handling.)
             for (auto& cp : std::span{ sphereCPs.data() + diskPhaseCPBegin, nNumSphereCPs - diskPhaseCPBegin }) {
+                PCM88_LOCAL(cp);
                 cp.m_vecPoint  = TransformPointOG(transformB, cp.m_vecPoint);
                 cp.m_vecNormal = TransformVectorOG(transformB, cp.m_vecNormal);
+                PCM88_W("B.disk", cp);
             }
         } else { // 0x4196B9
             for (auto lineIdx = 0u; lineIdx < cdA.m_nNumLines; lineIdx++) {
@@ -2350,6 +2407,8 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                                                       cdA.m_pTrianglePlanes[triIdx],
                                                       sphereCPs[nNumSphereCPs],
                                                       minTouchDist)) {
+                    PCM88_HIT("B.sph-A.tri", nNumSphereCPs, sphereIdx, triIdx, sphB[sphereIdx], sphereCPs[nNumSphereCPs]);
+                    PCM88_TRI(cmA, triIdx);
                     anyCollided = true;
                 }
             }
@@ -2378,6 +2437,7 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
                 const auto& bb{ cdA.m_pBoxes[boxIdx] };
                 auto&       cp = sphereCPs[nNumSphereCPs];
                 if (ProcessSphereBox(sphere, bb, cp, minTouchDist)) {
+                    PCM88_HIT("B.sph-A.box", nNumSphereCPs, sphereIdx, boxIdx, sphere, cp);
                     cp.m_nSurfaceTypeA = bb.m_Surface.m_nMaterial;
                     cp.m_nPieceTypeA   = bb.m_Surface.m_nPiece;
                     cp.m_nLightingA    = bb.m_Surface.m_nLighting;
@@ -2401,8 +2461,10 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
         // Transform added colpoints into world space
         if (numCPsPrev != nNumSphereCPs) {                                                            // If we've processed any items..
             for (auto& cp : std::span{ sphereCPs.data() + numCPsPrev, nNumSphereCPs - numCPsPrev }) { // Transform all newly added colpoints
+                PCM88_LOCAL(cp);
                 cp.m_vecPoint  = TransformPointOG(transformA, cp.m_vecPoint);
                 cp.m_vecNormal = TransformVectorOG(transformA, cp.m_vecNormal);
+                PCM88_W("A", cp);
 
                 // Original does a full 3-byte swap of {surface,piece,lighting} A<->B:
                 //   v175=*(u16*)&sA; v176=lA; *(u16*)&sA=*(u16*)&sB; lA=lB; *(u16*)&sB=v175; lB=v176;
@@ -2420,6 +2482,10 @@ int32 CCollision::ProcessColModels(const CMatrix& transformA, CColModel& cmA,
     if (pcm74) notsa::rr::BootLog74("C", "return %d sphereCPs", (int)nNumSphereCPs);
 #endif
 #undef PCM74_RET0
+#undef PCM88_HIT
+#undef PCM88_TRI
+#undef PCM88_LOCAL
+#undef PCM88_W
     return (int32)nNumSphereCPs;
 }
 

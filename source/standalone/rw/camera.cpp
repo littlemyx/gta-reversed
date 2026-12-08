@@ -371,6 +371,7 @@ RwFrustumTestResult RwCameraFrustumTestSphere(const RwCamera* camera, const RwSp
 
 #ifdef NOTSA_STATEHASH
 void (*g_nc68Hook)(const void* camera, float nearClip) = nullptr; // BOOTLOG68 (log only, pure reads): installed by statehash.cpp (this file stays PCH-less)
+void (*g_fc21Hook)(const void* camera, float farClip) = nullptr;  // BOOTLOG21 C rows (log only, pure reads): installed by statehash.cpp
 #endif
 // D: also refreshes zScale/zShift (librw) and marks the camera's frame dirty so the frustum is rebuilt on the next sync.
 RwCamera* RwCameraSetNearClipPlane(RwCamera* camera, RwReal nearClip) {
@@ -391,6 +392,11 @@ RwCamera* RwCameraSetFarClipPlane(RwCamera* camera, RwReal farClip) {
     if (!camera) {
         return nullptr;
     }
+#ifdef NOTSA_STATEHASH
+    if (g_fc21Hook) {
+        g_fc21Hook(camera, farClip);
+    }
+#endif
     camera->setFarPlane(farClip);
     CalcZShiftScale(camera);
     return camera;

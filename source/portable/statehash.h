@@ -103,6 +103,12 @@ void BootLog19Frame();
 void BootLog21Scan(const void* points2d, const void* frustumPoints);
 void BootLog21Sector(int sx, int sy);
 void BootLog21ScanEnd();
+//! BOOTLOG21 also (same file / window): L row before ScanWorld(ScanBigBuildingList) = ms_fFarClipPlane, camera farPlane, CTimeCycle::GetFarClip, ms_lowLodDistScale, frustum[0..4] world,
+//! the 5 lod-sector points; W row = the lod sectors ScanBigBuildingList is called with (raw, before its range check, visit order); C row = every RwCameraSetFarClipPlane
+//! (scene camera or not, value, timecycle far clip, callers).
+void BootLog21Lod(const void* points2d, const void* frustumPoints);
+void BootLog21LodSector(int sx, int sy);
+void BootLog21LodEnd();
 //! BOOTLOG22 (log only, off by default, pure reads in every argument). NOTSA_BOOTLOG_FX22=<file> (+ _REC=lo-hi, default 2-27; _NAME=<fx system name>, default cigarette_smoke):
 //! one F row per FxEmitter_c::CreateParticles call of that system, after the emission intensity update (count, visibility, rateMult, intensity, wind / rain gates, particles the loop creates).
 void BootLog22Fx(const void* emitter, const void* system, uint32_t nameKey, float curTime, float dt, float count, double visibility, double rateMult, float intensity, float camDist, float minWind, float maxWind, float minRain, float maxRain);

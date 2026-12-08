@@ -99,6 +99,7 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 #include "GameLogic.h"
 #include "Entity/Vehicle/Bike.h"
 extern void (*g_nc68Hook)(const void* camera, float nearClip); // BOOTLOG68: standalone/rw/camera.cpp
+extern void (*g_fc21Hook)(const void* camera, float farClip);  // BOOTLOG21 C rows: standalone/rw/camera.cpp
 namespace notsa::rr {
 uint32_t LoadLogFrameCounter() { return CTimer::GetFrameCounter(); }
 namespace {
@@ -2220,7 +2221,32 @@ static bool B21Win() {
     if (!B21File() || !g_recording) return false; const int r = LoadLogRecFrame(); return r >= lo && r <= hi;
 }
 static std::vector<std::pair<int, int>> g_b21sec; static bool g_b21scan = false;
+static std::vector<std::pair<int, int>> g_b21lod; static bool g_b21lodOn = false;
+static void B21Far(const void* cam, float farClip) { // C row: RwCameraSetFarClipPlane
+    if (!B21Win()) return; FILE* h = B21File();
+    char st[200]; Sh12Stack(st, sizeof st, 1);
+    std::fprintf(h, "C rec=%d fc=%u sceneCam=%d far=%s timecycleFar=%s callers=%s\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), cam == (const void*)Scene.m_pRwCamera ? 1 : 0,
+        BootLog13F(farClip), BootLog13F(CTimeCycle::GetFarClip()), st);
+    std::fflush(h);
+}
+void BootLog21Lod(const void* pts, const void* frustum) { // L row before ScanWorld(ScanBigBuildingList)
+    g_b21lodOn = false; if (!B21Win()) return;
+    const auto* p = static_cast<const CVector2D*>(pts); const auto* f = static_cast<const CVector*>(frustum); FILE* h = B21File();
+    std::fprintf(h, "L rec=%d fc=%u msFarClipPlane=%s camFarPlane=%s timecycleFar=%s lowLodDistScale=%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), BootLog13F(CRenderer::ms_fFarClipPlane),
+        BootLog13F(TheCamera.m_pRwCamera->farPlane), BootLog13F(CTimeCycle::GetFarClip()), BootLog13F(CRenderer::ms_lowLodDistScale));
+    for (int i = 0; i < 5; i++) std::fprintf(h, " world(frustum[%d])=%s,%s,%s", i, BootLog13F(f[i].x), BootLog13F(f[i].y), BootLog13F(f[i].z));
+    for (int i = 0; i < 5; i++) std::fprintf(h, " lodPt%d=%s,%s", i, BootLog13F(p[i].x), BootLog13F(p[i].y));
+    std::fprintf(h, "\n"); std::fflush(h); g_b21lod.clear(); g_b21lodOn = true;
+}
+void BootLog21LodSector(int sx, int sy) { if (g_b21lodOn) g_b21lod.emplace_back(sx, sy); }
+void BootLog21LodEnd() { // W row: lod sectors ScanBigBuildingList was called with (raw, before its range check), visit order
+    if (!g_b21lodOn) return; g_b21lodOn = false; FILE* h = B21File(); if (!h) return;
+    std::fprintf(h, "W rec=%d fc=%u lodSectors=%d list:", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)g_b21lod.size());
+    for (const auto& s : g_b21lod) std::fprintf(h, " %d,%d", s.first, s.second);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 void BootLog21Scan(const void* pts, const void* frustum) {
+    if (!g_fc21Hook && B21File()) g_fc21Hook = &B21Far; // install the RwCameraSetFarClipPlane hook once the log is on
     g_b21scan = false; if (!B21Win()) return;
     const auto* p = static_cast<const CVector2D*>(pts); const auto* f = static_cast<const CVector*>(frustum); FILE* h = B21File();
     const auto cp = TheCamera.GetPosition(); const auto fw = TheCamera.m_mCameraMatrix.GetForward(); const auto* cam = TheCamera.m_pRwCamera;

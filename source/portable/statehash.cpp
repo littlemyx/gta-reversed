@@ -3423,6 +3423,47 @@ void BootLog92(const float* o, const float* t, const char* flags, int sox, int s
         sox, soy, stx, sty, flags, result ? 1 : 0);
     char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
 }
+// BOOTLOG95 (log only, off by default). See statehash.h.
+static FILE* Wnt95File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WNT95", f, init); }
+bool Wnt95Want() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_recording && Wnt95File() && Boot34In("NOTSA_BOOTLOG_WNT95_REC", "0-0", ranges, init);
+}
+void BootLog95(const CWanted* w, int entered, int countryside, int noDecay, int chaosBefore, unsigned lastBefore, int wantedBefore) {
+    FILE* f = Wnt95File(); if (!f || !w) return;
+    const CVector pc = FindPlayerCoors();
+    CVehicle* pv = FindPlayerVehicle();
+    const auto dist = [&](const CVector& a) { const float dx = pc.x - a.x, dy = pc.y - a.y, dz = pc.z - a.z; return (float)std::sqrt(((x87d)dz * dz + (x87d)dy * dy) + (x87d)dx * dx); };
+    int presence = 0;
+    char rows[4096]; int n = 0; rows[0] = 0;
+    auto pedPool = GetPedPool();
+    for (auto i = pedPool->GetSize(); i; i--) {
+        CPed* p = pedPool->GetAt(i - 1); if (!p) continue;
+        const float d = dist(p->GetPosition());
+        const bool cop = p->m_nPedType == PED_TYPE_COP, alive = p->IsAlive(), counted = cop && alive && d < 18.0f;
+        if (counted) presence++;
+        if ((cop || d < 25.0f) && n < (int)sizeof rows - 200)
+            n += std::snprintf(rows + n, sizeof rows - n, "P slot=%d model=%d pedType=%d alive=%d dist=%08x/%.9g counted=%d\n", (int)(i - 1), (int)p->m_nModelIndex, (int)p->m_nPedType, alive ? 1 : 0, std::bit_cast<uint32_t>(d), (double)d, counted ? 1 : 0);
+    }
+    auto vehPool = GetVehiclePool();
+    for (auto i = vehPool->GetSize(); i; i--) {
+        CVehicle* v = vehPool->GetAt(i - 1); if (!v) continue;
+        const float d = dist(v->GetPosition());
+        const bool law = v->vehicleFlags.bIsLawEnforcer || v->m_nModelIndex == MODEL_POLMAV;
+        const int st = (int)v->GetStatus();
+        const bool counted = law && v != pv && st != STATUS_ABANDONED && st != STATUS_WRECKED && d < 18.0f;
+        if (counted) presence++;
+        if ((law || d < 25.0f) && n < (int)sizeof rows - 200)
+            n += std::snprintf(rows + n, sizeof rows - n, "V slot=%d model=%d law=%d status=%d player=%d dist=%08x/%.9g counted=%d\n", (int)(i - 1), (int)v->m_nModelIndex, v->vehicleFlags.bIsLawEnforcer ? 1 : 0, st, v == pv ? 1 : 0, std::bit_cast<uint32_t>(d), (double)d, counted ? 1 : 0);
+    }
+    std::fprintf(f, "W rec=%d fc=%u timeInMS=%u rc=%llu entered=%d last=%u>%u wanted=%d>%d chaos=%d>%d region=%d countryside=%d canSeeOut=%d area=%d pveh=%d",
+        LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), entered, lastBefore, (unsigned)w->m_LastTimeWantedDecreased,
+        wantedBefore, (int)w->m_WantedLevel, chaosBefore, (int)w->m_ChaosLevel, (int)CWeather::WeatherRegion, countryside, CGame::CanSeeOutSideFromCurrArea() ? 1 : 0, (int)CGame::currArea, pv ? (int)pv->m_nModelIndex : -1);
+    if (pv) std::fprintf(f, "(law=%d heli=%d plane=%d)", pv->IsLawEnforcementVehicle() ? 1 : 0, pv->IsSubHeli() ? 1 : 0, pv->IsSubPlane() ? 1 : 0);
+    std::fprintf(f, " noDecay=%d presence=%d pc=%08x,%08x,%08x/%.9g,%.9g,%.9g\n%s", noDecay, presence,
+        std::bit_cast<uint32_t>(pc.x), std::bit_cast<uint32_t>(pc.y), std::bit_cast<uint32_t>(pc.z), (double)pc.x, (double)pc.y, (double)pc.z, rows);
+    std::fflush(f);
+}
 // BOOTLOG78 (log only, off by default). See statehash.h.
 static FILE* Ik78File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IKT78", f, init); }
 static const CPed* g_ik78Ped = nullptr;

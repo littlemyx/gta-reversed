@@ -644,6 +644,10 @@ void CWanted::RemoveExcessPursuitCops() {
 
 // 0x562C90
 void CWanted::Update() {
+#ifdef NOTSA_STATEHASH
+    const int32 chaos95 = m_ChaosLevel; const uint32 last95 = m_LastTimeWantedDecreased; const int wanted95 = (int)m_WantedLevel; // BOOTLOG95 (log only)
+    if (notsa::rr::Wnt95Want() && !(CTimer::GetTimeInMS() - m_LastTimeWantedDecreased > 1000)) notsa::rr::BootLog95(this, 0, -1, -1, chaos95, last95, wanted95);
+#endif
     if (m_WantedLevel < eWantedLevel::WANTED_LEVEL_5) {
         if (m_TimeCounting) {
             // NOTE: exe converts the uint32 via `fild` + (+2^32 if negative)
@@ -702,6 +706,9 @@ void CWanted::Update() {
                 CGameLogic::SetPlayerWantedLevelForForbiddenTerritories(true);
             }
         }
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::Wnt95Want()) notsa::rr::BootLog95(this, 1, inCountryside, noDecay, chaos95, last95, wanted95); // BOOTLOG95 (log only)
+#endif
 
         UpdateCrimesQ();
 

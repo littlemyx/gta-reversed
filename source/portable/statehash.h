@@ -22,6 +22,7 @@
 
 class CBike; class CObject; // BOOTLOG13
 class CEntity; class CColPoint; class CVector; class CPed;
+class CWanted; // BOOTLOG95
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
 bool Active();
@@ -335,6 +336,14 @@ struct Los92Busy { Los92Busy(); ~Los92Busy(); };
 void BootLog92(const float* origin, const float* target, const char* flags, int sox, int soy, int stx, int sty, bool result);
 // BOOTLOG93 (log only, off by default): NOTSA_BOOTLOG_NAN93=<file> (+_REC=lo-hi[,..], default 0-999999) = at the start of every OnFrame, an N row for each ped / vehicle /
 // object whose non-finite bits changed (1 pos, 2 matrix, 4 move speed, 8 turn speed): kind=slot, model, bits old>new, pos, right / fwd / up, move, turn (hex/decimal).
+// BOOTLOG95 (log only, off by default): NOTSA_BOOTLOG_WNT95=<file> (+_REC=lo-hi[,..], default 0-0) = per CWanted::Update a W row: entered (1 = the 1000 ms decay
+// branch ran; 0 = the row is taken at the top of Update and the branch is skipped), m_LastTimeWantedDecreased / wanted level / chaos before>after, CWeather::WeatherRegion,
+// countryside, CGame::CanSeeOutSideFromCurrArea / currArea, the player vehicle (model, law / heli / plane), noDecay, the player coords (FindPlayerCoors, hex/decimal)
+// and presence = the WorkOutPolicePresence(coords, 18) count recomputed by the log (also when noDecay skips the game's call); then a P row per ped of type COP or
+// within 25 m (pool slot, model, pedType, alive, distance hex/decimal, counted) and a V row per vehicle that is a law enforcer / POLMAV or within 25 m (slot, model,
+// bIsLawEnforcer, status, isPlayerVehicle, distance, counted). Distance as the exe: sqrt((dz^2 + dy^2) + dx^2) in x87 double.
+bool Wnt95Want();
+void BootLog95(const CWanted* w, int entered, int countryside, int noDecay, int chaosBefore, unsigned lastBefore, int wantedBefore);
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the
 // CWorld::GetIsLineOfSightClear of LookForChatPartners between ped A and candidate B: H row (origin, target), one row per entity of the visited sector lists (skip reason scan / nocol / ignore / cam,
 // or the CCollision::TestLineOfSight result hit / miss with type, pool slot, model, pos, right / fwd / up, usesCollision, col model sphere / box / tri counts and bbox) and, for a hit, an X row with

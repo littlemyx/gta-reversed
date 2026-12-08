@@ -20,7 +20,7 @@ CTaskSimpleIKPointArm::CTaskSimpleIKPointArm(const char* purpose, eIKArm arm, CE
     CTaskSimpleIKChain{
         purpose,
         IKArmToBoneTag(arm),
-        CVector{ 0.f, 0.05f, 0.f },
+        CVector{ 0.05f, 0.f, 0.f }, // 0x63419F..0x6341C5: 0.05f goes to +0x1C (x), zero to +0x20 / +0x24
         BONE_ROOT,
         targetEntity,
         offsetBoneTag,

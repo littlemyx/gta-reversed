@@ -319,6 +319,14 @@ bool Ik78Want(const CPed* ped);
 void BootLog78(const CPed* ped, const char* tag, const char* fmt, ...); // event row (callers appended); "P" rows get no callers
 struct Ik78Scope { const CPed* prev; explicit Ik78Scope(const CPed* p); ~Ik78Scope(); };
 const CPed* Ik78Ped();
+// BOOTLOG92 (log only, off by default): NOTSA_BOOTLOG_LOS92=<file> (+_REC=lo-hi[,..], default 0-0; _SLOTS=lo[-hi] ped pool slots, default 27) = one L row per
+// CWorld::GetIsLineOfSightClear made while CPed::ProcessControl / CPedIntelligence::Process of a ped in _SLOTS runs, or with a NaN coordinate (any ped, ped=-1 outside a
+// ped scope): ped slot, origin / target (hex/decimal), their sectors, the flags (buildings vehicles peds objects dummies seeThrough cameraIgnore), the result, callers.
+// The logged call re-enters GetIsLineOfSightClear once with the same arguments (Los92Busy blocks the nesting); the result is the inner call's.
+struct Los92Scope { const CPed* prev; explicit Los92Scope(const CPed* p); ~Los92Scope(); };
+bool Los92Want(const float* origin, const float* target);
+struct Los92Busy { Los92Busy(); ~Los92Busy(); };
+void BootLog92(const float* origin, const float* target, const char* flags, int sox, int soy, int stx, int sty, bool result);
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the
 // CWorld::GetIsLineOfSightClear of LookForChatPartners between ped A and candidate B: H row (origin, target), one row per entity of the visited sector lists (skip reason scan / nocol / ignore / cam,
 // or the CCollision::TestLineOfSight result hit / miss with type, pool slot, model, pos, right / fwd / up, usesCollision, col model sphere / box / tri counts and bbox) and, for a hit, an X row with

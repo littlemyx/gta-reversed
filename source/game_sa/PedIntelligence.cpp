@@ -991,6 +991,7 @@ void CPedIntelligence::ProcessFirst() {
 void CPedIntelligence::Process() {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPedIntelligence::Process", m_pPed); // BOOTLOG45 (log only)
+    const notsa::rr::Los92Scope los92(m_pPed); // BOOTLOG92 (log only)
 #endif
     g_LoadMonitor.StartTimer(eLoadType::PED_AI);
 

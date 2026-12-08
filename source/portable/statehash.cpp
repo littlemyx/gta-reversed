@@ -3387,6 +3387,33 @@ void BootLog81(const CPed* p, const char* tag, const char* fmt, ...) {
     if (tag[0] == 'A' || tag[0] == 'T') { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG92 (log only, off by default). See statehash.h.
+static FILE* Los92File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS92", f, init); }
+static const CPed* g_los92Ped = nullptr;
+static int g_los92Busy = 0;
+Los92Scope::Los92Scope(const CPed* p) : prev(g_los92Ped) { g_los92Ped = p; }
+Los92Scope::~Los92Scope() { g_los92Ped = prev; }
+Los92Busy::Los92Busy() { g_los92Busy++; }
+Los92Busy::~Los92Busy() { g_los92Busy--; }
+static int Los92PedSlot() { return g_los92Ped ? Ch69Slot(g_los92Ped) : -1; }
+bool Los92Want(const float* o, const float* t) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const std::pair<int, int> slots = [] { const char* e = std::getenv("NOTSA_BOOTLOG_LOS92_SLOTS"); int lo = 27, hi = 27; if (e && *e) { lo = hi = std::atoi(e); if (const char* d = std::strchr(e, '-')) hi = std::atoi(d + 1); } return std::make_pair(lo, hi); }();
+    if (g_los92Busy || !g_recording || !Los92File() || !Boot34In("NOTSA_BOOTLOG_LOS92_REC", "0-0", ranges, init)) return false;
+    for (int i = 0; i < 3; i++) if (std::isnan(o[i]) || std::isnan(t[i])) return true;
+    const int s = Los92PedSlot();
+    return s >= 0 && s >= slots.first && s <= slots.second;
+}
+void BootLog92(const float* o, const float* t, const char* flags, int sox, int soy, int stx, int sty, bool result) {
+    FILE* f = Los92File(); if (!f) return;
+    std::fprintf(f, "L rec=%d fc=%u rc=%llu ped=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), Los92PedSlot());
+    if (g_los92Ped) std::fprintf(f, " model=%d", (int)g_los92Ped->m_nModelIndex);
+    std::fprintf(f, " from=%08x,%08x,%08x/%.9g,%.9g,%.9g to=%08x,%08x,%08x/%.9g,%.9g,%.9g sec=%d,%d>%d,%d flags=%s res=%d",
+        std::bit_cast<uint32_t>(o[0]), std::bit_cast<uint32_t>(o[1]), std::bit_cast<uint32_t>(o[2]), (double)o[0], (double)o[1], (double)o[2],
+        std::bit_cast<uint32_t>(t[0]), std::bit_cast<uint32_t>(t[1]), std::bit_cast<uint32_t>(t[2]), (double)t[0], (double)t[1], (double)t[2],
+        sox, soy, stx, sty, flags, result ? 1 : 0);
+    char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
 // BOOTLOG78 (log only, off by default). See statehash.h.
 static FILE* Ik78File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IKT78", f, init); }
 static const CPed* g_ik78Ped = nullptr;

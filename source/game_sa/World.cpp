@@ -2994,6 +2994,21 @@ void CWorld::ClearExcitingStuffFromArea(const CVector& point, float radius, uint
 
 // 0x56A490
 bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target, bool buildings, bool vehicles, bool peds, bool objects, bool dummies, bool doSeeThroughCheck, bool doCameraIgnoreCheck) {
+#ifdef NOTSA_STATEHASH
+    { // BOOTLOG92 (log only): the same call once more, nesting blocked, then the row
+        const float o92[3]{ origin.x, origin.y, origin.z }, t92[3]{ target.x, target.y, target.z };
+        if (notsa::rr::Los92Want(o92, t92)) {
+            bool r92;
+            {
+                const notsa::rr::Los92Busy busy92;
+                r92 = GetIsLineOfSightClear(origin, target, buildings, vehicles, peds, objects, dummies, doSeeThroughCheck, doCameraIgnoreCheck);
+            }
+            const char fl92[8]{ buildings ? 'b' : '-', vehicles ? 'v' : '-', peds ? 'p' : '-', objects ? 'o' : '-', dummies ? 'd' : '-', doSeeThroughCheck ? 's' : '-', doCameraIgnoreCheck ? 'c' : '-', 0 };
+            notsa::rr::BootLog92(o92, t92, fl92, GetSectorX(origin.x), GetSectorY(origin.y), GetSectorX(target.x), GetSectorY(target.y), r92);
+            return r92;
+        }
+    }
+#endif
     const int32 originSectorX = GetSectorX(origin.x);
     const int32 originSectorY = GetSectorY(origin.y);
     const int32 targetSectorX = GetSectorX(target.x);

@@ -53,6 +53,9 @@
 #include "Tasks/TaskComplexSequence.h"
 #include "Tasks/TaskTypes/TaskSimpleCarDrive.h"
 #include "Tasks/TaskTypes/TaskComplexLeaveAnyCar.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CGroupEventHandler::InjectHooks() {
     RH_ScopedClass(CGroupEventHandler);
@@ -189,6 +192,14 @@ CTaskAllocator* CGroupEventHandler::ComputeResponseShotFired(const CEventGunShot
 
 // 0x5FB390
 CTaskAllocator* CGroupEventHandler::ComputeResponseSexyPed(const CEventSexyPed& e, CPedGroup* pg, CPed* originator) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Grp75Want()) { // BOOTLOG75 (log only, pure reads)
+        CPed* const sp = e.m_SexyPed;
+        notsa::rr::BootLog75("S", "group=%d ComputeResponseSexyPed sexyPed=%d:%d originator=%d isMember=%d inPlayersGroup=%d taskId=%d", CPedGroups::GetGroupId(pg),
+            sp ? (int)GetPedPool()->GetIndex(sp) : -1, sp ? (int)sp->m_nModelIndex : -1, originator ? (int)GetPedPool()->GetIndex(originator) : -1,
+            sp ? (int)pg->GetMembership().IsMember(sp) : -1, sp ? (int)IsPedInPlayersGroup(pg, sp) : -1, (int)e.m_TaskId);
+    }
+#endif
     if (!e.m_SexyPed) {
         return nullptr;
     }

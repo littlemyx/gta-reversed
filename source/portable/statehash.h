@@ -239,6 +239,11 @@ void BootLog61Frame();
 // player vehicle speed, very busy, LA riots, scanner candidate count, exit stage; C per non-null scanner candidate: slot, surface, active task, partner chat / couple tasks,
 // chat events, WillChat, distSq, both dot products, the stage the checks stop at (toLos = only the LOS test is left); E = the chat events are added, so the LOS was clear).
 // Each row: tag rec fc timeInMS rc slot model, then the fields. Ch69Want gates by ped; Ch69Slot gives a ped pool index.
+// BOOTLOG73 (log only, off by default): NOTSA_BOOTLOG_FXF73=<file> (+_REC=lo-hi[,..], default 0-0; _NAME=fx system name, default cigarette_smoke, * = any) = F row per
+// FxSystem_c::IsVisible with a bounding sphere: system, world sphere centre / radius, planes passed before / after, FxFrustumInfo sphere, the 4 planes (normal, d), the sphere test and each
+// plane's distance (the IsCollision x87 order, double) and test (1 = dist > radius rejects) in the IsCollision visiting order, final result; floats as hex/decimal.
+// Fxf73File returns the file when this row is wanted.
+FILE* Fxf73File(const char* name);
 // BOOTLOG71 (log only, off by default): NOTSA_BOOTLOG_GF71=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 6, -1 = every ped) = rows of
 // CTaskComplexGangFollower::ControlSubTask (G entry: sub task type, leader; V before the IsVisible test: rwObject, m_bIsVisible, GetIsOnScreen, g_ikChainMan.IsLooking) and
 // CTaskComplexBeInGroup (B ControlSubTask / CreateFirstSubTask / CreateNextSubTask entry with the sub task; M MonitorMainGroupTask entry: the group main task, stored main task / id;

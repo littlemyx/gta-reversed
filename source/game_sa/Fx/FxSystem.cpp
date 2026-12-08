@@ -438,7 +438,41 @@ bool FxSystem_c::IsVisible() const {
     if (GetBoundingSphereWld(&sphere)) {
         FxFrustumInfo_c* info = g_fxMan.GetFrustumInfo();
 #ifdef NOTSA_STATEHASH
+        const int fxf73Before = (int)sphere.m_nNumPlanesPassed;
         const bool visLog = info->IsCollision(sphere);
+        { // BOOTLOG73 (log only): the IsCollision inputs and every test, hex
+            const uint32_t key = m_SystemBP ? m_SystemBP->GetNameKey() : 0u;
+            const auto it = notsa::rr::FxNameMap().find(key);
+            if (FILE* h = notsa::rr::Fxf73File(it != notsa::rr::FxNameMap().end() ? it->second.c_str() : nullptr)) {
+                const auto F = [h](const char* n, float v) { std::fprintf(h, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(v), (double)v); };
+                const auto D = [h](const char* n, double v) { std::fprintf(h, " %s=%016llx/%.17g", n, (unsigned long long)std::bit_cast<uint64_t>(v), v); };
+                const auto V = [h](const char* n, const CVector& v) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(v.x), std::bit_cast<uint32_t>(v.y), std::bit_cast<uint32_t>(v.z), (double)v.x, (double)v.y, (double)v.z); };
+                std::fprintf(h, "F rec=%d fc=%u sys=%p key=%08x", notsa::rr::LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (const void*)this, key);
+                V("centre", sphere.m_vecCenter); F("radius", sphere.m_fRadius);
+                std::fprintf(h, " passedBefore=%d passedAfter=%d", fxf73Before, (int)sphere.m_nNumPlanesPassed);
+                const auto& fs = info->m_Sphere;
+                V("frustCentre", fs.m_vecCenter); F("frustRadius", fs.m_fRadius);
+                for (int i = 0; i < 4; i++) {
+                    char n[8]; std::snprintf(n, sizeof n, "n%d", i); V(n, *(const CVector*)&info->m_Planes[i].normal); std::snprintf(n, sizeof n, "d%d", i); F(n, info->m_Planes[i].distance);
+                }
+                const x87d dx = (x87d)sphere.m_vecCenter.x - (x87d)fs.m_vecCenter.x, dy = (x87d)sphere.m_vecCenter.y - (x87d)fs.m_vecCenter.y, dz = (x87d)sphere.m_vecCenter.z - (x87d)fs.m_vecCenter.z;
+                const x87d r = (x87d)fs.m_fRadius + (x87d)sphere.m_fRadius;
+                const bool sphOk = r * r > dz * dz + dy * dy + dx * dx;
+                std::fprintf(h, " sphereTest=%d", sphOk ? 1 : 0); D("rr", (double)(r * r)); D("dd", (double)(dz * dz + dy * dy + dx * dx));
+                if (sphOk) {
+                    auto idx = (uint32)fxf73Before;
+                    for (int i = 0; i < 4; i++, idx++) {
+                        const auto& p = info->m_Planes[idx & 3];
+                        const x87d dist = (x87d)p.normal.y * (x87d)sphere.m_vecCenter.y + (x87d)p.normal.x * (x87d)sphere.m_vecCenter.x + (x87d)p.normal.z * (x87d)sphere.m_vecCenter.z - (x87d)p.distance;
+                        const bool rej = dist > (double)sphere.m_fRadius;
+                        char n[12]; std::snprintf(n, sizeof n, "dist%u", idx & 3); D(n, (double)dist);
+                        std::fprintf(h, " rej%u=%d", idx & 3, rej ? 1 : 0);
+                        if (rej) break;
+                    }
+                }
+                std::fprintf(h, " result=%d\n", visLog ? 1 : 0); std::fflush(h);
+            }
+        }
         if (FILE* lf = notsa::rr::FrustLog()) { // SH7 NOTSA_SH_FRUSTLOG I row (log only)
             const uint32_t key = m_SystemBP ? m_SystemBP->GetNameKey() : 0u;
             const auto it = notsa::rr::FxNameMap().find(key);

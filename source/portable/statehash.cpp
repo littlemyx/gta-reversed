@@ -3201,6 +3201,15 @@ void BootLog67Sv(const char* which, const CVector& pos, float r, float nearZ, fl
     for (int i = 0; i < 4; i++) { char k[4] = { 'n', char('0' + i), 0 }; Boot30V(f, k, n[i]); }
     std::fprintf(f, " tests=%d%d%d%d%d%d callers=%s\n", t[0], t[1], t[2], t[3], t[4], t[5], st); std::fflush(f);
 }
+// BOOTLOG73 (log only, off by default). See statehash.h.
+FILE* Fxf73File(const char* name) {
+    static FILE* f = nullptr; static bool fi = false;
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const std::string want = [] { const char* e = std::getenv("NOTSA_BOOTLOG_FXF73_NAME"); return std::string(e && *e ? e : "cigarette_smoke"); }();
+    if (!g_recording || !Boot8File("NOTSA_BOOTLOG_FXF73", f, fi) || !Boot34In("NOTSA_BOOTLOG_FXF73_REC", "0-0", ranges, init)) return nullptr;
+    if (want != "*" && (!name || want != name)) return nullptr;
+    return f;
+}
 // BOOTLOG71 (log only, off by default). See statehash.h.
 static FILE* Gf71File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GF71", f, init); }
 bool Gf71Want(const CPed* p) {

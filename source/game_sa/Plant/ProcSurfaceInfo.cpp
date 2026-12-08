@@ -3,6 +3,9 @@
 #include "ProcSurfaceInfo.h"
 #include "ProcObjectMan.h"
 #include "PlantLocTri.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void ProcSurfaceInfo_c::InjectHooks() {
     RH_ScopedClass(ProcSurfaceInfo_c);
@@ -59,6 +62,12 @@ void ProcSurfaceInfo_c::Exit() {
     for (auto it = m_Objects.GetHead(); it;) {
         auto* next = m_Objects.GetNext(it);
 
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::Mr79Want(it->m_Obj->m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
+            const auto& p = it->m_Obj->GetPosition();
+            notsa::rr::BootLog79(it->m_Obj->m_nModelIndex, "K", "via=exit ent=%p pos=%.3f,%.3f,%.3f rw=%d", (const void*)it->m_Obj, p.x, p.y, p.z, it->m_Obj->GetRwObject() ? 1 : 0);
+        }
+#endif
         m_Objects.RemoveItem(it);
         g_procObjMan.m_ObjectsList.AddItem(it);
         it->m_Obj->DeleteRwObject();
@@ -162,6 +171,12 @@ ProcObjectListItem* ProcSurfaceInfo_c::AddObject(CVector pos, CVector normal, tC
             head->m_Obj->UpdateRwFrame();
         }
     }
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Mr79Want(m_ModelIndex)) { // BOOTLOG79 (log only, pure reads)
+        const auto& p = head->m_Obj->GetPosition();
+        notsa::rr::BootLog79(m_ModelIndex, "O", "ent=%p kind=%s pos=%.3f,%.3f,%.3f rw=%d", (const void*)head->m_Obj, isBuilding ? "bld" : "obj", p.x, p.y, p.z, head->m_Obj->GetRwObject() ? 1 : 0);
+    }
+#endif
     return head;
 }
 

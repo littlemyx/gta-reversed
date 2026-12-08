@@ -473,6 +473,7 @@ bool CStreaming::ConvertBufferToObject(uint8* fileBuffer, int32 modelId) {
     if (modelId < 11339) notsa::rr::BootLogLs2('V', modelId, 0);
     notsa::rr::BootLogMod('V', modelId, 0);
     notsa::rr::BootLog11Conv(modelId, "ConvertBufferToObject"); // BOOTLOG13
+    if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "V", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
     NOTSA_LOADLOG("CONVERT id=%d size=%u", modelId, (unsigned)GetInfo(modelId).GetCdSize());
     CStreamingInfo* pStartLoadedListStreamingInfo = ms_startLoadedList; // todo: useless var?
@@ -1165,7 +1166,7 @@ void CStreaming::LoadCdDirectory(const char* filename, StreamingImgID img) {
     // Read and check IMG file version
     {
         char version[4];
-        CFileMgr::Read(imgFile, &version, 4u);    // �VER2� for SA
+        CFileMgr::Read(imgFile, &version, 4u);    // ï¿½VER2ï¿½ for SA
         assert((std::string_view{version, 4u} == "VER2")); // NOTSA
     }
 
@@ -1498,6 +1499,7 @@ void CStreaming::RequestModel(int32 modelId, int32 streamingFlags) {
     if (modelId >= 11339) notsa::rr::BootLogStream(modelId, streamingFlags);
     if (modelId < 11339) notsa::rr::BootLogLs2('Q', modelId, streamingFlags);
     notsa::rr::BootLogMod('Q', modelId, streamingFlags);
+    if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "Q", "flags=%d state=%d", streamingFlags, (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
     CStreamingInfo& info = GetInfo(modelId);
     if (SH12_ON()) { char nm[96], stk[200]; notsa::rr::Sh12Name(modelId, nm, sizeof nm); notsa::rr::Sh12Stack(stk, sizeof stk, 0); SH12_ROW("Q id=%d %s img=%d cdpos=%u size=%u flags=%#x state=%d caller=%s", modelId, nm, (int)info.m_ImgID, (unsigned)info.GetCdPosn().Offset, (unsigned)info.GetCdSize(), streamingFlags, (int)info.m_LoadState, stk); }
@@ -2403,9 +2405,23 @@ void CStreaming::RemoveInappropriatePedModels() {
 // 0x40CFD0
 // The name is misleading: It just removes the first model with no references.
 bool CStreaming::RemoveLeastUsedModel(int32 streamingFlags) {
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG79 L row (log only, pure reads): every visited element from the end of the loaded list; written when the call returns
+    struct Mr79RluRow { bool on; std::string s; ~Mr79RluRow() { if (on) notsa::rr::BootLog79(-1, "L", "%s", s.c_str()); } } mr79{ notsa::rr::Mr79Rlu(), {} };
+    if (mr79.on) { char b[48]; std::snprintf(b, sizeof(b), "arg=%d list=", streamingFlags); mr79.s = b; }
+#endif
     auto streamingInfo = ms_pEndLoadedList->GetPrev();
     for (; streamingInfo != ms_startLoadedList; streamingInfo = streamingInfo->GetPrev()) {
         const auto modelId = GetModelFromInfo(streamingInfo);
+#ifdef NOTSA_STATEHASH
+        if (mr79.on) {
+            int refs = -1; const auto type = GetModelType(modelId);
+            if (type == eModelType::DFF) refs = CModelInfo::GetModelInfo(modelId) ? CModelInfo::GetModelInfo(modelId)->m_nRefCount : -2;
+            else if (type == eModelType::TXD) refs = CTxdStore::GetNumRefs(ModelIdToTXD(modelId));
+            else if (type == eModelType::IFP) refs = CAnimManager::GetNumRefsToAnimBlock(ModelIdToIFP(modelId));
+            char b[48]; std::snprintf(b, sizeof(b), "%d:%d:%d:%d,", modelId, (int)streamingInfo->GetFlags(), (int)type, refs); mr79.s += b;
+        }
+#endif
         if (!streamingInfo->AreAnyFlagsSetOutOf(streamingFlags)) {
             switch (GetModelType(modelId)) {
             case eModelType::DFF: {
@@ -2524,6 +2540,7 @@ void CStreaming::RemoveModel(int32 modelId) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogMod('X', modelId, 0);
     notsa::rr::BootLog11Remove(modelId);
+    if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "X", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
     if (streamingInfo.m_LoadState == LOADSTATE_NOT_LOADED)

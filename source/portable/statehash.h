@@ -278,6 +278,15 @@ void BootLog77(const CPed* ped, const char* tag, const char* fmt, ...);
 // (priority, event type, result); B manager ProcessPed returning true because it is aborting; X CTaskSimpleIKChain::ProcessPed returning true (why=tgtgone / create / expired, task type,
 // slot); D ~CTaskSimpleIKChain (task type, chain); F failed IKChain_c::Init (needsKf, isUpdating, rendered, zeroT) or AddIKChain without a free chain. Event rows end with callers
 // (offsets from StableId). Ik78Ped is the ped of the IK manager call in progress (for rows that do not know it).
+// BOOTLOG79 (log only, off by default): NOTSA_BOOTLOG_MR79=<file> (+_REC=lo-hi[,..], default 0-0; _MODELS=a,b,.. default 865,866; _RLU=lo-hi[,..] recorded frames of the
+// RemoveLeastUsedModel rows, default 0-0) = rows of those models: R CBaseModelInfo::AddRef / RemoveRef (op, m_nRefCount after), Q RequestModel (flags), V ConvertBufferToObject,
+// X RemoveModel (load state before), O a proc object created (ProcSurfaceInfo_c::AddObject: entity, pos, bld/obj) and K one removed (ProcessTriangleRemoved / Exit); and in the _RLU
+// frames one L row per CStreaming::RemoveLeastUsedModel call: the flags argument, then every visited loaded-list element from the end (id:streaming flags:type:refs) up to the one removed.
+// Rows: tag rec fc timeInMS rc model, the fields, callers (offsets from StableId; not on L rows).
+bool Mr79Want(int modelId);
+int Mr79IdOf(const void* modelInfo); // the wanted model id of this CBaseModelInfo, else -1
+void BootLog79(int modelId, const char* tag, const char* fmt, ...);
+bool Mr79Rlu();
 bool Ik78Want(const CPed* ped);
 void BootLog78(const CPed* ped, const char* tag, const char* fmt, ...); // event row (callers appended); "P" rows get no callers
 struct Ik78Scope { const CPed* prev; explicit Ik78Scope(const CPed* p); ~Ik78Scope(); };

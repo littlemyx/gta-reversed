@@ -3292,6 +3292,38 @@ void BootLog77(const CPed* p, const char* tag, const char* fmt, ...) {
     va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG79 (log only, off by default). See statehash.h.
+static FILE* Mr79File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MR79", f, init); }
+static const std::vector<int>& Mr79Models() {
+    static const std::vector<int> v = [] { std::vector<int> r; const char* e = std::getenv("NOTSA_BOOTLOG_MR79_MODELS"); std::string s = e && *e ? e : "865,866"; size_t b = 0;
+        while (b <= s.size()) { size_t c = s.find(',', b); if (c == std::string::npos) c = s.size(); if (c > b) r.push_back(std::atoi(s.substr(b, c - b).c_str())); b = c + 1; } return r; }();
+    return v;
+}
+static bool Mr79On() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_recording && Mr79File() && Boot34In("NOTSA_BOOTLOG_MR79_REC", "0-0", ranges, init);
+}
+bool Mr79Want(int id) {
+    if (!Mr79On()) return false;
+    for (const int m : Mr79Models()) if (m == id) return true;
+    return false;
+}
+int Mr79IdOf(const void* mi) {
+    if (!mi || !Mr79On()) return -1;
+    for (const int m : Mr79Models()) if ((const void*)CModelInfo::GetModelInfo(m) == mi) return m;
+    return -1;
+}
+bool Mr79Rlu() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_recording && Mr79File() && Boot34In("NOTSA_BOOTLOG_MR79_RLU", "0-0", ranges, init);
+}
+void BootLog79(int id, const char* tag, const char* fmt, ...) {
+    FILE* f = Mr79File(); if (!f) return;
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u rc=%llu model=%d ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), id);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    if (std::strcmp(tag, "L") != 0) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG78 (log only, off by default). See statehash.h.
 static FILE* Ik78File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IKT78", f, init); }
 static const CPed* g_ik78Ped = nullptr;

@@ -2,6 +2,9 @@
 
 #include "ProcObjectMan.h"
 #include "PlantLocTri.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 using EntityItem_c = void*;
 
@@ -133,6 +136,12 @@ void ProcObjectMan_c::ProcessTriangleRemoved(CPlantLocTri* triangle) {
                     CObject::nNoTempObjects--;
                 }
 
+#ifdef NOTSA_STATEHASH
+                if (notsa::rr::Mr79Want(obj.m_Obj->m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
+                    const auto& p = obj.m_Obj->GetPosition();
+                    notsa::rr::BootLog79(obj.m_Obj->m_nModelIndex, "K", "via=triRemoved ent=%p pos=%.3f,%.3f,%.3f rw=%d", (const void*)obj.m_Obj, p.x, p.y, p.z, obj.m_Obj->GetRwObject() ? 1 : 0);
+                }
+#endif
                 info.m_Objects.RemoveItem(&obj);
                 g_procObjMan.m_ObjectsList.AddItem(&obj);
                 obj.m_Obj->DeleteRwObject();

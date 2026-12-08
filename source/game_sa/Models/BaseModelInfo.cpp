@@ -7,6 +7,9 @@
 #include "StdInc.h"
 
 #include "BaseModelInfo.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 // 0x4212C0 - Hook for `CBaseModelInfo::SwaysInWind` (see `InjectHooks`)
 static uint32 __fastcall SwaysInWind_Hook(const CBaseModelInfo* mi) {
@@ -142,11 +145,17 @@ void CBaseModelInfo::RemoveTexDictionaryRef() {
 void CBaseModelInfo::AddRef() {
     ++m_nRefCount;
     AddTexDictionaryRef();
+#ifdef NOTSA_STATEHASH
+    if (const int id = notsa::rr::Mr79IdOf(this); id >= 0) notsa::rr::BootLog79(id, "R", "op=+ refs=%d", (int)m_nRefCount); // BOOTLOG79 (log only)
+#endif
 }
 
 void CBaseModelInfo::RemoveRef() {
     --m_nRefCount;
     RemoveTexDictionaryRef();
+#ifdef NOTSA_STATEHASH
+    if (const int id = notsa::rr::Mr79IdOf(this); id >= 0) notsa::rr::BootLog79(id, "R", "op=- refs=%d", (int)m_nRefCount); // BOOTLOG79 (log only)
+#endif
 }
 
 void CBaseModelInfo::SetColModel(CColModel* colModel, bool bIsLodModel) {

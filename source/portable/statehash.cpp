@@ -3278,6 +3278,20 @@ void BootLog71(const CPed* p, const char* tag, const char* fmt, ...) {
     va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG77 (log only, off by default). See statehash.h.
+static FILE* Ik77File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IK77", f, init); }
+bool Ik77Want(const CPed* p) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_IK77_SLOT"); return e && *e ? std::atoi(e) : 9; }();
+    if (!p || !g_recording || !Ik77File() || !Boot34In("NOTSA_BOOTLOG_IK77_REC", "0-0", ranges, init)) return false;
+    return slot < 0 || Ch69Slot(p) == slot;
+}
+void BootLog77(const CPed* p, const char* tag, const char* fmt, ...) {
+    FILE* f = Ik77File(); if (!f || !p) return;
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u rc=%llu slot=%d model=%d ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), Ch69Slot(p), (int)p->m_nModelIndex);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG70 (log only, off by default). See statehash.h.
 static FILE* Los70File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS70", f, init); }
 static bool g_los70 = false;

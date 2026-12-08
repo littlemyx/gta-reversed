@@ -267,6 +267,12 @@ FILE* Fxf73File(const char* name);
 // N when it clones a new main task). Each row: tag rec fc timeInMS rc slot model, then the fields.
 bool Gf71Want(const CPed* ped);
 void BootLog71(const CPed* ped, const char* tag, const char* fmt, ...);
+// BOOTLOG77 (log only, off by default): NOTSA_BOOTLOG_IK77=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 9, -1 = every ped) = rows of IKChain_c::Update /
+// MoveBonesToTarget of that ped's chains (U entry: ikSlot, blend, speed, effector / offset / pivot data and the pivot matrix; O the target offset in world space; per bone S skipped with
+// the reason or Q: dot, angle, axis, orientation before RtQuatRotate / after it / after Limit, world matrix after CalcWldMat; per bone K around BlendKeyframe: keyframe quat before,
+// orientation, keyframe quat after). Floats as hex bits. Each row: tag rec fc timeInMS rc slot model, then the fields.
+bool Ik77Want(const CPed* ped);
+void BootLog77(const CPed* ped, const char* tag, const char* fmt, ...);
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the
 // CWorld::GetIsLineOfSightClear of LookForChatPartners between ped A and candidate B: H row (origin, target), one row per entity of the visited sector lists (skip reason scan / nocol / ignore / cam,
 // or the CCollision::TestLineOfSight result hit / miss with type, pool slot, model, pos, right / fwd / up, usesCollision, col model sphere / box / tri counts and bbox) and, for a hit, an X row with

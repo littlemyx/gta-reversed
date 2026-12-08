@@ -5,6 +5,23 @@
 
 #include "Enums/eIKChainSlot.h"
 
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+// BOOTLOG77 helpers: floats as hex bits, comma separated (pure reads)
+static std::string Ik77F(const float* v, int n) {
+    std::string r; char b[12];
+    for (int i = 0; i < n; i++) { uint32 u; std::memcpy(&u, &v[i], 4); std::snprintf(b, sizeof(b), i ? ",%08x" : "%08x", u); r += b; }
+    return r;
+}
+static std::string Ik77Q(const RtQuat& q) { return Ik77F(reinterpret_cast<const float*>(&q), 4); }
+static std::string Ik77V(const CVector& v) { return Ik77F(&v.x, 3); }
+static std::string Ik77M(const RwMatrix* m) {
+    if (!m) return "-";
+    const float* f = reinterpret_cast<const float*>(m); // right, flags, up, pad, at, pad, pos, pad
+    return Ik77F(f, 3) + "|" + Ik77F(f + 4, 3) + "|" + Ik77F(f + 8, 3) + "|" + Ik77F(f + 12, 3);
+}
+#endif
+
 void IKChain_c::InjectHooks() {
     RH_ScopedClass(IKChain_c);
     RH_ScopedCategoryGlobal();
@@ -100,9 +117,27 @@ void IKChain_c::Update(float deltaTime) {
 
     m_PivotBoneMatrix = m_Ped->GetBoneMatrix(m_PivotBone);
     GetBones()[m_BonesCount - 1]->CalcWldMat(m_PivotBoneMatrix);
+#ifdef NOTSA_STATEHASH
+    const bool ik77 = notsa::rr::Ik77Want(m_Ped);
+    if (ik77) {
+        notsa::rr::BootLog77(m_Ped, "U", "chain=%p ikSlot=%d prio=%d blend=%s speed=%s updTgt=%d eff=%d effPos=%s offBone=%d offPos=%s pivot=%d tgt=%s bones=%d pivotMat=%s",
+            (const void*)this, (int)(eIKChainSlot)m_IKSlot, (int)m_Priority, Ik77F(&m_Blend, 1).c_str(), Ik77F(&m_Speed, 1).c_str(), (int)m_UpdateTarget, (int)(eBoneTag)m_EffectorBone,
+            Ik77V(m_EffectorPos).c_str(), (int)m_OffsetBone.get_underlying(), Ik77V(m_OffsetPos).c_str(), (int)(eBoneTag)m_PivotBone, notsa::rr::Pcm74Ent(m_TargetEntity.Get()), (int)m_BonesCount,
+            Ik77M(m_PivotBoneMatrix).c_str());
+    }
+#endif
     MoveBonesToTarget();
     for (auto& bone : GetBones()) {
+#ifdef NOTSA_STATEHASH
+        const RtQuat kf0 = bone->m_InterpFrame->q;
+#endif
         bone->BlendKeyframe(m_Blend);
+#ifdef NOTSA_STATEHASH
+        if (ik77) {
+            notsa::rr::BootLog77(m_Ped, "K", "chain=%p bone=%d qkf0=%s q=%s qkf1=%s", (const void*)this, (int)bone->GetBoneTag().get_underlying(), Ik77Q(kf0).c_str(),
+                Ik77Q(bone->m_Orientation).c_str(), Ik77Q(bone->m_InterpFrame->q).c_str());
+        }
+#endif
     }
 }
 
@@ -219,6 +254,15 @@ void IKChain_c::MoveBonesToTarget() {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    const bool ik77 = notsa::rr::Ik77Want(m_Ped);
+    if (ik77) {
+        notsa::rr::BootLog77(m_Ped, "O", "chain=%p offWS=%s", (const void*)this, Ik77V(m_OffsetPosWS).c_str());
+    }
+#define IK77S(why) do { if (ik77) notsa::rr::BootLog77(m_Ped, "S", "chain=%p bone=%d why=%s", (const void*)this, (int)bone->GetBoneTag().get_underlying(), why); } while (0)
+#else
+#define IK77S(why) do { } while (0)
+#endif
     auto bones = GetBones();
     if (bones.empty()) {
         return;
@@ -242,12 +286,14 @@ void IKChain_c::MoveBonesToTarget() {
             (transformedBonePos.z + rootPos.z) - bonePos.z,
         };
         if (!(RwV3dLength(&dirBoneToRoot) > DIST_TOLERANCE)) {
+            IK77S("root");
             continue;
         }
         RwV3dNormalize(&dirBoneToRoot, &dirBoneToRoot);
 
         CVector dirBoneToOffset = m_OffsetPosWS - bone->GetPosition();
         if (!(RwV3dLength(&dirBoneToOffset) > DIST_TOLERANCE)) {
+            IK77S("off");
             continue;
         }
         RwV3dNormalize(&dirBoneToOffset, &dirBoneToOffset);
@@ -255,6 +301,11 @@ void IKChain_c::MoveBonesToTarget() {
         // 0x617A6D: (Oy*Ry + Ox*Rx) + Oz*Rz (not DotProduct's z, y, x order); `fcomp 0.997; test ah,5; jp`: only a dot strictly below 0.997 continues (NaN skips)
         const float dot = (dirBoneToOffset.y * dirBoneToRoot.y + dirBoneToOffset.x * dirBoneToRoot.x) + dirBoneToOffset.z * dirBoneToRoot.z;
         if (!(dot < 0.997f)) { // Make sure they don't point in the same direction
+#ifdef NOTSA_STATEHASH
+            if (ik77) {
+                notsa::rr::BootLog77(m_Ped, "S", "chain=%p bone=%d why=dot dot=%s", (const void*)this, (int)bone->GetBoneTag().get_underlying(), Ik77F(&dot, 1).c_str());
+            }
+#endif
             continue;
         }
 
@@ -284,11 +335,26 @@ void IKChain_c::MoveBonesToTarget() {
         // 0x617AA3: ((speed * acos(dot)) * m_Speed) * (180/pi float), one rounding to float per multiplication (PC=24). The acos result stays unrounded on the x87 stack (FPATAN ignores the
         // precision control: it is NOT a float; only the copy `fst [esp+0x10]` is), so it must not be cast to float before the first multiplication
         const float angle = RadiansToDegrees((float)(X87R((double)bone->GetSpeed() * x87::acos(dot))) * m_Speed);
+#ifdef NOTSA_STATEHASH
+        const RtQuat q0 = bone->m_Orientation;
+#endif
         RtQuatRotate(reinterpret_cast<RtQuat*>(&bone->GetOrientation()), &axis, angle, rwCOMBINEPOSTCONCAT);
+#ifdef NOTSA_STATEHASH
+        const RtQuat q1 = bone->m_Orientation;
+#endif
 
         bone->Limit(m_Blend); // Originally this was in an `if`, but the variable that was checked was always `true`
         bone->CalcWldMat(boneParentMat);
+#ifdef NOTSA_STATEHASH
+        if (ik77) {
+            const float bspeed = bone->GetSpeed();
+            notsa::rr::BootLog77(m_Ped, "Q", "chain=%p bone=%d par=%s dot=%s bspeed=%s angle=%s axis=%s q0=%s q1=%s q2=%s parMat=%s wld=%s", (const void*)this,
+                (int)bone->GetBoneTag().get_underlying(), bone->GetParent() ? "bone" : "pivot", Ik77F(&dot, 1).c_str(), Ik77F(&bspeed, 1).c_str(), Ik77F(&angle, 1).c_str(),
+                Ik77V(axis).c_str(), Ik77Q(q0).c_str(), Ik77Q(q1).c_str(), Ik77Q(bone->m_Orientation).c_str(), Ik77M(boneParentMat).c_str(), Ik77M(&bone->m_WorldMat).c_str());
+        }
+#endif
     }
+#undef IK77S
 }
 
 // 0x617CA0

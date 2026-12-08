@@ -97,6 +97,10 @@ CObject::CObject(int32 modelId, bool bCreate) : CPhysical() {
 
 // 0x5A1DF0
 CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
+#ifdef NOTSA_STATEHASH
+    const int dummyHadRw79 = dummyObj->GetRwObject() ? 1 : 0; // BOOTLOG79
+    const float dummyHeading79 = dummyObj->GetHeading();       // BOOTLOG79
+#endif
     CEntity::SetModelIndexNoCreate(dummyObj->m_nModelIndex);
     if (dummyObj->GetRwObject())
         CEntity::AttachToRwObject(dummyObj->GetRwObject(), true);
@@ -115,6 +119,12 @@ CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
             m_bLightObject = true;
         }
     }
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Mr79Want(m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
+        const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb, db; std::memcpy(&hb, &h, 4); std::memcpy(&db, &dummyHeading79, 4);
+        notsa::rr::BootLog79(m_nModelIndex, "N", "obj=%p dummy=%p dummyHadRw=%d pos=%.3f,%.3f,%.3f dummyHeading=%.9g/%08x heading=%.9g/%08x", (const void*)this, (const void*)dummyObj, dummyHadRw79, p.x, p.y, p.z, dummyHeading79, db, h, hb);
+    }
+#endif
 }
 
 // 0x59F660

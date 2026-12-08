@@ -285,6 +285,10 @@ void CEntity::CreateRwObject() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog61Rw('C', this); // BOOTLOG61 (log only, pure reads)
+    if (notsa::rr::Mr79Want(m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
+        const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb; std::memcpy(&hb, &h, 4);
+        notsa::rr::BootLog79(m_nModelIndex, "C", "ent=%p type=%d pos=%.3f,%.3f,%.3f heading=%.9g/%08x", (const void*)this, (int)GetType(), p.x, p.y, p.z, h, hb);
+    }
 #endif
 
     // Update building counter and RenderWare state
@@ -348,6 +352,10 @@ void CEntity::DeleteRwObject() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog61Rw('D', this); // BOOTLOG61 (log only, pure reads)
+    if (notsa::rr::Mr79Want(m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
+        const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb; std::memcpy(&hb, &h, 4);
+        notsa::rr::BootLog79(m_nModelIndex, "D", "ent=%p type=%d pos=%.3f,%.3f,%.3f heading=%.9g/%08x", (const void*)this, (int)GetType(), p.x, p.y, p.z, h, hb);
+    }
 #endif
 
     // Not in the exe (MAC-STAB4, latent use-after-free that the exe has too): the 2dfx particle systems of this entity use the modelling matrix of its RwFrame

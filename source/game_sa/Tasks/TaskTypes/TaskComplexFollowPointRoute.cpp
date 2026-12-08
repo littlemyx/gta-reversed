@@ -274,7 +274,8 @@ eTaskType CTaskComplexFollowPointRoute::CalcGoToTaskType(CPed* ped, eTaskType su
 // 0x66E710
 float CTaskComplexFollowPointRoute::CalcBlendRatio(CPed* ped, bool slowing) {
     const auto Calculate = [this, ped](float requiredDist, const CVector& relativeToPoint, float amount) {
-        const auto currDistSq = (ped->GetPosition() - relativeToPoint).SquaredMagnitude();
+        const auto d          = ped->GetPosition() - relativeToPoint;
+        const auto currDistSq = (d.z * d.z + d.y * d.y) + d.x * d.x; // 0x66E751 / 0x66E79C: (dz^2 + dy^2) + dx^2
         if (currDistSq >= sq(requiredDist)) {
             return -1.f;
         }

@@ -68,11 +68,19 @@ bool IKChain_c::Init(
 
     const auto frames = ped->GetAnimBlendData().GetFrames();
 
+#ifdef NOTSA_STATEHASH
+#define IK78F(why) do { if (notsa::rr::Ik78Want(ped)) notsa::rr::BootLog78(ped, "F", "why=%s ikSlot=%d eff=%d needsKf=%d isUpdating=%d rendered=%d", why, (int)ikSlot, (int)effectorBone.get_underlying(), \
+    (int)frames[0].NeedsKeyFrameUpdate, (int)frames[0].IsUpdatingFrame, (int)ped->bHasBeenRendered); } while (0)
+#else
+#define IK78F(why) do { } while (0)
+#endif
     if (frames[0].NeedsKeyFrameUpdate || !frames[0].IsUpdatingFrame) {
+        IK78F("frame0");
         return false;
     }
 
     if (!ped->bHasBeenRendered) { // Bone data isn't present yet in this case
+        IK78F("notrendered");
         return false;
     }
 
@@ -80,9 +88,11 @@ bool IKChain_c::Init(
     {
         const auto& boneFrame = frames[RpHAnimIDGetIndex(&ped->GetAnimHierarchy(), (RwInt32)effectorBone)].KeyFrame;
         if (boneFrame->t.IsZero()) {
+            IK78F("zeroT");
             return false;
         }
     }
+#undef IK78F
 
     ped->RegisterReference(reinterpret_cast<CEntity**>(std::addressof(m_Ped))); // 0x618404
     m_Bones = nullptr; // 0x61842B

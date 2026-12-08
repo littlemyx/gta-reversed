@@ -1,6 +1,9 @@
 #include "StdInc.h"
 #include "TaskSimpleIKChain.h"
 #include "Ragdoll/IKChainManager.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskSimpleIKChain::InjectHooks() {
     RH_ScopedVirtualClass(CTaskSimpleIKChain, 0x86DB48, 10);
@@ -46,6 +49,14 @@ CTaskSimpleIKChain::CTaskSimpleIKChain(
 
 // 0x633A90
 CTaskSimpleIKChain::~CTaskSimpleIKChain() {
+#ifdef NOTSA_STATEHASH
+    { // BOOTLOG78 (log only): the ped of the chain, else the ped of the IK manager call in progress (no task type: the vtable is already ours here)
+        const CPed* p = m_IKChain ? m_IKChain->GetParentPed() : notsa::rr::Ik78Ped();
+        if (notsa::rr::Ik78Want(p)) {
+            notsa::rr::BootLog78(p, "D", "task=%p chain=%p blend=%08x", (const void*)this, (const void*)m_IKChain, *reinterpret_cast<const uint32*>(&m_Blend));
+        }
+    }
+#endif
     if (m_IKChain) {
         g_ikChainMan.RemoveIKChain(m_IKChain);
     }
@@ -91,11 +102,18 @@ bool CTaskSimpleIKChain::MakeAbortable(CPed* ped, eAbortPriority priority, CEven
 
 // 0x633C80
 bool CTaskSimpleIKChain::ProcessPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+#define IK78X(why) do { if (notsa::rr::Ik78Want(ped)) notsa::rr::BootLog78(ped, "X", "why=%s task=%p type=%d dur=%d end=%d", why, (const void*)this, (int)GetTaskType(), m_Duration, m_EndTime); } while (0)
+#else
+#define IK78X(why) do { } while (0)
+#endif
     if (!m_IKChain) {
         if (m_TargetEntityExisted && !m_TargetEntity) {
+            IK78X("tgtgone");
             return true;
         }
         if (!CreateIKChain(ped)) {
+            IK78X("create");
             return true;
         }
         if (m_Duration == -1) {
@@ -112,10 +130,12 @@ bool CTaskSimpleIKChain::ProcessPed(CPed* ped) {
     // 0x633D2B
     // exe 0x633D2B: `cmp [esi+8], -1; je skip` - only a finite duration expires (the port had the test inverted)
     if (m_Duration != -1 && (int32)CTimer::GetTimeInMS() > m_EndTime) {
+        IK78X("expired");
         g_ikChainMan.RemoveIKChain(m_IKChain);
         m_IKChain = nullptr;
         return true;
     }
+#undef IK78X
 
     //
     // Deal with blending

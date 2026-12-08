@@ -33,6 +33,7 @@ public:
      * @addr 0x6339B0
     */
     CTaskSimpleIKChain* GetTaskAtSlot(eIKChainSlot slot) { return m_IKChainTasks[(size_t)slot]; }
+    bool IsAborting() const { return m_IsAborting; } // notsa (BOOTLOG78 reads)
 
 private:
     friend void InjectHooksMain();

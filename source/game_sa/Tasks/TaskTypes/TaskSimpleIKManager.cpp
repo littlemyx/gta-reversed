@@ -1,5 +1,8 @@
 #include "StdInc.h"
 #include "TaskSimpleIKManager.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskSimpleIKManager::InjectHooks() {
     RH_ScopedVirtualClass(CTaskSimpleIKManager, 0x86E358, 9);
@@ -49,6 +52,12 @@ void CTaskSimpleIKManager::AddIKChainTask(CTaskSimpleIKChain* task, eIKChainSlot
 
 // 0x6338A0
 bool CTaskSimpleIKManager::MakeAbortable(CPed* ped, eAbortPriority priority, CEvent const* event) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ik78Scope ik78{ ped }; // BOOTLOG78 (log only)
+    if (notsa::rr::Ik78Want(ped)) {
+        notsa::rr::BootLog78(ped, "A", "prio=%d event=%d", (int)priority, event ? (int)event->GetEventType() : -1);
+    }
+#endif
     if (priority == eAbortPriority::ABORT_PRIORITY_IMMEDIATE) {
         for (auto& task : m_IKChainTasks) {
             delete std::exchange(task, nullptr);
@@ -62,7 +71,15 @@ bool CTaskSimpleIKManager::MakeAbortable(CPed* ped, eAbortPriority priority, CEv
 
 // 0x6338E0
 bool CTaskSimpleIKManager::ProcessPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ik78Scope ik78{ ped }; // BOOTLOG78 (log only)
+#endif
     if (m_IsAborting) {
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::Ik78Want(ped)) {
+            notsa::rr::BootLog78(ped, "B", "aborting=1");
+        }
+#endif
         return true;
     }
 

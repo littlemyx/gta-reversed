@@ -3292,6 +3292,26 @@ void BootLog77(const CPed* p, const char* tag, const char* fmt, ...) {
     va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG78 (log only, off by default). See statehash.h.
+static FILE* Ik78File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IKT78", f, init); }
+static const CPed* g_ik78Ped = nullptr;
+const CPed* Ik78Ped() { return g_ik78Ped; }
+Ik78Scope::Ik78Scope(const CPed* p) : prev(g_ik78Ped) { g_ik78Ped = p; }
+Ik78Scope::~Ik78Scope() { g_ik78Ped = prev; }
+bool Ik78Want(const CPed* p) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const std::pair<int, int> slots = [] { const char* e = std::getenv("NOTSA_BOOTLOG_IKT78_SLOTS"); int lo = 14, hi = 22; if (e && *e) { lo = hi = std::atoi(e); if (const char* d = std::strchr(e, '-')) hi = std::atoi(d + 1); } return std::make_pair(lo, hi); }();
+    if (!p || !g_recording || !Ik78File() || !Boot34In("NOTSA_BOOTLOG_IKT78_REC", "0-0", ranges, init)) return false;
+    const int s = Ch69Slot(p);
+    return s >= slots.first && s <= slots.second;
+}
+void BootLog78(const CPed* p, const char* tag, const char* fmt, ...) {
+    FILE* f = Ik78File(); if (!f || !p) return;
+    std::fprintf(f, "%s rec=%d fc=%u timeInMS=%u rc=%llu slot=%d model=%d ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCount(), Ch69Slot(p), (int)p->m_nModelIndex);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    if (std::strcmp(tag, "P") != 0) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
+    std::fputc('\n', f); std::fflush(f);
+}
 // BOOTLOG70 (log only, off by default). See statehash.h.
 static FILE* Los70File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOS70", f, init); }
 static bool g_los70 = false;

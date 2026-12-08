@@ -57,8 +57,15 @@ void IKChainManager_c::Reset() {
     Init();
 }
 
+#ifdef NOTSA_STATEHASH
+static void Ik78Frame(); // BOOTLOG78 (log only)
+#endif
+
 // 0x6186D0
 void IKChainManager_c::Update(float deltaTime) {
+#ifdef NOTSA_STATEHASH
+    Ik78Frame(); // BOOTLOG78 (log only, pure reads)
+#endif
     for (auto s = 0u; s < (uint32)eIKChainSlot::COUNT; s++) {
         CWorld::AdvanceCurrentScanCode();
 
@@ -102,6 +109,11 @@ IKChain_c* IKChainManager_c::AddIKChain(
         }
         m_FreeList.AddItem(chain); // Failed, add back to free list
     }
+#ifdef NOTSA_STATEHASH
+    else if (notsa::rr::Ik78Want(ped)) {
+        notsa::rr::BootLog78(ped, "F", "why=nofree ikSlot=%d", (int)ikSlot); // BOOTLOG78 (log only)
+    }
+#endif
     return nullptr; // No more free chains
 }
 
@@ -169,6 +181,28 @@ CTaskSimpleIKLookAt* GetPedIKLookAtTask(CPed* ped) {
     }
     return nullptr;
 }
+
+#ifdef NOTSA_STATEHASH
+// BOOTLOG78 (log only, pure reads): one P row per wanted live ped at IKChainManager_c::Update entry
+static void Ik78Frame() {
+    auto* pool = GetPedPool();
+    for (int i = 0; i < (int)pool->GetSize(); i++) {
+        CPed* ped = pool->GetAt(i);
+        if (!ped || !notsa::rr::Ik78Want(ped)) {
+            continue;
+        }
+        const auto mgr = notsa::dyn_cast_if_present<CTaskSimpleIKManager>(ped->GetTaskManager().GetTaskSecondary(TASK_SECONDARY_IK));
+        char tasks[256] = "-"; size_t o = 0;
+        if (mgr) {
+            for (int s = 0; s < (int)eIKChainSlot::COUNT; s++) {
+                const auto t = mgr->GetTaskAtSlot((eIKChainSlot)s);
+                o += (size_t)std::snprintf(tasks + o, sizeof(tasks) - o, "%s%d:%d:%p", s ? "," : "", s, t ? (int)t->GetTaskType() : -1, t ? (const void*)t->GetIKChain() : nullptr);
+            }
+        }
+        notsa::rr::BootLog78(ped, "P", "isLooking=%d mgr=%d aborting=%d tasks=%s rendered=%d", GetPedIKLookAtTask(ped) ? 1 : 0, mgr ? 1 : 0, mgr && mgr->IsAborting() ? 1 : 0, tasks, (int)ped->bHasBeenRendered);
+    }
+}
+#endif
 
 // 0x6181A0
 bool IKChainManager_c::IsLooking(CPed* ped) const {

@@ -273,6 +273,15 @@ void BootLog71(const CPed* ped, const char* tag, const char* fmt, ...);
 // orientation, keyframe quat after). Floats as hex bits. Each row: tag rec fc timeInMS rc slot model, then the fields.
 bool Ik77Want(const CPed* ped);
 void BootLog77(const CPed* ped, const char* tag, const char* fmt, ...);
+// BOOTLOG78 (log only, off by default): NOTSA_BOOTLOG_IKT78=<file> (+_REC=lo-hi[,..], default 0-0; _SLOTS=lo-hi ped pool indices, default 14-22) = IK task life cycle of those peds:
+// P per frame per live ped at IKChainManager_c::Update entry (isLooking, IK manager task, its aborting flag, the task / chain of every IK slot); A CTaskSimpleIKManager::MakeAbortable
+// (priority, event type, result); B manager ProcessPed returning true because it is aborting; X CTaskSimpleIKChain::ProcessPed returning true (why=tgtgone / create / expired, task type,
+// slot); D ~CTaskSimpleIKChain (task type, chain); F failed IKChain_c::Init (needsKf, isUpdating, rendered, zeroT) or AddIKChain without a free chain. Event rows end with callers
+// (offsets from StableId). Ik78Ped is the ped of the IK manager call in progress (for rows that do not know it).
+bool Ik78Want(const CPed* ped);
+void BootLog78(const CPed* ped, const char* tag, const char* fmt, ...); // event row (callers appended); "P" rows get no callers
+struct Ik78Scope { const CPed* prev; explicit Ik78Scope(const CPed* p); ~Ik78Scope(); };
+const CPed* Ik78Ped();
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the
 // CWorld::GetIsLineOfSightClear of LookForChatPartners between ped A and candidate B: H row (origin, target), one row per entity of the visited sector lists (skip reason scan / nocol / ignore / cam,
 // or the CCollision::TestLineOfSight result hit / miss with type, pool slot, model, pos, right / fwd / up, usesCollision, col model sphere / box / tri counts and bbox) and, for a hit, an X row with

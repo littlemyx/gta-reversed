@@ -3350,6 +3350,15 @@ void BootLog79(int id, const char* tag, const char* fmt, ...) {
     if (std::strcmp(tag, "L") != 0) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG82 (log only, off by default). See statehash.h.
+static FILE* Tm82File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TM82", f, init); }
+bool Tm82Want() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Tm82File() && Boot34In("NOTSA_BOOTLOG_TM82_REC", "0-0", ranges, init); }
+void BootLog82(const char* fmt, ...) {
+    FILE* f = Tm82File(); if (!f) return;
+    std::fprintf(f, "T rec=%d fc=%u rc=%llu ", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount());
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
 // BOOTLOG81 (log only, off by default). See statehash.h.
 static FILE* Ev81File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_EV81", f, init); }
 bool Ev81Want(const CPed* p) {

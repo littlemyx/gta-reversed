@@ -299,6 +299,10 @@ bool Mr79Rlu();
 // H CEventHandler::HandleEvents entry when the queue or the current event is not empty (queue type:priority:valid, highest, current event), P the TakesPriorityOverCurrentEvent
 // result, S the same-event bail-out, U the not-abortable bail-out, T CEventHandler::SetEventResponseTask (event, source, response / physical / attack / say / partial anim task types).
 // Rows: tag rec fc timeInMS rc slot model pos, the fields, callers on A / T rows.
+// BOOTLOG82 (log only, off by default): NOTSA_BOOTLOG_TM82=<file> (+_REC=lo-hi[,..], default 0-0) = one T row per CTimer::Update: raw render-time delta, paused, ms_fTimeScale at entry
+// and exit, fTimeDelta after the scale, divider, frameDelta (the UpdateVariables quotient), step / non-clipped step / old step, the clocks, callers. Rows: tag rec fc rc, fields.
+bool Tm82Want();
+void BootLog82(const char* fmt, ...);
 bool Ev81Want(const CPed* ped);
 void BootLog81(const CPed* ped, const char* tag, const char* fmt, ...);
 bool Ik78Want(const CPed* ped);

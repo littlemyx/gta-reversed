@@ -241,8 +241,14 @@ void CTimer::Update() {
     const uint64 nRenderTimeBefore = m_snRenderStartTime;
     m_snRenderStartTime = ms_fnTimerFunction();
     auto fTimeDelta = float(m_snRenderStartTime - nRenderTimeBefore);
+#ifdef NOTSA_STATEHASH
+    const float scale82 = ms_fTimeScale; const bool paused82 = GetIsPaused(); const float raw82 = fTimeDelta; // BOOTLOG82
+#endif
     if (!GetIsPaused())
         fTimeDelta *= ms_fTimeScale;
+#ifdef NOTSA_STATEHASH
+    const float delta82 = fTimeDelta; // BOOTLOG82
+#endif
 
     // exe 0x561BF6-0x561C3A: `_ftol(pauseMode + delta / divider)` - the sum is rounded to 24 bits (PC24) and truncated as a whole (NOT pauseMode += (uint32)(delta / divider))
     {
@@ -256,5 +262,13 @@ void CTimer::Update() {
     m_FrameCounter++;
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogTimer();
+    if (notsa::rr::Tm82Want()) { // BOOTLOG82 (log only, pure reads)
+        const auto u32ToX87 = [](uint32 v) { x87d d = (x87d)(int32)v; if ((int32)v < 0) d += 4294967296.0f; return d; };
+        const float frameDelta82 = (float)X87R((x87d)fTimeDelta / u32ToX87(m_snTimerDivider)); // same quotient as UpdateVariables (after the pause zeroing)
+        notsa::rr::BootLog82("raw=%llu rawF=%s paused=%d scaleIn=%s scaleOut=%s fTimeDelta=%s divider=%u frameDelta=%s step=%s stepNC=%s oldStep=%s ms=%u msnc=%u",
+            (unsigned long long)(m_snRenderStartTime - nRenderTimeBefore), notsa::rr::BootLog13F(raw82), (int)paused82, notsa::rr::BootLog13F(scale82), notsa::rr::BootLog13F(ms_fTimeScale),
+            notsa::rr::BootLog13F(delta82), (unsigned)m_snTimerDivider, notsa::rr::BootLog13F(frameDelta82), notsa::rr::BootLog13F(ms_fTimeStep), notsa::rr::BootLog13F(ms_fTimeStepNonClipped),
+            notsa::rr::BootLog13F(ms_fOldTimeStep), (unsigned)m_snTimeInMilliseconds, (unsigned)m_snTimeInMillisecondsNonClipped);
+    }
 #endif
 }

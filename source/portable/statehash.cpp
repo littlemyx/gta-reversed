@@ -4359,7 +4359,42 @@ void AdvanceClock() {
 #endif
 }
 
+// BOOTLOG93 (log only, off by default). See statehash.h.
+static FILE* Nan93File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_NAN93", f, init); }
+static unsigned Nan93Bits(const CPhysical* e) {
+    auto bad = [](const CVector& v) { return !std::isfinite(v.x) || !std::isfinite(v.y) || !std::isfinite(v.z); };
+    auto* en = const_cast<CPhysical*>(e);
+    const CMatrix& m = en->GetMatrix();
+    return (bad(e->GetPosition()) ? 1u : 0u) | (bad(m.GetRight()) || bad(m.GetForward()) || bad(m.GetUp()) ? 2u : 0u) | (bad(e->m_vecMoveSpeed) ? 4u : 0u) | (bad(e->m_vecTurnSpeed) ? 8u : 0u);
+}
+static void Nan93Row(FILE* h, const char* kind, int slot, const CPhysical* e, unsigned was, unsigned now) {
+    auto v3 = [h](const char* n, const CVector& v) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(v.x), std::bit_cast<uint32_t>(v.y), std::bit_cast<uint32_t>(v.z), (double)v.x, (double)v.y, (double)v.z); };
+    auto* en = const_cast<CPhysical*>(e);
+    const CMatrix& m = en->GetMatrix();
+    std::fprintf(h, "N rec=%d fc=%u rc=%llu %s=%d model=%d bits=%x>%x", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), kind, slot, (int)e->m_nModelIndex, was, now);
+    v3("pos", e->GetPosition()); v3("r", m.GetRight()); v3("f", m.GetForward()); v3("u", m.GetUp()); v3("mv", e->m_vecMoveSpeed); v3("tn", e->m_vecTurnSpeed);
+    std::fputc('\n', h); std::fflush(h);
+}
+static void BootLog93Frame() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Nan93File() || !Boot34In("NOTSA_BOOTLOG_NAN93_REC", "0-999999", ranges, init)) return;
+    static std::map<const void*, unsigned> state; // entity -> last non-zero bits
+    FILE* h = Nan93File();
+    auto scan = [&](auto* pool, const char* kind) {
+        for (int i = 0; i < (int)pool->GetSize(); i++) {
+            const CPhysical* e = pool->GetAt(i);
+            if (!e) continue;
+            const unsigned now = Nan93Bits(e);
+            const auto it = state.find(e);
+            const unsigned was = it == state.end() ? 0u : it->second;
+            if (now != was) { Nan93Row(h, kind, i, e, was, now); if (now) state[e] = now; else state.erase(e); }
+        }
+    };
+    scan(GetPedPool(), "ped"); scan(GetVehiclePool(), "veh"); scan(GetObjectPool(), "obj");
+}
+
 void OnFrame() {
+    BootLog93Frame(); // BOOTLOG93
     BootLogRow('F'); // SH5 NOTSA_SH_BOOTLOG
     BootLogFrame(); // BOOTLOG camera row of the boot frames
     BootLogCam2(); // BOOTLOG2

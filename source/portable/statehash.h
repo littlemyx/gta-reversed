@@ -327,6 +327,8 @@ struct Los92Scope { const CPed* prev; explicit Los92Scope(const CPed* p); ~Los92
 bool Los92Want(const float* origin, const float* target);
 struct Los92Busy { Los92Busy(); ~Los92Busy(); };
 void BootLog92(const float* origin, const float* target, const char* flags, int sox, int soy, int stx, int sty, bool result);
+// BOOTLOG93 (log only, off by default): NOTSA_BOOTLOG_NAN93=<file> (+_REC=lo-hi[,..], default 0-999999) = at the start of every OnFrame, an N row for each ped / vehicle /
+// object whose non-finite bits changed (1 pos, 2 matrix, 4 move speed, 8 turn speed): kind=slot, model, bits old>new, pos, right / fwd / up, move, turn (hex/decimal).
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the
 // CWorld::GetIsLineOfSightClear of LookForChatPartners between ped A and candidate B: H row (origin, target), one row per entity of the visited sector lists (skip reason scan / nocol / ignore / cam,
 // or the CCollision::TestLineOfSight result hit / miss with type, pool slot, model, pos, right / fwd / up, usesCollision, col model sphere / box / tri counts and bbox) and, for a hit, an X row with

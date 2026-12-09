@@ -5229,7 +5229,8 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         ) {
             bOnWater = false;
 
-            auto fTurnForceMult = GetForward().z * m_fTurnMass * -0.00017F * vecBuoyancyForce.z;
+            // exe 0x6DC0B4-0x6DC0D4: forward.z * turnMass * TIMESTEP (fmul [0xB7CB5C] at 0x6DC0C8) * -0.00017 * force.z; the port dropped the time step
+            auto fTurnForceMult = GetForward().z * m_fTurnMass * CTimer::GetTimeStep() * -0.00017F * vecBuoyancyForce.z;
             CPhysical::ApplyTurnForce(GetForward() * fTurnForceMult, GetUp());
 
             auto fMoveForceMult = DotProduct(m_vecMoveSpeed, GetForward()) / -2.0f * m_fMass;
@@ -5452,7 +5453,8 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
 
     // Handle wave collision
     if (!bPostCollision && bOnWater && GetUp().z > 0.0F) {
-        auto fWaveMult = floorf((fImmersionDepth - *fLastWaterImmersionDepth) * 10000.0F);
+        // exe 0x6DCEDD-0x6DCF1F: the product is truncated by _ftol (0x821B40) and only its low 16 bits are used (movsx edx, di), then converted back to float
+        const auto fWaveMult = (float)(int16)NOTSA_FTOL(int32, (fImmersionDepth - *fLastWaterImmersionDepth) * 10000.0F);
         auto fAudioVolume = fWaveMult * boatHandling->m_fWaveAudioMult;
         if (fAudioVolume > 200.0F)
             m_vehicleAudio.AddAudioEvent(eAudioEvents::AE_BOAT_HIT_WAVE, fAudioVolume);
@@ -5461,7 +5463,10 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
             auto fZComp = m_vecMoveSpeed.SquaredMagnitude() * fWaveMult * 0.001F; // 0x6DCF7C fmul [0x858CDC] (not / 1000.0F)
             CVector vecWaveMoveForce(0.0F, 0.0F, fZComp);
 
-            vecWaveMoveForce.z = std::min(vecWaveMoveForce.z, m_pHandlingData->m_fBrakeDeceleration - m_vecMoveSpeed.z);
+            // exe 0x6DCF8A-0x6DCFA3: the compare is (z + speed.z) > brakeDeceleration (fcomp [ebx+0x94]); only then z = brakeDeceleration - speed.z (the port compared z with the difference, which rounds differently)
+            if (vecWaveMoveForce.z + m_vecMoveSpeed.z > m_pHandlingData->m_fBrakeDeceleration) {
+                vecWaveMoveForce.z = m_pHandlingData->m_fBrakeDeceleration - m_vecMoveSpeed.z;
+            }
             vecWaveMoveForce.z = std::max(vecWaveMoveForce.z, 0.0F);
 
             auto fMoveDotProd = DotProduct(m_vecMoveSpeed, GetForward());

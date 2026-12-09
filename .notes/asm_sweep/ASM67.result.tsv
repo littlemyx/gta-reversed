@@ -1,0 +1,31 @@
+exe_addr	function	verdict	note
+0x64BE40	CTaskSimpleCarJumpOut::Constructor	MATCH	0x64BE40-0x64BED9: fields 8/0xC/0x10/0x14/0x18/0x1C/0x1D/0x20, register veh, speed = sqrt((x*x+y*y)+z*z) of [veh+0x44..0x4C] (CVector::Magnitude order), 0 when veh null
+0x6433E0	CTaskComplexDrivePointRoute::Constructor	MATCH	0x6433E0-0x643477: 7 args to 0xC/0x10(new CPointRoute copy)/0x14/0x18/0x1C/0x20/0x24, [0x28]=0; CPointRoute copy 0x63A040 copies count + entries (C++ copies whole 0x64, only unused tail differs); exe null-checks pool new
+0x6202C0	CTaskSimpleChoking::Constructor	MATCH	0x6202C0-0x620357: ref attacker, time = 1000 - ftol((rand&0xFFFF)*(1/32768)*-1000.0) == 1000+(int)(t*1000) one rand, constants 0x858B14=2^-15 0x859948=-1000.0; start = timer ms; flags 0x18/0x19
+0x64A410	CTaskSimpleCreateCarAndGetIn::Clone	MATCH	0x64A410-0x64A4A6: size 0x34, copies pos (8..0x13) and model [0x14]; vehicle/timers/flags zeroed (C++ builds a fresh task from pos+model)
+0x645EE0	CTaskSimpleCarOpenDoorFromOutside::Destructor	MATCH	0x645EE0-0x645F74: CleanUpOldReference [0x10], anim [0xC] default finish cb (0x4D1390), [0x19] flag -> clear + FindPlayerPed(-1)->flags[0x474] |= 0x4000000 (bCanExitCar), then base dtor
+0x65CC60	CTaskComplexFleeAnyMeans::Constructor	MATCH	0x65CC60-0x65CCF0: SmartFlee ctor(entity,0,safeDist,fleeTime,period,tolerance) then 0x40 bool,0x44 shootTime,0x48 recover,0x4C stealDist,0x50=0; exe registers [0xC] a second time (RegisterReference dedups, no-op)
+0x648B90	CTaskSimpleBikeJacked::Constructor	MATCH	0x648B90-0x648C20: 8/0xC=0, 0x10=0xBF, 0x14 veh, 0x18 door, 0x1C time, 0x20 jacker, 0x24 byte, 0x28=0; register veh then jacker
+0x632050	CTaskComplexSunbathe::Destructor	MATCH	0x632050-0x6320E2: cleanup [0x34], towel byte [+0x13C]=3 (m_nObjectType OBJECT_TEMPORARY), beach/sunbathe anim block unref via [0x2C]/[0x30] when [0xE]/[0xF] set, flags cleared; order of type write vs cleanup irrelevant (cleanup does not null the pointer)
+0x66B790	CTaskComplexGoToPointAnyMeans::Constructor-2	MATCH	0x66B790-0x66B81F: pos copy 0xC, moveState 0x18, radius 0x1C, vehicle 0x20 (registered), modelId 0x24, 0x28/0x2C/0x30/0x31 = 0
+0x636280	CTaskSimpleSitIdle::Clone	MATCH	0x636280-0x63630E: size 0x20, copies byte [8] and [0xC]; anim/timer zero
+0x61F660	CTaskSimpleThrowProjectile::Constructor	MATCH	0x61F660-0x61F6EC: bools 8/9/0xA=0, anim 0xC=0, target 0x10 (registered), pos 0x14..0x1F, ms timer 0x20
+0x533380	CEntity::FindTriggerPointCoors	MATCH	0x533380-0x53340B: model info [idx], n2dfx byte [+0xD], Get2dEffect(i), type byte [+0xC]==8 and dword [+0x10]==index, GetMatrix (alloc + UpdateMatrix) then TransformPoint (0x59C890); else zero vector; returns out
+0x415230	GetBoundingBoxFromTwoSpheres	MATCH	0x415230-0x4152BC: per axis a<b strict (jp on unordered/>=): min=a-rA max=rA+b else min=b-rA max=rA+a, radius of sphere A only; C++ ternary matches incl. NaN
+0x4B18D0	CEventVehicleDamage::Constructor	MATCH	0x4B18D0-0x4B1958: base fields 4=0 8=0 0xC=1 0xE=0xC8(TASK_NONE) 0x10=0xFFFF(NONE) == CEvent+CEventEditableResponse defaults; 0x14 veh 0x18 attacker 0x1C weapon; register veh then attacker
+0x5FB010	FindDistanceToFurthestMember	FIXED	0x5FB010-0x5FB099: 7 member slots from 0xC, leader [0x28], dist = sqrt((dz^2+dx^2)+dy^2); max kept only if max > dist (test ah,0x41 / je), C++ used furthest <= dist: a NaN dist differs; fixed (uncompiled)
+0x660270	CTaskComplexStareAtPed::Constructor	MATCH	0x660270-0x6602F6: group 0xC, ped 0x10 only if IsEntityPointerValid (registered), timeout 0x14, timer 0x18-0x21 zero, 0x24/0x25 = 0
+0x65FAC0	CTaskGangHassleVehicle::Constructor	MATCH	0x65FAC0-0x65FB44: veh 0x10 (registered), 0x14=-1, byte 0x18 (arg3), 0x1C arg4, 0x20 arg5, 0x30=0, 0x34=0, timer 0x38-0x41 zero; arg2 unused
+0x65B930	CTaskComplexFleeEntity::Constructor	MATCH	0x65B930-0x65B9B4: ent 0xC (registered), time 0x1C, timer 0x20-0x29 zero, safeDist 0x2C, scream 0x30, period 0x34, tolerance 0x38
+0x63B320	CTaskComplexEnterCarAsPassengerWait::Constructor	MATCH	0x63B320-0x63B3A4: car 0xC, waitFor 0x10, fails 0x14=0, forceFront byte 0x18, moveState 0x1C, 0x20=0; register car then waitFor
+0x660F90	CTaskLeanOnVehicle::Constructor	MATCH	0x660F90-0x661013: veh 8 (registered), duration 0xC, byte 0x10, anim 0x14=0, lastAnim 0x18=-1, timer 0x1C-0x25 zero, 0x28/0x29/0x2A = 0
+0x645B40	CTaskSimpleCarAlign::Constructor	MATCH	0x645B40-0x645BC3: 8=0, 0xC=0, veh 0x10 (registered), doorPos copy 0x14-0x1F, door 0x20, lineUp 0x24
+0x697290	CTaskComplexWaitForBackup::Constructor	MATCH	0x697290-0x697312: waitDist 0xC, aggressor 0x10, backup 0x14, timer 0x18-0x21 zero; register aggressor then backup
+0x691A50	CTaskComplexGoPickUpEntity::Destructor	MATCH	0x691A50-0x691AD4: cleanup [0xC]; if [0x30]: RemoveAnimBlockRef(index of group [0x2C] block) (stale group id quirk kept), flag cleared
+0x67C510	CTaskSimpleJump::Clone	MATCH	0x67C510-0x67C594: size 0x2C; copies bytes [0x24] (canClimb) and [0x25] (highJump), rest zero
+0x415590	SphereCastVsBBox	MATCH	0x415590-0x415614: box copy, min-=rA, max+=rA (float stores), CColLine(spA.center,spB.center), TestLineBox_DW(line, box) != 0
+0x692820	CTaskSimpleFacial::Clone	MATCH	0x692820-0x6928A3: size 0x1C, copies type [0x14] and duration [0x18], timer 8-0x11 zero
+0x68D880	CTaskComplexPolicePursuit::Destructor	MATCH	0x68D880-0x68D902: pursuer [0x10] set and FindPlayerPed(-1) -> FindPlayerWanted(-1)->RemovePursuitCop(pursuer); cleanup of [0x14]; base dtor
+0x4213B0	CCarCtrl::ReInit	MATCH	0x4213B0-0x42142E: counters 0x969094..0x9690AC/B8, apCarsToKeep 0x969084/88, density 1.0 (0x8A5B20), emergency flag 1 (0x8A5B28), countdown 2 (0x9690C0); Clear of 11 gang groups, then appropriate/inappropriate/boats
+0x65D030	CTaskComplexFleeAnyMeans::Clone	MATCH	0x65D030-0x65D0B1: size 0x54, ctor args from 0xC,0x40,0x20,0x1C,0x44,0x48,0x4C,0x28,0x2C in the C++ order
+0x623190	CTaskSimpleBeHitWhileMoving::Clone	MATCH	0x623190-0x623211: size 0x18, copies [0xC] hitType and [0x10] hitDir, [8]=0 [0x14]=0

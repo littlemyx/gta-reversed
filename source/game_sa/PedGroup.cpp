@@ -20,7 +20,7 @@ float CPedGroup::FindDistanceToFurthestMember() {
     for (const auto mem : GetMembership().GetFollowers()) {
         const auto d = mem->GetPosition() - leaderPos;
         const auto dist = std::sqrt(d.z * d.z + d.x * d.x + d.y * d.y); // Order of operations as in the original
-        if (furthest <= dist) {
+        if (!(furthest > dist)) { // 0x5FB07E-0x5FB087: `fcom` + `test ah,0x41` + `je skip`: only a strictly greater max is kept, a NaN dist replaces it (uncompiled)
             furthest = dist;
         }
     }

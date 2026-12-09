@@ -64,7 +64,8 @@ CTaskComplexWalkRoundBuildingAttempt::CTaskComplexWalkRoundBuildingAttempt(const
 
 // 0x654950
 CTaskComplexWalkRoundBuildingAttempt::~CTaskComplexWalkRoundBuildingAttempt() {
-    for (auto route : { m_crapRoute, m_route }) {
+    // 0x654973-0x654998: m_route (+0xC) is freed first, then m_crapRoute (+0x10) (pool free order decides which slot the next CPointRoute gets)
+    for (auto route : { m_route, m_crapRoute }) {
         delete route;
     }
     CEntity::SafeCleanUpRef(m_targetEntity);

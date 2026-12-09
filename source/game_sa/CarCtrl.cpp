@@ -5202,8 +5202,10 @@ void CCarCtrl::SlowCarOnRailsDownForTrafficAndLights(CVehicle* vehicle) {
     }
 }
 
-//! Wraps the angle (extended precision) into [-PI, PI]
-static double WrapAngleToPi(double angle) {
+//! Wraps the angle (x87 stack value) into [-PI, PI]
+//! Exe 0x433810-0x433863 (SteerAICarTowardsPointInEscort, same pattern in the other callers): `fadd/fsub dword [0x858cbc]` (float 2*PI) on the x87 stack, which runs at PC=24,
+//! so every add/sub result is rounded to a float: x87d (float when portable), not a plain `double` (uncompiled)
+static x87d WrapAngleToPi(x87d angle) {
     constexpr auto pi = std::numbers::pi_v<float>;
     while (angle < -pi) {
         angle += 2.0f * pi;

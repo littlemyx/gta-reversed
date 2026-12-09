@@ -1,0 +1,59 @@
+exe_addr	function	verdict	note
+0x4674E0	ABS_{VAR,LVAR}_FLOAT (AbsStore<float>)	FIXED	exe fcomp 0.0/test ah,5/jp skips fchs: negate only when <0 (-0.0 and NaN keep sign); std::abs cleared it. commit b40b8dd60
+0x4674A7	ABS_{VAR,LVAR}_INT (AbsStore<int32>)	MATCH	test/jge/neg; INT_MIN wraps (C++ now unsigned negate)
+0x489921	LOAD_AND_LAUNCH_MISSION_INTERNAL	FIXED	ChangeDir unconditional, pack loop retries on <1 byte read without starting the script, SetDir("") after the pack loop. commit b2328e2ff
+0x466C25	NOP	MATCH	pop/ret only
+0x465EC1	GOTO (GoTo)	MATCH	UpdatePC(ScriptParams[0])
+0x466860	GOSUB (GoToSub)	MATCH	CollectParameters(1); IPStack[depth++]=IP; UpdatePC
+0x466658	IS_INT_{VAR,LVAR}_EQUAL_TO_* family (IsEqual<int32>, 5 ops)	MATCH	sete, script operand order
+0x466210	IS_INT_*_GREATER_THAN_* family (IsGreater<int32>, 7 ops)	MATCH	signed setg
+0x466467	IS_INT_*_GREATER_OR_EQUAL_* family (IsGreaterEqual<int32>, 9 ops)	MATCH	signed setge
+0x4663AF	IS_*_GREATER_THAN_FLOAT_* family (IsGreater<float>, 8 ops)	MATCH	test ah,0x41 strict greater, NaN false
+0x466537	IS_FLOAT_*_GREATER_OR_EQUAL_* family (IsGreaterEqual<float>, 8 ops)	MATCH	test ah,1 pattern, NaN false
+0x4666ED	IS_FLOAT_*_EQUAL_TO_* family (IsEqual<float>, 4 ops)	MATCH	test ah,0x44/jnp ordered equal
+0x466015	ADD_VAL_TO_INT_* family (AddInPlace<int32>, 5 ops)	MATCH	add dword
+0x466BDE	SUB_INT_*_FROM_INT_* family (SubInPlace<int32>, 6 ops)	MATCH	lhs-=rhs order
+0x4660D1	MULT_INT_*_BY_* family (MultInPlace<int32>, 4 ops)	MATCH	imul
+0x46618F	DIV_INT_*_BY_* family (DivInPlace<int32>, 3 ops)	MATCH	cdq/idiv signed
+0x466A3F	ADD_FLOAT_*_TO_FLOAT_* family (AddInPlace<float>, 6 ops)	MATCH	x87 add then fstp dword == float add
+0x466C0B	SUB_FLOAT_*_FROM_FLOAT_* family (SubInPlace<float>, 6 ops)	MATCH	operand order lhs-rhs
+0x46612B	MULT_FLOAT_*_BY_* family (MultInPlace<float>, 5 ops)	MATCH	fmul
+0x4661B1	DIV_FLOAT_*_BY_* family (DivInPlace<float>, 6 ops)	MATCH	fdiv lhs/rhs
+0x48B3DB	SET_*_INT_TO_* family (AssignTo<int32,int32>, 6 ops)	MATCH	dword mov
+0x4672C4	SET_*_FLOAT_TO_* family (AssignTo<float,float>, 4 ops)	MATCH	dword mov
+0x467464	CSET_* cross-type family (AssignTo float<->int, 6 ops)	MATCH	fild / ftol 0x821B40 (NOTSA_FTOL)
+0x4671A3	ADD_TIMED_FLOAT_*_TO_FLOAT_* (AddTimedStore, 4 ops)	MATCH	lhs += timestep*rhs
+0x46720A	SUB_TIMED_VAL_FROM_FLOAT_* (SubTimedStore, 6 ops)	MATCH	fld ts; fmul rhs; fsubr lhs => lhs - ts*rhs
+0x4859D0	UpdateCompareFlag	MATCH	re-confirmed from ASM62
+0x469751	LOCATE_[STOPPED_]CHAR_{ANY_MEANS,ON_FOOT,IN_CAR}_{2D,3D} (LocateCharCmd)	MATCH	pushes cmd id, calls 0x486D80 (helper compared in P4R1)
+0x469760	LOCATE_CHAR_*_CHAR_{2D,3D} (LocateCharCharCmd)	MATCH	pushes cmd id, calls 0x4870F0 (helper compared in P4R1b)
+0x481A08	DISPLAY_TEXT	MATCH	pos, 8-byte key, n1=n2=-1, ++line count; TheText.Get result unused (pure lookup)
+0x48A5B5	DISPLAY_TEXT_WITH_NUMBER (DisplayTextWithNumbers<int32>)	MATCH	pos, key, n1=param, n2=-1
+0x481ADE	SET_TEXT_COLOUR	MATCH	r,g,b,a bytes at line+0x08
+0x481AAE	SET_TEXT_SCALE	MATCH	two dwords at line+0
+0x481B84	SET_TEXT_CENTRE	MATCH	byte line+0x0D
+0x4855B6	SET_TEXT_RIGHT_JUSTIFY	MATCH	byte line+0x24
+0x481B47	SET_TEXT_JUSTIFY	MATCH	byte line+0x0C
+0x481C08	SET_TEXT_BACKGROUND	MATCH	byte line+0x0E
+0x481C45	SET_TEXT_PROPORTIONAL	MATCH	byte line+0x1C
+0x481C82	SET_TEXT_FONT	MATCH	dword line+0x28
+0x473DD1	SET_TEXT_EDGE	MATCH	edge byte +0x22, colour bytes +0x1D..0x20 (DropShadowColor)
+0x483F8F	DRAW_RECT	MATCH	corners (x-+w/2)*sx,(y-+h/2)*sy, type 3, tex -1, colour, gxt1[0]=0
+0x483E80	DRAW_SPRITE	MATCH	same with type 4, texture slot-1
+0x484075	LOAD_SPRITE	MATCH	lowercase 15 chars, script TXD push/set, ScriptSprites[slot-1]; string-arg width via generic parser not compared
+0x4846EF	SAVE_{INT,FLOAT}_TO_DEBUG_FILE	MATCH	CollectParameters(1) only
+0x49481D	WRITE_DEBUG_WITH_{INT,FLOAT}	MATCH	ReadTextLabel(40) + CollectParameters(1)
+0x4947C9	VIEW_{INTEGER,FLOAT}_VARIABLE	MATCH	GetIndexOfGlobalVariable + ReadTextLabel(40)
+0x476F5D	CAMERA_IS_VECTOR_MOVE_RUNNING	MATCH	TheCamera.VectorMoveRunning -> UpdateCompareFlag
+0x492058	INCREMENT_INT_STAT	MATCH	IncrementStat(id,(float)v) then DisplayScriptStatUpdateMessage(1,id,(float)v)
+0x49443C	GET_INT_STAT	MATCH	GetStatValue then ftol
+0x484468	SET_CHAR_CANT_BE_DRAGGED_OUT	MATCH	bit 29 of ped flags +0x46C
+0x489595	CAN_PLAYER_START_MISSION	MATCH	player ped -> CPlayerPed::CanPlayerStartMission 0x609590
+0x48097D	COS	MATCH	x*const; fcos; float store (const 0x8595EC not read, assumed pi/180)
+0x47FDDD	IS_CHAR_ON_SCREEN	MATCH	IsSphereVisible(bound centre, radius) == CEntity::GetIsOnScreen
+0x46998A	STORE_SCORE	MATCH	player info money dword
+0x48424A	SET_CHAR_ANIM_SPEED	MATCH	anim assoc by name, speed at +0x24; string-arg width via generic parser not compared
+0x47EBD1	SWITCH_PED_ROADS_OFF	MATCH	per-axis min/max; differs from exe only for NaN input
+0x46ED05	SET_ZONE_DEALER_STRENGTH	MATCH	byte store when the label is found
+0x48513F	REMOVE_STUCK_CAR_CHECK	MATCH	StuckCars.RemoveCarFromCheck(handle)
+0x48C589	ADD_SET_PIECE	UNSURE	13 params to 0x499500; type taken as byte; argument push order not traced

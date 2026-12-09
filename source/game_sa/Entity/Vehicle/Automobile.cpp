@@ -5647,6 +5647,9 @@ void CAutomobile::ProcessSwingingDoor(eCarNodes nodeIdx, eDoors doorIdx)
     struct OnExit99 { std::function<void()> f; ~OnExit99() { f(); } } swing99{ [&] { const auto& dr = m_doors[doorIdx];
         notsa::rr::Phy31Scope s{ "a.swingend", this, nullptr, "node,door,angle,prev,angVel,state,rw", { (float)nodeIdx, (float)doorIdx, dr.m_angle, dr.m_prevAngle, dr.m_angVel, (float)dr.m_doorState, m_aCarNodes[(size_t)nodeIdx] ? 1.f : 0.f } }; } };
     PHY31A("a.swing", "node,door,angle,prev,angVel,state", (float)nodeIdx, (float)doorIdx, m_doors[doorIdx].m_angle, m_doors[doorIdx].m_prevAngle, m_doors[doorIdx].m_angVel, (float)m_doors[doorIdx].m_doorState);
+    notsa::rr::Phy31Scope swingCtx99{ "a.swingctx", this, nullptr, "door,dmgInt,status,canDmg,present,closed,open,d0,d1,d2,d3,d4,d5", // BOOTLOG31 (log only, pure reads); dN = damage manager door status
+        { (float)doorIdx, m_fDamageIntensity, (float)GetStatus(), CanDoorsBeDamaged() ? 1.f : 0.f, m_damageManager.IsDoorPresent(doorIdx) ? 1.f : 0.f, m_damageManager.IsDoorClosed(doorIdx) ? 1.f : 0.f, m_damageManager.IsDoorOpen(doorIdx) ? 1.f : 0.f,
+          (float)m_damageManager.GetDoorStatus((eDoors)0), (float)m_damageManager.GetDoorStatus((eDoors)1), (float)m_damageManager.GetDoorStatus((eDoors)2), (float)m_damageManager.GetDoorStatus((eDoors)3), (float)m_damageManager.GetDoorStatus((eDoors)4), (float)m_damageManager.GetDoorStatus((eDoors)5) } };
 #endif
 
     auto frame = m_aCarNodes[(size_t)nodeIdx];

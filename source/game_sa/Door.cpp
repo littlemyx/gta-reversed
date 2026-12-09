@@ -7,6 +7,9 @@
 #include "StdInc.h"
 
 #include "Door.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 float DOOR_SPEED_MIN_LIMIT = 0.001f; // 0x872304
 float DOOR_SPEED_MIN_LIMIT_TRAIN = 0.002f; // 0x872308
@@ -184,6 +187,13 @@ bool CDoor::ProcessImpact(CVehicle* vehicle, Const CVector& oldMoveSpeed, Const 
 
     // Is there enough acceleration to open the door?
     const bool posOpenRotation = m_openAngle >= m_closedAngle;
+#ifdef NOTSA_STATEHASH
+    { // BOOTLOG31 (log only, pure reads): the impact test; mult = the GetRandomNumberInRange(0.75, 1.5) draw
+        const bool res99 = posOpenRotation ? ang > limit : ang < -limit;
+        notsa::rr::Phy31Scope s{ "d.impact", vehicle, nullptr, "axis,dirn,accx,accy,accz,ang,limit,mult,posOpen,res,angle,closed,open",
+            { (float)m_axis, (float)m_dirn, acceleration.x, acceleration.y, acceleration.z, ang, limit, limit / POP_OPEN_DOOR_ACCEL_LIMIT, posOpenRotation ? 1.f : 0.f, res99 ? 1.f : 0.f, m_angle, m_closedAngle, m_openAngle } };
+    }
+#endif
     if (posOpenRotation) {
         return ang > limit;
     } else {

@@ -21,13 +21,19 @@ void LoadAndLaunchMissionInternal(int32 missionId) {
 
     CTimer::Suspend();
 
-    const auto StartScriptFromFile = [missionId](const char* filePath) {
+    // exe 0x489966: ChangeDir("\\") runs unconditionally, before the mission pack test
+    CFileMgr::ChangeDir("\\");
+
+    const auto StartScriptFromFile = [missionId](const char* filePath, bool needsBytes) {
         if (auto* file = CFileMgr::OpenFile(filePath, "rb")) {
             const int32 offsetToMission = CTheScripts::MultiScriptArray[missionId];
 
             CFileMgr::Seek(file, offsetToMission, 0);
             const auto bytesRead = CFileMgr::Read(file, &CTheScripts::MissionBlock[0], MISSION_SCRIPT_SIZE);
             CFileMgr::CloseFile(file);
+            if (needsBytes && bytesRead < 1) { // exe 0x4899EC: the mission pack loop retries without starting the script when nothing was read (main.scm has no such test)
+                return bytesRead;
+            }
 
             CTheScripts::WipeLocalVariableMemoryForMissionScript();
             CRunningScript* script = CTheScripts::StartNewScript(&CTheScripts::MissionBlock[0]);
@@ -43,18 +49,17 @@ void LoadAndLaunchMissionInternal(int32 missionId) {
     };
 
     if (CGame::bMissionPackGame) {
-        CFileMgr::ChangeDir("\\");
-        size_t bytesRead = 0;
         while (FrontEndMenuManager.CheckMissionPackValidMenu()) {
             CFileMgr::SetDirMyDocuments();
             sprintf_s(gString, "MPACK//MPACK%d//SCR.SCM", CGame::bMissionPackGame);
-            if (StartScriptFromFile(gString) >= 1) {
+            if (StartScriptFromFile(gString, true) >= 1) {
                 break;
             }
         }
+        CFileMgr::SetDir(""); // exe 0x489A2A: both branches meet at SetDir("") (the main.scm part is skipped for a mission pack)
     } else {
         CFileMgr::SetDir("");
-        StartScriptFromFile("data\\script\\main.scm");
+        StartScriptFromFile("data\\script\\main.scm", false);
     }
 
     CTimer::Resume();

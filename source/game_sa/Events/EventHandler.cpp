@@ -892,11 +892,13 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
     }
 
     m_EventResponseTask = [&]() -> CTask* {
-        const auto DoComputeDamageAndResponseForPersonality = [&] {
+        // `rawSource`: the `!m_bAddToEventGroup` copy of this code (0x4C01BA-0x4C0256) reads the field m_pSourceEntity (ebx = [e+0x14], 0x4C0236);
+        // only the copy at 0x4C062D-0x4C06D2 calls the virtual GetSourceEntity (0x4C069D / 0x4C06A1: a vehicle source gives its driver)
+        const auto DoComputeDamageAndResponseForPersonality = [&](bool rawSource = false) {
             const auto ce = m_History.GetCurrentEvent();
             if (!ce || ce->GetEventType() != EVENT_DAMAGE || !e->IsSameEventForAI(static_cast<CEventDamage&>(*ce))) {
                 if (!m_Ped->GetTaskManager().Has<TASK_COMPLEX_REACT_TO_ATTACK>() && !m_Ped->IsPlayer()) {
-                    if (const auto esrc = e->GetSourceEntity()) {
+                    if (const auto esrc = rawSource ? e->m_pSourceEntity : e->GetSourceEntity()) {
                         if (esrc->GetIsTypePed()) {
                             ComputePersonalityResponseToDamage(e, esrc->AsPed());
                         }
@@ -907,10 +909,8 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
         };
 
         if (!e->m_bAddToEventGroup) {
-            // NOTE(Pirulax):
-            // Originally the code here used `e->m_pSourceEntity`, but that was probably just a mistake,
-            // as the other code piece [copy paste of it] used `e->GetSourceEntity()`.
-            return DoComputeDamageAndResponseForPersonality();
+            // NOTE: this copy really reads `e->m_pSourceEntity` (0x4C01A6 / 0x4C0236), it is not a mistake: it ignores the driver of a vehicle source
+            return DoComputeDamageAndResponseForPersonality(true);
         }
 
         e->ProcessDamage(m_Ped);
@@ -1034,7 +1034,7 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
                 }
                 const auto tfall = notsa::cast<CTaskSimpleFall>(tsimplest);
                 if (const auto a = tfall->m_pAnim) { // 0x4C08ED
-                    if (a->m_BlendAmount > 0.5f && a->m_BlendDelta >= 0.f && a->m_CurrentTime < a->m_BlendHier->m_fTotalTime) {
+                    if (a->m_BlendAmount > 0.5f && !(a->m_BlendDelta < 0.f) && a->m_CurrentTime < a->m_BlendHier->m_fTotalTime) { // 0x4C0908: test ah,1 / jne skips only an ordered delta < 0
                         e->m_nAnimGroup = a->m_AnimGroupId;
                         e->m_nAnimID    = a->m_AnimId;
                         e->m_fAnimBlend = 4.f;

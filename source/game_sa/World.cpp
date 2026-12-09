@@ -299,12 +299,12 @@ void CWorld::FindObjectsInRangeSectorList(PtrListType& ptrList, const CVector& p
         entity->SetCurrentScanCode();
 
         // exe: `fcomp radiusSq` + `test ah, 5` / `jp`: only an ordered "less" counts, so a distance EQUAL to radius^2 or a NaN one is out
-        if (b2D) {
-            if (!(DistanceBetweenPointsSquared2D(CVector2D{ point }, entity->GetPosition()) < radiusSq)) {
-                continue;
-            }
-        } else {
-            if (!(DistanceBetweenPointsSquared(point, entity->GetPosition()) < radiusSq)) {
+        // exe 0x56354C..0x563588: the squares are summed as (dx^2 + dz^2) + dy^2 (2D: dx^2 + dy^2), not x^2 + y^2 + z^2 (a different order is 1 ulp off) (uncompiled)
+        {
+            const CVector pos = entity->GetPosition();
+            const float   dx = point.x - pos.x, dy = point.y - pos.y;
+            const float   distSq = b2D ? dx * dx + dy * dy : (dx * dx + (point.z - pos.z) * (point.z - pos.z)) + dy * dy;
+            if (!(distSq < radiusSq)) {
                 continue;
             }
         }

@@ -3701,10 +3701,12 @@ void CAutomobile::HydraulicControl() {
                 float angle = X87R(x87::atan2(gunLeftRight, gunUpDown) - DegreesToRadians(45.0f));
                 float change_rear_right = X87R(x87::cos(angle) * jumpFactor);
                 float change_front_right = X87R(x87::sin(angle) * jumpFactor);
-                suspensionChange[CAR_WHEEL_FRONT_LEFT]  = CmpMax(0.0f, -change_rear_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
-                suspensionChange[CAR_WHEEL_REAR_LEFT]   = CmpMax(0.0f, -change_front_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
-                suspensionChange[CAR_WHEEL_FRONT_RIGHT] = CmpMax(0.0f, +change_front_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
-                suspensionChange[CAR_WHEEL_REAR_RIGHT]  = CmpMax(0.0f, +change_rear_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
+                // exe 0x6A0EC1-0x6A0F03: call 0x420800 with ([esp+4] = x, [esp+8] = 0.0f), which returns (x > 0.0f ? x : 0.0f), so
+                // x == -0.0 (centred stick: -cos * 0) and NaN give +0.0f; CmpMax(0.0f, x) would return x there
+                suspensionChange[CAR_WHEEL_FRONT_LEFT]  = CmpMax(-change_rear_right, 0.0f);
+                suspensionChange[CAR_WHEEL_REAR_LEFT]   = CmpMax(-change_front_right, 0.0f);
+                suspensionChange[CAR_WHEEL_FRONT_RIGHT] = CmpMax(+change_front_right, 0.0f);
+                suspensionChange[CAR_WHEEL_REAR_RIGHT]  = CmpMax(+change_rear_right, 0.0f);
             }
         }
 

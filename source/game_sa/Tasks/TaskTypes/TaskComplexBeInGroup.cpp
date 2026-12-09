@@ -42,6 +42,10 @@ CTask* CTaskComplexBeInGroup::MonitorMainGroupTask(CPed* ped) {
         const auto gm = CPedGroups::GetGroup(m_nGroupId).GetIntelligence().GetTaskMain(ped);
         BG71("M", "task=%p group=%d groupMain=%p groupMainType=%d stored=%p storedId=%d sub=%d", (const void*)this, (int)m_nGroupId, (const void*)gm, gm ? (int)gm->GetTaskType() : -1,
             (const void*)m_MainTask, (int)m_nMainTaskId, m_pSubTask ? (int)m_pSubTask->GetTaskType() : -1);
+        if (notsa::rr::Tp97MonWant()) { // BOOTLOG97 (log only)
+            const int gmType = gm ? (int)gm->GetTaskType() : -1;
+            notsa::rr::BootLog97Mon(ped, this, (int)m_nGroupId, gm, gmType, m_MainTask, (int)m_nMainTaskId, gm ? ((gm != m_MainTask || gmType != (int)m_nMainTaskId) ? 1 : 0) : -1);
+        }
     }
 #endif
     if (const auto groupMainTask = CPedGroups::GetGroup(m_nGroupId).GetIntelligence().GetTaskMain(ped)) {

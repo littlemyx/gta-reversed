@@ -7,6 +7,9 @@
 #include "StdInc.h"
 
 #include "Task.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 // 0x61A660 (body; scalar deleting dtor is the virtual slot 0)
 // The exe's destructors store the vftable (`mov [ecx], 0x86D48C`), so a stale pointer to a deleted task dispatches to the CTask base virtuals.
@@ -18,11 +21,20 @@ void* CTask::operator new(size_t size) {
 #ifdef NOTSA_PORTABLE
     GetTaskPool()->NotsaCheckAllocSize(size, "task");
 #endif
+#ifdef NOTSA_STATEHASH
+    void* const task97 = GetTaskPool()->New();
+    notsa::rr::BootLog97New(task97, size); // BOOTLOG97 (log only)
+    return task97;
+#else
     return GetTaskPool()->New();
+#endif
 }
 
 // 0x61A5B0
 void CTask::operator delete(void* object) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog97Del(object); // BOOTLOG97 (log only)
+#endif
     GetTaskPool()->Delete(static_cast<CTask*>(object));
 }
 

@@ -3446,8 +3446,58 @@ void BootLog96(const CPed* p, const char* tag, const char* fmt, ...) {
     };
     q("spine1", PED_NODE_UPPER_TORSO); q("neck", PED_NODE_NECK); q("head", PED_NODE_HEAD);
     if (*fmt) { std::fputc(' ', f); va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap); }
-    if (tag[1] == '<' && (tag[0] == 'G' || tag[0] == 'R' || tag[0] == 'A')) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
+    if ((tag[1] == '<' && (tag[0] == 'G' || tag[0] == 'R' || tag[0] == 'A')) || (tag[0] == 'U' && tag[1] == 0)) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
     std::fputc('\n', f); std::fflush(f);
+}
+// BOOTLOG97 (log only, off by default). See statehash.h.
+static FILE* Tp97File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TP97", f, init); }
+static bool Tp97Rows() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static bool everRecorded = false;
+    static const bool boot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_TP97_BOOT"); return e && *e == '1'; }();
+    if (g_recording) everRecorded = true;
+    else if (boot && !everRecorded) return Tp97File() != nullptr; // rows rec=-1
+    return g_recording && Tp97File() && Boot34In("NOTSA_BOOTLOG_TP97_REC", "0-0", ranges, init);
+}
+static bool Tp97Callers() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Boot34In("NOTSA_BOOTLOG_TP97_CALLERS", "999999999-999999999", ranges, init); }
+static int Tp97Slot(const void* t) {
+    if (!t) return -1;
+    const auto idx = GetTaskPool()->GetIndex(static_cast<const CTask*>(t));
+    return (idx >= 0 && idx < (decltype(idx))GetTaskPool()->GetSize()) ? (int)idx : -2; // -2 = not a pool pointer
+}
+static void Tp97Tail(FILE* f, bool callers) {
+    if (callers) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
+    std::fputc('\n', f); std::fflush(f);
+}
+void BootLog97New(const void* task, size_t size) {
+    if (!task || !Tp97Rows()) return;
+    FILE* f = Tp97File();
+    std::fprintf(f, "n %d %u %d %zu", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Tp97Slot(task), size);
+    Tp97Tail(f, Tp97Callers());
+}
+void BootLog97Del(const void* task) {
+    if (!task || !Tp97Rows()) return;
+    FILE* f = Tp97File();
+    std::fprintf(f, "d %d %u %d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Tp97Slot(task));
+    Tp97Tail(f, Tp97Callers());
+}
+static void BootLog97Frame() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    if (!g_recording || !Tp97File() || !Boot34In("NOTSA_BOOTLOG_TP97_SNAP", "999999999-999999999", ranges, init)) return;
+    FILE* f = Tp97File(); auto pool = GetTaskPool();
+    for (int32 i = 0; i < (int32)pool->GetSize(); i++)
+        if (CTask* t = pool->GetAt(i)) std::fprintf(f, "s %d %u %d %d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)i, (int)t->GetTaskType());
+    std::fflush(f);
+}
+bool Tp97MonWant() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Tp97File() && Boot34In("NOTSA_BOOTLOG_TP97_MON", "999999999-999999999", ranges, init); }
+void BootLog97Mon(const CPed* ped, const void* self, int groupId, const void* groupMain, int groupMainType, const void* stored, int storedId, int differ) {
+    FILE* f = Tp97File(); if (!f) return;
+    const int ss = Tp97Slot(stored);
+    int alloc = -1, nowType = -1;
+    if (ss >= 0) { alloc = GetTaskPool()->IsFreeSlotAtIndex(ss) ? 0 : 1; if (alloc) nowType = (int)GetTaskPool()->GetAt(ss)->GetTaskType(); }
+    std::fprintf(f, "T %d %u ped=%d self=%d group=%d groupMain=%d/%d stored=%d alloc=%d nowType=%d storedId=%d differ=%d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(),
+        ped ? (int)GetPedPool()->GetIndex(ped) : -1, Tp97Slot(self), groupId, Tp97Slot(groupMain), groupMainType, ss, alloc, nowType, storedId, differ);
+    std::fflush(f);
 }
 // BOOTLOG95 (log only, off by default). See statehash.h.
 static FILE* Wnt95File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WNT95", f, init); }
@@ -4471,6 +4521,7 @@ static void BootLog93Frame() {
 
 void OnFrame() {
     BootLog93Frame(); // BOOTLOG93
+    BootLog97Frame(); // BOOTLOG97
     BootLog79Frame(); // BOOTLOG79 MS row
     BootLogRow('F'); // SH5 NOTSA_SH_BOOTLOG
     BootLogFrame(); // BOOTLOG camera row of the boot frames

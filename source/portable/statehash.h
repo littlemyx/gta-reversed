@@ -347,10 +347,22 @@ void BootLog92(const float* origin, const float* target, const char* flags, int 
 // 10 everything), the keyframe quaternions (x,y,z,w hex) of spine1 (PED_NODE_UPPER_TORSO) / neck / head, then the tag's fields. Tags: G< / G> CPedIK::PointGunInDirection
 // (zAngle distance flag normalize; G= limbResult canReach headAngle before the torso rotation), R< / R> RotateTorso (bone node, yaw / pitch, changeRoll), A< / A>
 // RotateTorsoForArm (direction), B< / B> CEntity::UpdateAnim's RpAnimBlendClumpUpdateAnimations (step, onScreen), U after CEntity::UpdateRpHAnim's
-// RpHAnimHierarchyUpdateMatrices (head bone matrix at). '<' rows of G / R / A get callers.
+// RpHAnimHierarchyUpdateMatrices (head bone matrix at), S< / S> CPedIK::PitchForSlope (slope pitch / roll, body roll, limit mult, isDying / bFallenDown, BONE_SPINE quat;
+// S> is taken before bSlopePitch is cleared). '<' rows of G / R / A and the U rows get callers.
 bool Ik96Want(const CPed* ped);
 void BootLog96(const CPed* ped, const char* tag, const char* fmt, ...);
 struct Ik96Scope { const CPed* p; const char* tag; Ik96Scope(const CPed* ped, const char* t) : p(Ik96Want(ped) ? ped : nullptr), tag(t) {} ~Ik96Scope() { if (p) BootLog96(p, tag, ""); } Ik96Scope(const Ik96Scope&) = delete; Ik96Scope& operator=(const Ik96Scope&) = delete; };
+// BOOTLOG97 (log only, off by default): NOTSA_BOOTLOG_TP97=<file> = CTask pool rows.
+//  n / d rows: one per CTask::operator new / operator delete: "n rec fc slot size" / "d rec fc slot" (rec=-1 before the recording / replay starts) of the recorded frames
+//    in _REC=lo-hi[,..] (default 0-0); _BOOT=1 also logs the frames before the recording / replay starts. In _CALLERS=lo-hi[,..] (default none) the rows get callers
+//    (for d the first caller is the scalar deleting destructor of the concrete task class; the type is not readable in operator delete).
+//  s rows: at the start of OnFrame of the recorded frames in _SNAP=lo-hi[,..] (default none): "s rec fc slot type" per allocated pool slot.
+//  T rows: per CTaskComplexBeInGroup::MonitorMainGroupTask in _MON=lo-hi[,..] (default none), before the compare: ped slot, the BeInGroup task slot, group id, groupMain
+//    slot / type, m_MainTask slot / allocated / the type of the task now in that slot, m_nMainTaskId, differ (groupMain != m_MainTask || type != m_nMainTaskId; -1 = no groupMain).
+void BootLog97New(const void* task, size_t size);
+void BootLog97Del(const void* task);
+bool Tp97MonWant();
+void BootLog97Mon(const CPed* ped, const void* self, int groupId, const void* groupMain, int groupMainType, const void* stored, int storedId, int differ);
 bool Wnt95Want();
 void BootLog95(const CWanted* w, int entered, int countryside, int noDecay, int chaosBefore, unsigned lastBefore, int wantedBefore);
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the

@@ -189,6 +189,15 @@ void CPedIK::PitchForSlope() {
     constexpr float K_30 = std::bit_cast<float>(0x3F060A92u), K_M35 = -std::bit_cast<float>(0x3F1C61AAu), K_45 = std::bit_cast<float>(0x3F490FDBu);
     const auto clumpData = RpAnimBlendClumpGetData(m_pPed->GetRpClump());
     const auto hier = GetAnimHierarchyFromSkinClump(m_pPed->GetRpClump());
+#ifdef NOTSA_STATEHASH
+    const bool want96 = notsa::rr::Ik96Want(m_pPed); // BOOTLOG96 (log only)
+    const auto Log96 = [&](const char* tag) {
+        const RtQuat& sq = clumpData->m_FrameDatas[RpHAnimIDGetIndex(hier, BONE_SPINE)].KeyFrame->q;
+        notsa::rr::BootLog96(m_pPed, tag, "slopePitch=%08x slopeRoll=%08x bodyRoll=%08x limitMult=%08x dying=%d fallen=%d moveState=%d spine=%08x,%08x,%08x,%08x", IK96_HEX(m_fSlopePitch), IK96_HEX(m_fSlopeRoll),
+            IK96_HEX(m_fBodyRoll), IK96_HEX(m_fSlopePitchLimitMult), (int)m_pPed->IsStateDying(), (int)m_pPed->bFallenDown, (int)m_pPed->m_nMoveState, IK96_HEX(sq.imag.x), IK96_HEX(sq.imag.y), IK96_HEX(sq.imag.z), IK96_HEX(sq.real));
+    };
+    if (want96) Log96("S<");
+#endif
 
     if (std::abs(m_fBodyRoll) > 0.01f) {
         m_fBodyRoll = ClampMaxFirst(m_fBodyRoll, -K_30, K_30);
@@ -294,6 +303,9 @@ void CPedIK::PitchForSlope() {
         m_pPed->UpdateRwFrame();
     }
 
+#ifdef NOTSA_STATEHASH
+    if (want96) Log96("S>"); // BOOTLOG96 (log only)
+#endif
     bSlopePitch = false;
 }
 

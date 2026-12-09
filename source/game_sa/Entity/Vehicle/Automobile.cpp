@@ -3623,7 +3623,8 @@ void CAutomobile::HydraulicControl() {
     }
 
     bool setPrevRatio = false;
-    if (m_wMiscComponentAngle >= 20 || m_PrevSpeed <= 0.02f || m_GasPedal == 0.0f) {
+    // 0x6A0A60-0x6A0A71: fcomp 0.02 / test ah,0x41 / jne -> the "<=" branch is taken for an unordered (NaN) m_PrevSpeed too
+    if (m_wMiscComponentAngle >= 20 || !(m_PrevSpeed > 0.02f) || m_GasPedal == 0.0f) {
         if (m_wMiscComponentAngle && m_wMiscComponentAngle < 61 && m_PrevSpeed < 0.01f) {
             m_wMiscComponentAngle--;
             if (m_wMiscComponentAngle == 0) // 0x6A0B16-0x6A0B3A: `test ax, ax; jne` after the decrement

@@ -5200,7 +5200,8 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         ) {
             bOnWater = false;
 
-            auto fTurnForceMult = GetForward().z * m_fTurnMass * -0.00017F * vecBuoyancyForce.z;
+            // exe 0x6DC0B4-0x6DC0D4: forward.z * turnMass * TIMESTEP (fmul [0xB7CB5C] at 0x6DC0C8) * -0.00017 * force.z; the port dropped the time step
+            auto fTurnForceMult = GetForward().z * m_fTurnMass * CTimer::GetTimeStep() * -0.00017F * vecBuoyancyForce.z;
             CPhysical::ApplyTurnForce(GetForward() * fTurnForceMult, GetUp());
 
             auto fMoveForceMult = DotProduct(m_vecMoveSpeed, GetForward()) / -2.0f * m_fMass;

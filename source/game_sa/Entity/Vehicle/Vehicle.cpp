@@ -5424,7 +5424,8 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
 
     // Handle wave collision
     if (!bPostCollision && bOnWater && GetUp().z > 0.0F) {
-        auto fWaveMult = floorf((fImmersionDepth - *fLastWaterImmersionDepth) * 10000.0F);
+        // exe 0x6DCEDD-0x6DCF1F: the product is truncated by _ftol (0x821B40) and only its low 16 bits are used (movsx edx, di), then converted back to float
+        const auto fWaveMult = (float)(int16)NOTSA_FTOL(int32, (fImmersionDepth - *fLastWaterImmersionDepth) * 10000.0F);
         auto fAudioVolume = fWaveMult * boatHandling->m_fWaveAudioMult;
         if (fAudioVolume > 200.0F)
             m_vehicleAudio.AddAudioEvent(eAudioEvents::AE_BOAT_HIT_WAVE, fAudioVolume);

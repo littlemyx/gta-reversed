@@ -1,0 +1,38 @@
+exe_addr	function	verdict	note
+0x71FAE0	CEntity::IsEntityOccluded	MATCH	0x71FAE0-0x7200A2: bound centre before count test; signed16 dist vs z-radius (fcompp C0|C2 parity, NaN skips); 0.9 radius, long-edge select (fcomp 0x41); corner order min,max,(minx,maxy,maxz),(maxx,miny,minz) with matrix alloc after an earlier failure; 60/30 size gate; 2 extra points for large objects
+0x71F960	COccluder::NearCamera	MATCH	0x71F960-0x71FA39: FixedFloat /4 members, max(len,wid) via fcom, sqrt(dz^2+dy^2+dx^2) in x87, minus ext*0.5, < 250 (test ah,5 jp; NaN false)
+0x45C940	CReplay::StorePedUpdate	MATCH	0x45C940-0x45CA62: in-place field writes, packet 0x34, heading/brightness ftol scales, entity flag bits 7/30/31, first-person visible clear, vehicle pool index+1, weapon word ped+0x740, animgroup ped+0x4D4; padding untouched
+0x5DC510	CPlantMgr::_ColEntityCache_Update	MATCH	0x5DC510-0x5DC8A2: fast path (null entity), prune (dist > max, NaN keeps; area==curr or 13), sector clamp 0..119 (floor), scancode set before area test, procobject bit26, atomic type + flag 0x200, cache search, dist <= max (NaN skips), AddEntry result untested, unused-list-empty stops
+0x45C440	CReplay::ShouldStandardCameraBeProcessed	MATCH	0x45C440-0x45C44F: Mode != PLAYBACK (cmp 1, setne)
+0x4C4570	CAtomicModelInfo::SetupVehicleUpgradeFlags	MATCH	0x4C4570-0x4C47DA: bit15 early out; flags &= 0xFF; chassis table first then dummy table (names/values verified against 0x85BB.. pairs); bit layout 8/10-14/15; strncmp(table,name,strlen(table))
+0x45EBB0	CReplay::RecordVehicleDeleted	MATCH	0x45EBB0-0x45EC1B: mode==RECORD(0) gate, 99984 block limit, type 0xD + word pool index (ptr diff / 0xA18) at +2, end block; only the pad byte at +1 is zeroed by Record.Write (exe leaves it)
+0x45EC20	CReplay::RecordPedDeleted	MATCH	0x45EC20-0x45EC8B: same as vehicle variant, type 0xE, ped size 0x7C4 pool index
+0x4C7300	CPedModelInfo::IncrementVoice	MATCH	0x4C7300-0x4C7340: signed16 min/max < 0 -> -1; ++id; id > max or id < min -> min
+0x485B10	CRunningScript::GetPadState	MATCH	0x485B10-0x485BC1: 20-entry jump table = sequential CPadState words 0..0x26 (CPadState all int16), default 0; pad from GetPad(playerIndex)
+0x72DC10	CCullZones::AddMirrorAttributeZone	MATCH	0x72DC10-0x72DD15: zoneDef fields (x,y = pos - vec1 - vec2; vec*2; minZ/maxZ) at +0..+0xE, mirrorV +0x10, normals *100 ftol to +0x14..16, flags byte +0x17; count++ last
+0x598240	InteriorManager_c::GetPedsInteriorGroup	MATCH	0x598240-0x598280: group list walk (next +4), signed-byte ped count at +0x36, ped ptr array +0x38; null when absent
+0x4C98F0	CWeaponModelInfo::Init	MATCH	0x4C98F0-0x4C9910: CClumpModelInfo::Init then weapon type dword +0x24 = 0
+0x40EB70	CStreaming::LoadScene	MATCH	0x40EB70-0x40ED71: loading-scene flag, Players[0] ped -> FindPlayerCoors(-1) else 0, requested-list walk from the tail with next saved first and mask 0x3E, Delete/RequestBigBuildings/LoadIpls/LoadAll/AddModelsToRequestList(0x20)/radar/paths, outside-area branch (5x zone vehicle when zones differ, cop models of the level of the point), InstanceLoadedModels, clear flag 0x20, ManageAllPopulation
+0x4047B0	CIplStore::GetIplEntityIndexArray	MATCH	0x4047B0-0x4047BB: one table load (the 0x2B0 size in the noverdict list is a size overshoot)
+0x46A9C0	CScriptsForBrains::AddNewStreamedScriptBrainForCodeUse	MATCH	0x46A9C0-0x46AA2B: first free of 70 slots, index, strcpy name +0xC, type, group -1, active, radius 5.0, no bounds check
+0x464700	CRunningScript::GetIndexOfGlobalVariable	MATCH	0x464700-0x46478A: type 2 -> word; type 7 -> 6-byte array operand (base,idxloc,size,flags), flag bit 7 selects global/local index var (mission locals vs script locals), base+idx*4 truncated to 16 bits; other type returns low word of this
+0x407A40	CStreaming::ClearFlagForAll	MATCH	0x407A40-0x407A5C: flags byte +6 &= ~mask over 26316 infos (0x14 stride)
+0x43ED80	CEntryExitManager::ResetAreaCodeForVisibleObjects	MATCH	0x43ED80-0x43EDAF: pop-and-restore loop then unconditional dec (count -1 at exit); for a negative entry count the exe walks off the list, the port does not enter the loop (documented UB, kept)
+0x6F9F60	CScripted2dEffects::GetIndex	MATCH	0x6F9F60-0x6F9F80: pointer equality against 64 elements of 0x40 bytes, -1 if none; the port also rejects interior pointers (never happens in the exe, equality only)
+0x407F00	CStreaming::HasSpecialCharLoaded	MATCH	0x407F00-0x407F18: info (slot+290) load state byte +0x10 == 1
+0x409D10	CStreaming::RequestSpecialModel	MATCH	0x409D10-0x409FE8: key+cd-size shortcut, ped (0x7C4) and object (0x19C) pool removal loops from the top with refcount re-test, key swap, 1000-model old-name scan (last match wins), txd addref/remove/removeref-without-delete only with a live RW dict, FindItem + cdposn/img/next -1, ClearTexDictionary/SetTexDictionary(generic if no slot), RequestModel
+0x55B980	CStats::DisplayScriptStatUpdateMessage	UNSURE	0x55B980-0x55BB2A: entry gate (pad+0x117, show flag, widescreen, help message, displayed flag, menus; clears displayed flag on exit), capped test (< 1000, NaN continues), 0xD2 case 10.0, <=1.0 gate (NaN shows); the two byte-indexed jump tables (0x55BB38 / 0x55BBDC) were not decoded, so the per-stat grouping and the group-members case (0x55BA9E) were not proven. HUD only
+0x46ABC0	CTheScripts::RemoveFromWaitingForScriptBrainArray	MATCH	0x46ABC0-0x46AC03: 150 slots, entity and int16 index equal -> clear ref, entity null, index 0xFFFF
+0x46AB60	CTheScripts::AddToWaitingForScriptBrainArray	MATCH	0x46AB60-0x46ABAF: one pass, existing entity ends, last empty slot wins (int16 index), RegisterReference, index store
+0x464BB0	CTheScripts::WipeLocalVariableMemoryForMissionScript	MATCH	0x464BB0-0x464BC0: 0x400 dwords zero at 0xA48960 (= LocalVariablesForCurrentMission, 1024)
+0x45A160	CVehicleRecording::RemoveAllRecordingsThatArentUsed	MATCH	0x45A160-0x45A1A2: 475 slots, data != null and refcount byte == 0 -> free, null, RemoveModel(slot + 0x649B)
+0x407D10	CStreaming::DisableCopBikes	MATCH	0x407D10-0x407D19: byte store to 0x9654BF
+0x46A7C0	CTheScripts::ClearAllSuppressedCarModels	MATCH	0x46A7C0-0x46A7D1: 0x28 dwords = -1 at 0xA44940 (array is 40 entries up to 0xA449E0)
+0x5F8560	CPedGroupIntelligence::SetScriptCommandTask	MATCH	0x5F8560-0x5F857A: SetTask(ped, task, &pairs+0x14C, -1, force=1)
+0x600860	CDecisionMakerTypesFileLoader::GetPedDMName	MATCH	0x600860-0x60087A: strcpy(name, table[index]) from 0x8D2364
+0x40B080	CStreaming::RemoveCurrentZonesModels	MATCH	0x40B080-0x40B32B: ped slots (flag 2 cleared, deletable/remove for the model and its txd id+0x4E20, slot -1), loaded count 0, RequestModel(7, 2), 10 gangs x first 5 slots (2000 = unused) with the same model+txd deletable logic, zone type -1, gang masks 0
+0x4810C0	CTheScripts::GetUniqueScriptThingIndex	MATCH	0x4810C0-0x4810DE: type 8 -> (ScriptReferenceIndex[idx] << 16) | idx, else -1
+0x470660	CStreamedScripts::Initialise	MATCH	0x470660-0x470695: 82 entries (0x20 stride) memory 0, users 0, index 0xFFFF, name[0] 0, size 0; largest size and count 0; the port also zeroes name[1..19] and the pad byte (never observable)
+0x6FA6F0	CScripted2dEffects::Init	MATCH	0x6FA6F0-0x6FA769: 64 slots activated 0, ref index 1, task id -1, user lists -1 (2 x 4 dwords) + use-list byte, pairs cleared, again flag 0, radius -1.0
+0x4083C0	CStreaming::InitImageList	MATCH	0x4083C0-0x4084AE: 8 files name[0]=0 and handle 0, then the two IMGs opened/flagged; the exe also stores two unnamed dwords (0x8E48A4 = index of the last IMG, 0x8E48A8 = 0) that the port has no reader for
+0x46A8C0	CScriptsForBrains::Init	MATCH	0x46A8C0-0x46A8F9: 70 entries index -1, type -1, group -1, active 1, radius 5.0, name 8 bytes zero

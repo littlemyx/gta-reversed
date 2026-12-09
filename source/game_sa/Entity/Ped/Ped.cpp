@@ -3735,7 +3735,7 @@ void CPed::PreRenderAfterTest()
         ShoulderBoneRotation(GetRpClump());
         m_bDontUpdateHierarchy = true;
     }
-    float windMod{};
+    float windMod{ 1.0f }; // exe 0x5E6943: `mov [esp+0x18], 0x3F800000`; both out pointers of FindWindModifier (0x5E6965/0x5E696A) point at this slot, and it accumulates (`+=`) into it, the port started at 0
     const auto rainAffectsPlayer = IsPlayer() && CWindModifiers::FindWindModifier(GetPosition(), &windMod, &windMod) && !CCullZones::PlayerNoRain();
     const auto drivingOpenTopVeh = IsStateDriving() && m_pVehicle /* 0x5E69A3: no bInVehicle test */ && (m_pVehicle->IsBike() || m_pVehicle->IsAutomobile() && m_pVehicle->IsOpenTopCar());
 

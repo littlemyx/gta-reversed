@@ -83,7 +83,7 @@ int32 CScripted2dEffects::GetIndex(const C2dEffectPedAttractor* effect) {
 int32 CScripted2dEffects::AddScripted2DEffect(float radius) {
     const auto slot = FindFreeSlot();
     if (slot == -1) {
-        return NUM_SCRIPTED_2D_EFFECTS;
+        return -1; // 0x6FA7C0-0x6FA7E1: no free slot => eax = -1 (or edx, 0xFFFFFFFF; mov eax, edx), not 0x40
     }
 
     ms_activated[slot]             = true;
@@ -93,7 +93,8 @@ int32 CScripted2dEffects::AddScripted2DEffect(float radius) {
     ms_radii[slot]                 = radius;
     rng::fill(ms_userLists[slot].m_UserTypes, -1);
     rng::fill(ms_userLists[slot].m_UserTypesByPedType, -1);
-    ms_effectPairs[slot] = CScriptedEffectPairs{};
+    // 0x6FA813-0x6FA81F: calls CScriptedEffectPairs::Clear (0x6F9EB0), which leaves Effects[1].PartnerTask untouched (stale value kept); a fresh struct would reset it to -1
+    ClearEffectPairs(ms_effectPairs[slot]);
     return slot;
 }
 

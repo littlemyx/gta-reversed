@@ -8,6 +8,9 @@
 #include "ColHelpers.h"
 #include "ProcObjectMan.h"
 #include "Fx/FxFtol.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 //! @notsa The plant-triangle proximity tests of 0x5DC8B0 / 0x5DBF20: points are handled as differences d = center - point, the squared length is (z*z + y*y) + x*x (all rounded per operation, PC24)
 static bool PlantDiffIsNear(const CVector& d) {
@@ -383,6 +386,20 @@ void CPlantMgr::Update(const CVector& cameraPosition) {
     // exe: byte counters (0x5DCFB8: `test al, 0x1F`; 0x5DD01B: `movzx ecx, al; and ecx, 7`): unsigned, an int8 `%` goes negative after 128 frames
     NOTSA_GLOBAL_LOCAL(nUpdateEntCache, 0xC09171, (uint8), {});
     NOTSA_GLOBAL_LOCAL(nLocTriSkipCounter, 0xC09170, (uint8), {});
+
+#ifdef NOTSA_STATEHASH // BOOTLOG117 (log only, pure reads)
+    const auto Log117 = [&](const char* tag, bool callers) {
+        if (!notsa::rr::BootLog117On()) return;
+        const auto Len = [](auto* head, auto next) { int n = 0; for (auto* p = head; p && n < 1000000; p = next(p)) n++; return (float)n; };
+        const auto NextTri = [](CPlantLocTri* t) { return t->m_NextTri; };
+        notsa::rr::BootLog117Row(tag, "nUpdateEntCache,nLocTriSkipCounter,scanCode,camX,camY,camZ,closeColEnts,unusedColEnts,unusedLocTris,closeLoc0,closeLoc1,closeLoc2,closeLoc3",
+            { (float)(int)nUpdateEntCache, (float)(int)nLocTriSkipCounter, (float)(int)m_scanCode, cameraPosition.x, cameraPosition.y, cameraPosition.z,
+              Len(m_CloseColEntListHead, [](CPlantColEntEntry* e) { return e->m_NextEntry; }), Len(m_UnusedColEntListHead, [](CPlantColEntEntry* e) { return e->m_NextEntry; }),
+              Len(m_UnusedLocTriListHead, NextTri), Len(m_CloseLocTriListHead[0], NextTri), Len(m_CloseLocTriListHead[1], NextTri), Len(m_CloseLocTriListHead[2], NextTri), Len(m_CloseLocTriListHead[3], NextTri) }, callers);
+    };
+    Log117("pm.upd.in", true);
+    struct Out117_t { decltype(Log117)& f; ~Out117_t() { f("pm.upd.out", false); } } out117{ Log117 };
+#endif
 
     IncrementScanCode();
     CGrassRenderer::SetCurrentScanCode(m_scanCode);

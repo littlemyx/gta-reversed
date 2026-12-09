@@ -1356,6 +1356,9 @@ float CCarCtrl::FindAngleToWeaveThroughTraffic(CVehicle* vehicle, CPhysical* phy
     const auto  minY = (float)((x87d)pos.y - searchDist);
     const auto  maxY = (float)(searchDist + pos.y);
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog118Row("weave.in", vehicle, "targetAngle,heading,distMult,speed,lookAhead,searchDist,minX,minY,maxX,maxY,style", { targetAngle, heading, distMult, (float)speed, (float)lookAhead, (float)searchDist, minX, minY, maxX, maxY, (float)vehicle->m_autoPilot.m_nCarDrivingStyle }); // BOOTLOG118 (log only)
+#endif
     const auto sectors = GetTrafficSectorRange(minX, minY, maxX, maxY);
 
     CWorld::AdvanceCurrentScanCode();
@@ -1417,13 +1420,21 @@ float CCarCtrl::FindAngleToWeaveThroughTraffic(CVehicle* vehicle, CPhysical* phy
     const auto lowerDiff = X87R(std::abs(Wrap((x87d)lowerAngle - middle)));
     const auto upperDiff = X87R(std::abs(Wrap((x87d)upperAngle - middleF)));
 
+#ifdef NOTSA_STATEHASH
+    const auto Ret118 = [&](int path, float r) { // BOOTLOG118 (log only)
+        notsa::rr::BootLog118Row("weave.out", vehicle, "path,ret,lower,upper,middle,middleF,lowerDiff,upperDiff,targetAngle,heading", { (float)path, r, lowerAngle, upperAngle, (float)middle, middleF, (float)lowerDiff, (float)upperDiff, targetAngle, heading });
+        return r;
+    };
+#else
+    const auto Ret118 = [](int, float r) { return r; };
+#endif
     if (lowerDiff > std::numbers::pi_v<float> / 2.0f && upperDiff > std::numbers::pi_v<float> / 2.0f) { // 0x858FE4
-        return middleF;
+        return Ret118(1, middleF);
     }
     if (std::abs(lowerDiff - upperDiff) < 0.08f) { // 0x859018
-        return upperAngle;
+        return Ret118(2, upperAngle);
     }
-    return lowerDiff < upperDiff ? lowerAngle : upperAngle;
+    return Ret118(lowerDiff < upperDiff ? 3 : 4, lowerDiff < upperDiff ? lowerAngle : upperAngle);
 }
 
 // 0x4226F0
@@ -6093,7 +6104,16 @@ void CCarCtrl::SteerAICarWithPhysicsFollowPath(CVehicle* vehicle, float* pSteer,
         break;
     }
     float steer = (float)WrapAngleToPi((x87d)angle - heading);
+#ifdef NOTSA_STATEHASH
+    const float steerPreClamp118 = steer; // BOOTLOG118 (log only)
+    const double wrapped118 = (double)WrapAngleToPi((x87d)angle - heading);
+#endif
     steer = ClampSteerToMax(vehicle, steer); // 0x427FE0
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog118Row("sa.steer", vehicle, "targetX,targetY,distToStart,targetAngle,heading,angleAfterWeave,wrapped,wrappedLoErr,steerBeforeClamp,maxSteer,steerAfterClamp,style,mission,curK,startX,startY,curDirX,curDirY,posX,posY,fwdX,fwdY",
+        { targetX, targetY, distToStart, targetAngle, heading, angle, (float)wrapped118, (float)(wrapped118 - (double)(float)wrapped118), steerPreClamp118, (float)FindMaxSteerAngleOriginal(vehicle), steer, (float)ap.m_nCarDrivingStyle, (float)ap.m_nCarMission,
+          curK, startX, startY, curDirX, curDirY, pos.x, pos.y, fwd2D.x, fwd2D.y }, true); // BOOTLOG118 (log only)
+#endif
 
     // The speed along the forward direction. x87: kept in extended precision until stored
     const auto& vehFwd  = vehicle->m_matrix->GetForward();

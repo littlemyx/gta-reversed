@@ -107,12 +107,29 @@ void ProcObjectMan_c::ReturnEntityToPool(ProcObjectListItem* item) {
 
 // 0x5A3F20
 int32 ProcObjectMan_c::ProcessTriangleAdded(CPlantLocTri* plant) {
+#ifdef NOTSA_STATEHASH // BOOTLOG117 (log only)
+    notsa::rr::BootLog117Row("po.pta.in", "surface,createsPlants,createsObjects,createdObjects,numSurfaceInfos,v1x,v1y,v1z", { (float)plant->m_SurfaceId, plant->m_createsPlants ? 1.f : 0.f, plant->m_createsObjects ? 1.f : 0.f, plant->m_createdObjects ? 1.f : 0.f, (float)m_numProcSurfaceInfos, plant->m_V1.x, plant->m_V1.y, plant->m_V1.z }, true);
+    int infoIdx117 = -1;
+#endif
     auto count = 0;
     for (auto& info : std::span{ m_ProcObjSurfaceInfos, (size_t)m_numProcSurfaceInfos}) {
+#ifdef NOTSA_STATEHASH
+        infoIdx117++;
+#endif
         if (info.m_SurfaceId == plant->m_SurfaceId) {
+#ifdef NOTSA_STATEHASH
+            const auto r0 = (float)notsa::rr::RandCountNow();
+            const auto added = info.AddObjects(plant);
+            notsa::rr::BootLog117Row("po.info", "infoIdx,surface,added,rand0", { (float)infoIdx117, (float)info.m_SurfaceId, (float)added, r0 });
+            count += added;
+#else
             count += info.AddObjects(plant);
+#endif
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog117Row("po.pta.out", "count", { (float)count });
+#endif
     return count;
 }
 

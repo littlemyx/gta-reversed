@@ -4430,6 +4430,47 @@ void BootLog116Row(const char* tag, const CEntity* a, const CEntity* b, const ch
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG117 / 118 (log only, off by default, pure reads). See statehash.h.
+static FILE* Misc117File(const char* env, FILE*& f, bool& init) { return Boot8File(env, f, init); }
+static bool Misc117Win(const char* env, const char* recEnv, const char* def, bool& anyInit, bool& any, std::vector<std::pair<int, int>>& ranges) {
+    if (!anyInit) { anyInit = true; any = std::getenv(env) != nullptr; ranges = Boot30Ranges(recEnv, def); }
+    return any && g_recording && Boot30In(ranges, LoadLogRecFrame());
+}
+static void Misc117Row(FILE* h, char kind, const char* tag, const char* names, std::initializer_list<float> v, bool callers) {
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "%c rec=%d fc=%u seq=%d rand=%llu lcg=%08x %s", kind, LoadLogRecFrame(), fc, seq++, (unsigned long long)RandCount(), (unsigned)RngState(), tag);
+    if (names) {
+        std::fprintf(h, " args(%s)=", names);
+        bool first = true;
+        for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
+    }
+    if (callers) { char st[300]; Sh12Stack(st, sizeof st, 2); std::fprintf(h, " callers=%s", st); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+bool BootLog117On() {
+    static FILE* f = nullptr; static bool init = false; static bool ai = false, any = false; static std::vector<std::pair<int, int>> ranges;
+    return Misc117File("NOTSA_BOOTLOG_PLANT", f, init) && Misc117Win("NOTSA_BOOTLOG_PLANT", "NOTSA_BOOTLOG_PLANT_REC", "14639-14641", ai, any, ranges);
+}
+void BootLog117Row(const char* tag, const char* names, std::initializer_list<float> v, bool callers) {
+    if (!BootLog117On()) return;
+    static FILE* f = nullptr; static bool init = false;
+    Misc117Row(Misc117File("NOTSA_BOOTLOG_PLANT", f, init), 'Q', tag, names, v, callers);
+}
+bool BootLog118On() {
+    static FILE* f = nullptr; static bool init = false; static bool ai = false, any = false; static std::vector<std::pair<int, int>> ranges;
+    return Misc117File("NOTSA_BOOTLOG_STEER", f, init) && Misc117Win("NOTSA_BOOTLOG_STEER", "NOTSA_BOOTLOG_STEER_REC", "3872-3873", ai, any, ranges);
+}
+void BootLog118Row(const char* tag, const CEntity* veh, const char* names, std::initializer_list<float> v, bool callers) {
+    if (!BootLog118On()) return;
+    static FILE* f = nullptr; static bool init = false;
+    FILE* h = Misc117File("NOTSA_BOOTLOG_STEER", f, init);
+    char t[160]; int slot = -1, model = -1;
+    if (veh && veh->GetIsTypeVehicle()) { slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(veh))); model = (int)veh->GetModelIndex(); }
+    if (slot != 24) return; // vehicle pool slot 24 only
+    std::snprintf(t, sizeof t, "%s veh=slot%d:m%d", tag, slot, model);
+    Misc117Row(h, 'S', t, names, v, callers);
+}
+
 // BOOTLOG29 (log only, off by default). See statehash.h.
 static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
 static const CColPoint* s_col29LastCp = nullptr;

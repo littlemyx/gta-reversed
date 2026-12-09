@@ -650,6 +650,15 @@ struct Pre115Scope {
     Pre115Scope(const Pre115Scope&) = delete;
 };
 void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::initializer_list<float> v);
+//! BOOTLOG117 plant rows (log only, off by default, pure reads). NOTSA_BOOTLOG_PLANT=<file> (+ _REC=lo-hi[,..], default 14639-14641): Q rows (each with the gameplay rand count `rand=` and lcg): CPlantMgr::Update
+//! in / out ("pm.upd.in" / "pm.upd.out": nUpdateEntCache, nLocTriSkipCounter, scan code, camera, list lengths), CPlantLocTri::Add ("lt.add.in" / "lt.add.out": p1 p2 p3, surface, createsPlants / Objects,
+//! densities, the seed draws, rand before / after, result), ProcObjectMan_c::ProcessTriangleAdded ("po.pta.in" / "po.info" per surface info (count added, rand before / after) / "po.pta.out"). callers= on the in rows.
+//! BOOTLOG118 steering rows (log only, off by default). NOTSA_BOOTLOG_STEER=<file> (+ _REC, default 3872-3873): S rows of vehicle pool slot 24 (filtered in CarCtrl.cpp) in
+//! CCarCtrl::SteerAICarWithPhysicsFollowPath and FindAngleToWeaveThroughTraffic, every float in hex / decimal.
+bool BootLog117On();
+void BootLog117Row(const char* tag, const char* names, std::initializer_list<float> v, bool callers = false);
+bool BootLog118On();
+void BootLog118Row(const char* tag, const CEntity* veh, const char* names, std::initializer_list<float> v, bool callers = false);
 //! BOOTLOG116 friction rows (log only, off by default, pure reads). NOTSA_BOOTLOG_FRIC=<file> (+ _REC=lo-hi[,lo-hi..] recorded frames, default 7310-7312): Z rows for CPhysical::ApplyFriction(CPhysical*, float,
 //! CColPoint&) 0x545980 ("f2.in" / "f2.cmp" / "f2.ret") and ApplyFriction(float, CColPoint&) 0x5454C0 ("f1.in" / "f1.cmp" / "f1.ret") of which either entity is a ped of pool slot 13 or 14, plus the friction
 //! speed save / reset / restore of CPhysical::ProcessCollisionSectorList ("sv.this" / "rs.this" / "sv.ent" / "rs.ent"). this / other: type, slot, model, pos, mass, turn mass, flags. cmp rows = every intermediate

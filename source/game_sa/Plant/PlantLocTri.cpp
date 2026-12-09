@@ -4,6 +4,9 @@
 #include "PlantMgr.h"
 #include "PlantSurfPropMgr.h"
 #include "ProcObjectMan.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 // 0x5DC210
 float GetPlantDensity(CPlantLocTri* plant) {
@@ -26,6 +29,15 @@ void CPlantLocTri::InjectHooks() {
 
 // 0x5DC290
 CPlantLocTri* CPlantLocTri::Add(const CVector& p1, const CVector& p2, const CVector& p3, uint8 surface, tColLighting lightning, bool createsPlants, bool createsObjects) {
+#ifdef NOTSA_STATEHASH // BOOTLOG117 (log only)
+    const auto rand0117 = (float)notsa::rr::RandCountNow();
+    notsa::rr::BootLog117Row("lt.add.in", "p1x,p1y,p1z,p2x,p2y,p2z,p3x,p3y,p3z,surface,lighting,createsPlants,createsObjects", { p1.x, p1.y, p1.z, p2.x, p2.y, p2.z, p3.x, p3.y, p3.z, (float)surface, (float)*reinterpret_cast<const uint8*>(&lightning), createsPlants ? 1.f : 0.f, createsObjects ? 1.f : 0.f }, true);
+    const auto Out117 = [&](int path, float d1, float d2, float d3, bool res) {
+        notsa::rr::BootLog117Row("lt.add.out", "path,result,density1,density2,density3,seed0,seed1,seed2,rand0,createsPlantsNow", { (float)path, res ? 1.f : 0.f, d1, d2, d3, m_Seed[0], m_Seed[1], m_Seed[2], rand0117, m_createsPlants ? 1.f : 0.f });
+    };
+#else
+    const auto Out117 = [&](int, float, float, float, bool) {};
+#endif
     m_V1 = p1;
     m_V2 = p2;
     m_V3 = p3;
@@ -45,6 +57,7 @@ CPlantLocTri* CPlantLocTri::Add(const CVector& p1, const CVector& p2, const CVec
     m_SphereRadius = std::sqrt((dz * dz + dy * dy) + dx * dx) * 1.75f;
     if (m_createsObjects && !m_createsPlants) {
         CPlantMgr::MoveLocTriToList(CPlantMgr::m_UnusedLocTriListHead, CPlantMgr::m_CloseLocTriListHead[3], this);
+        Out117(1, 0.f, 0.f, 0.f, true);
         return this;
     }
 
@@ -59,6 +72,7 @@ CPlantLocTri* CPlantLocTri::Add(const CVector& p1, const CVector& p2, const CVec
         m_nMaxNumPlants[1] = density2;
         m_nMaxNumPlants[2] = density3;
         CPlantMgr::MoveLocTriToList(CPlantMgr::m_UnusedLocTriListHead, CPlantMgr::m_CloseLocTriListHead[properties->m_SlotId], this);
+        Out117(2, (float)density1, (float)density2, (float)density3, true);
         return this;
     }
 
@@ -67,9 +81,11 @@ CPlantLocTri* CPlantLocTri::Add(const CVector& p1, const CVector& p2, const CVec
         m_createsPlants = false;
 
         CPlantMgr::MoveLocTriToList(CPlantMgr::m_UnusedLocTriListHead, CPlantMgr::m_CloseLocTriListHead[3], this);
+        Out117(3, (float)density1, (float)density2, (float)density3, true);
         return this;
     }
 
+    Out117(4, (float)density1, (float)density2, (float)density3, false);
     return nullptr;
 }
 

@@ -20,9 +20,10 @@ CEventPotentialWalkIntoFire::CEventPotentialWalkIntoFire(const CVector& firePos,
     if (fireSize < 1.0f) {
         m_radius = 0.7f;
     } else {
-        m_radius = fireSize >= 2.0f
-            ? 1.5f
-            : 1.0f;
+        // exe 0x4B1E8E-0x4B1E9D: `fcomp 2.0` + `test ah, 5` / `jp`: only an ordered "less than 2.0" gives 1.0, so NaN gets 1.5 (`>=` gave NaN 1.0) (uncompiled)
+        m_radius = fireSize < 2.0f
+            ? 1.0f
+            : 1.5f;
     }
     m_radius += 0.35f;
 }

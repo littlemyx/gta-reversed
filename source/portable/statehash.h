@@ -639,6 +639,17 @@ void BootLog99Pop(const char* tag, const void* entity);
 //! slot / pos, m_TargetPos, every flag / counter, the active weapon state) at OnFrame ("frame") and inside CTaskSimpleUseGun::FireGun ("firegun.in"); U rows = CTaskSimpleUseGun::FireGun / CWeapon::Fire /
 //! CWeapon::FireInstantHit entry ("fire.in" / "fih.in" / "firegun.*") and "fih.spread" = FireInstantHit_ApplyRandomSpread (start, end before, end after, spread, the 3 rand draws; callers = caller chain).
 //! isoRand = rand() calls inside the last outermost RandIsolate scope (reset when it starts; NOTSA_RR_GAMEPLAY_RAND=1; counter only, not counted in `rand=`), isoTot = cumulative; lcg = RngState().
+//! BOOTLOG115 PreRender rows (log only, off by default, pure reads). NOTSA_BOOTLOG_PRER=<file> (+ _REC=lo-hi[,lo-hi..] recorded frames, default 6778-6780): every rand() draw inside a RandIsolate scope
+//! (the render part of Idle) is a D row (isoRand before the draw, the value, callers= 12 frames for rd44b); R rows = Pre115Scope exit (tag: l/v/s/i/a/u = the CRenderer::PreRender list of the entity,
+//! A = CPed::PreRenderAfterTest, P = CPedIntelligence::ProcessAfterPreRender): entity type / slot / model / pos, isoBefore / isoAfter, draws, d = nesting depth, callers; C rows = the values that gate
+//! the draws of CPed::PreRenderAfterTest (see Ped.cpp). Each row also has fc, rec, isoTot, lcg.
+struct Pre115Scope {
+    const char* tag; const CEntity* e; uint64_t isoBefore; uint64_t totBefore; uint32_t lcgBefore; bool on;
+    Pre115Scope(const char* tag, const CEntity* e);
+    ~Pre115Scope();
+    Pre115Scope(const Pre115Scope&) = delete;
+};
+void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::initializer_list<float> v);
 void BootLog114Frame();
 void BootLog114Task(const char* tag, const CPed* ped);
 void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other = nullptr, const char* names = nullptr, std::initializer_list<float> v = {}, bool callers = false);

@@ -3666,6 +3666,7 @@ void CPed::PreRenderAfterTest()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPed::PreRenderAfterTest", this); // BOOTLOG45 (log only)
+    const notsa::rr::Pre115Scope pre115("A", this); // BOOTLOG115 (log only)
 #endif
     auto* const intel = GetIntelligence();
     if (const auto* swim = intel->GetTaskSwim()) {
@@ -3781,6 +3782,15 @@ void CPed::PreRenderAfterTest()
     const auto GetHierMatrix = [h = GetAnimHierarchyFromSkinClump(GetRpClump())](AnimationId id) {
         return &RpHAnimHierarchyGetMatrixArray(h)[RpHAnimIDGetIndex(h, id)];
     };
+#ifdef NOTSA_STATEHASH // BOOTLOG115 (log only): the values that gate every rand draw below (scale 9 draws / earthquake 1 / splash 2 per sphere / wetness 3)
+    {
+        const auto* const pd = GetPlayerData();
+        const bool wearsVestTorso = pd && (pd->m_pPedClothesDesc->IsWearingModel("vest", CLOTHES_MODEL_TORSO) || pd->m_pPedClothesDesc->IsWearingModel("torso", CLOTHES_MODEL_TORSO));
+        notsa::rr::BootLog115Cond("pra.gates", this, "hasPD,wearsVestTorso,rainAffectsPlayer,drivingOpenTopVeh,windMod,isPlayer,inVehicle,earthquake,rain,soundDistUp,posZ,wetness,waterCoverPerc,wobble,talking,shadowStrength,visible",
+            { pd ? 1.f : 0.f, wearsVestTorso ? 1.f : 0.f, rainAffectsPlayer ? 1.f : 0.f, drivingOpenTopVeh ? 1.f : 0.f, windMod, IsPlayer() ? 1.f : 0.f, bInVehicle ? 1.f : 0.f, CWeather::Earthquake, CWeather::Rain,
+              TheCamera.m_fSoundDistUp, GetPosition().z, pd ? (float)static_cast<int8>(pd->m_nWetness) : 0.f, pd ? (float)pd->m_nWaterCoverPerc : 0.f, m_Wobble, bIsTalking ? 1.f : 0.f, (float)CTimeCycle::GetShadowStrength(), GetIsVisible() ? 1.f : 0.f });
+    }
+#endif
 
     if (!GetPlayerData() || !GetPlayerData()->m_pPedClothesDesc->IsWearingModel("vest", CLOTHES_MODEL_TORSO) && !GetPlayerData()->m_pPedClothesDesc->IsWearingModel("torso", CLOTHES_MODEL_TORSO)) {
         if (rainAffectsPlayer || drivingOpenTopVeh) {
@@ -3883,6 +3893,9 @@ void CPed::PreRenderAfterTest()
                 for (const auto& sphere : colData->GetSpheres()) {
                     if (notsa::contains(std::initializer_list<uint8>{ 5, 6, 9 }, sphere.m_Surface.m_nPiece)) {
                         // 0x5E73EE: two randoms (x, y) then z = center.z + radius * 0x858F34 (0.75); the port drew a third random for z
+#ifdef NOTSA_STATEHASH
+                        notsa::rr::BootLog115Cond("pra.splash", this, "piece,speedX,speedY,rainDist", { (float)sphere.m_Surface.m_nPiece, s.x, s.y, DistanceBetweenPoints(TheCamera.GetPosition(), GetPosition()) }); // BOOTLOG115 (log only)
+#endif
                         const FxPrtMult_c mult{ 1.0f, 1.0f, 1.0f, 0.35f, 0.01f, 0.0f, 0.03f };
                         CVector pos = sphere.m_vecCenter;
                         pos.x = CGeneral::GetRandomNumberInRange(-0.08f, 0.08f) + pos.x;

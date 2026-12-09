@@ -4344,6 +4344,56 @@ void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other, co
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG115 (log only, off by default, pure reads / counters). See statehash.h.
+static FILE* Pre115File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRER", f, init); }
+static bool Pre115Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_PRER") != nullptr;
+    if (!any || !Pre115File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PRER_REC", "6778-6780");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int s_pre115Depth = 0;
+static void Pre115Head(FILE* h, const char* kind, const char* tag) {
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "%s rec=%d fc=%u seq=%d d=%d isoRand=%llu isoTot=%llu lcg=%08x %s", kind, LoadLogRecFrame(), fc, seq++, s_pre115Depth, (unsigned long long)g_isoRand114, (unsigned long long)g_isoRandTot114, (unsigned)RngState(), tag);
+}
+#ifdef _WIN32
+__declspec(noinline)
+#else
+__attribute__((noinline))
+#endif
+void BootLog115Draw(uint32_t stateBefore) { // called from RandHook for a draw inside a RandIsolate scope, before the counter is incremented
+    if (!Pre115Win()) return;
+    FILE* h = Pre115File();
+    Pre115Head(h, "D", "draw");
+    std::fprintf(h, " val=%u", (unsigned)(((stateBefore * 214013u + 2531011u) >> 16) & 0x7FFF));
+#ifdef _WIN32
+    static const uintptr_t base = (uintptr_t)&StableId;
+    void* bt[16] = {}; const USHORT c = RtlCaptureStackBackTrace(2, 12, bt, nullptr);
+    std::fprintf(h, " callers=");
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::initializer_list<float> v) {
+    if (!Pre115Win()) return;
+    FILE* h = Pre115File();
+    Pre115Head(h, "C", tag); Ug114Ent(h, "e", e);
+    std::fprintf(h, " args(%s)=", names);
+    bool first = true;
+    for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+Pre115Scope::Pre115Scope(const char* tag, const CEntity* e) : tag(tag), e(e), isoBefore(g_isoRand114), totBefore(g_isoRandTot114), lcgBefore(RngState()), on(Pre115Win()) { if (on) s_pre115Depth++; }
+Pre115Scope::~Pre115Scope() {
+    if (!on) return;
+    s_pre115Depth--;
+    FILE* h = Pre115File(); if (!h) return;
+    Pre115Head(h, "R", tag); Ug114Ent(h, "e", e);
+    std::fprintf(h, " isoBefore=%llu isoAfter=%llu draws=%llu lcgBefore=%08x", (unsigned long long)isoBefore, (unsigned long long)g_isoRand114, (unsigned long long)(g_isoRandTot114 - totBefore), (unsigned)lcgBefore);
+    char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(h, " callers=%s\n", st); std::fflush(h);
+}
+
 // BOOTLOG29 (log only, off by default). See statehash.h.
 static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
 static const CColPoint* s_col29LastCp = nullptr;
@@ -4559,7 +4609,7 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 void RandHook(uint32_t stateBefore) {
-    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only
+    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog115Draw(stateBefore); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
     auto& r = RL();
     if (std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return; // worker threads have their own LCG state and are not part of the game stream
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);

@@ -271,6 +271,7 @@ void CWorld::ProcessPedsAfterPreRender() {
         if (entity->GetIsTypePed()) {
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog99Pop("ppa", entity); // BOOTLOG99 (log only): ProcessPedsAfterPreRender visit order
+            const notsa::rr::Pre115Scope pre115("P", entity); // BOOTLOG115 (log only)
 #endif
             entity->AsPed()->GetIntelligence()->ProcessAfterPreRender();
         }

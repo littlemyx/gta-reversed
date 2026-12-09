@@ -615,20 +615,25 @@ void CRenderer::ProcessLodRenderLists() {
 #else
 #define NOTSA_PRE59(list, e) ((void)0)
 #endif
+#ifdef NOTSA_STATEHASH
+#define NOTSA_PRE115(list, e) const notsa::rr::Pre115Scope pre115Scope_{ list, e } // BOOTLOG115 (log only)
+#else
+#define NOTSA_PRE115(list, e) ((void)0)
+#endif
 void CRenderer::PreRender() {
     ZoneScoped;
 
     assert(ms_nNoOfVisibleLods <= MAX_VISIBLE_LOD_PTRS);
-    std::ranges::for_each(GetVisibleLodPtrs(), [](auto& entity) { NOTSA_PRE59('l', entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
+    std::ranges::for_each(GetVisibleLodPtrs(), [](auto& entity) { NOTSA_PRE59('l', entity); NOTSA_PRE115("l", entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
 
     assert(ms_nNoOfVisibleEntities <= MAX_VISIBLE_ENTITY_PTRS);
-    std::ranges::for_each(GetVisibleEntityPtrs(), [](auto& entity) { NOTSA_PRE59('v', entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
+    std::ranges::for_each(GetVisibleEntityPtrs(), [](auto& entity) { NOTSA_PRE59('v', entity); NOTSA_PRE115("v", entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
 
     assert(ms_nNoOfVisibleSuperLods <= MAX_VISIBLE_SUPERLOD_PTRS);
-    std::ranges::for_each(GetVisibleSuperLodPtrs(), [](auto& entity) { NOTSA_PRE59('s', entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
+    std::ranges::for_each(GetVisibleSuperLodPtrs(), [](auto& entity) { NOTSA_PRE59('s', entity); NOTSA_PRE115("s", entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
 
     assert(ms_nNoOfInVisibleEntities <= MAX_INVISIBLE_ENTITY_PTRS);
-    std::ranges::for_each(GetInVisibleEntityPtrs(), [](auto& entity) { NOTSA_PRE59('i', entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
+    std::ranges::for_each(GetInVisibleEntityPtrs(), [](auto& entity) { NOTSA_PRE59('i', entity); NOTSA_PRE115("i", entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });
 
     for (auto* link = CVisibilityPlugins::GetAlphaList().usedListHead.next;
         link != &CVisibilityPlugins::GetAlphaList().usedListTail;
@@ -636,7 +641,7 @@ void CRenderer::PreRender() {
     ) {
         if (link->data.m_pCallback == CVisibilityPlugins::RenderEntity) {
             auto* entity = (CEntity*)link->data.m_pObj;
-            NOTSA_PRE59('a', entity); entity->m_bOffscreen = false;
+            NOTSA_PRE59('a', entity); NOTSA_PRE115("a", entity); entity->m_bOffscreen = false;
             SH_VMX("pre_prerender", "post_prerender", entity);
             entity->PreRender();
         }
@@ -648,7 +653,7 @@ void CRenderer::PreRender() {
     ) {
         if (link->data.m_pCallback == CVisibilityPlugins::RenderEntity) {
             auto* entity = (CEntity*)link->data.m_pObj;
-            NOTSA_PRE59('u', entity); entity->m_bOffscreen = false;
+            NOTSA_PRE59('u', entity); NOTSA_PRE115("u", entity); entity->m_bOffscreen = false;
             SH_VMX("pre_prerender", "post_prerender", entity);
             entity->PreRender();
         }

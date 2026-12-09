@@ -1765,7 +1765,13 @@ static float FireInstantHit_RandomInRange(float lo, float hi) {
 * @brief Randomly offsets the point of impact (Used for non-player shooters, and for vehicles)
 * @note The order of the `rand()` calls is: Z, Y, X
 */
+#ifdef NOTSA_STATEHASH
+static CVector s_fih114Start{}; static const CEntity* s_fih114Ent = nullptr; // BOOTLOG114 (log only): the shot being resolved
+#endif
 static void FireInstantHit_ApplyRandomSpread(CVector& pt, float spread) {
+#ifdef NOTSA_STATEHASH
+    const CVector ptBefore114 = pt;
+#endif
     const auto rz = (float)FireInstantHit_Rand01();
     const auto ry = (float)FireInstantHit_Rand01();
     const auto rx = FireInstantHit_Rand01();
@@ -1777,6 +1783,10 @@ static void FireInstantHit_ApplyRandomSpread(CVector& pt, float spread) {
     pt.x = (float)(offsX + pt.x);
     pt.y = (float)(pt.y + offsY);
     pt.z = offsZ + pt.z;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog114Row("fih.spread", s_fih114Ent, nullptr, "start,endBefore,endAfter,spread,rz,ry,rx",
+        { s_fih114Start.x, s_fih114Start.y, s_fih114Start.z, ptBefore114.x, ptBefore114.y, ptBefore114.z, pt.x, pt.y, pt.z, spread, rz, ry, (float)rx }, true);
+#endif
 }
 
 /*!
@@ -1845,6 +1855,11 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
     if (originForDriveBy) {
         start = *originForDriveBy;
     }
+#ifdef NOTSA_STATEHASH
+    s_fih114Start = start; s_fih114Ent = firingEntity; // BOOTLOG114 (log only)
+    notsa::rr::BootLog114Row("fih.in", firingEntity, targetEntity, "origin,muzzle,target,hasTarget,type",
+        { origin->x, origin->y, origin->z, muzzlePosn->x, muzzlePosn->y, muzzlePosn->z, target ? target->x : 0.f, target ? target->y : 0.f, target ? target->z : 0.f, target ? 1.f : 0.f, (float)m_Type }, true);
+#endif
 
     CTaskSimpleUseGun* taskUseGun{};
     if (ped) {
@@ -2616,6 +2631,11 @@ bool CWeapon::FireM16_1stPerson(CPed* owner) {
 
 // 0x742300
 bool CWeapon::Fire(CEntity* firedBy, CVector* startPosn, CVector* barrelPosn, CEntity* targetEnt, CVector* targetPosn, CVector* altPosn) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog114Row("fire.in", firedBy, targetEnt, "start,barrel,target,hasStart,hasBarrel,hasTarget,type,state,clip",
+        { startPosn ? startPosn->x : 0.f, startPosn ? startPosn->y : 0.f, startPosn ? startPosn->z : 0.f, barrelPosn ? barrelPosn->x : 0.f, barrelPosn ? barrelPosn->y : 0.f, barrelPosn ? barrelPosn->z : 0.f,
+          targetPosn ? targetPosn->x : 0.f, targetPosn ? targetPosn->y : 0.f, targetPosn ? targetPosn->z : 0.f, startPosn ? 1.f : 0.f, barrelPosn ? 1.f : 0.f, targetPosn ? 1.f : 0.f, (float)m_Type, (float)m_State, (float)m_AmmoInClip }, true);
+#endif
     const auto firedByPed = firedBy && firedBy->GetIsTypePed()
         ? firedBy->AsPed()
         : nullptr;

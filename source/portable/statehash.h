@@ -634,6 +634,14 @@ void BootLog99Ld(const char* tag);
 //! CWorld::Remove (remove) and CPed::operator delete (delete, the object is already destroyed: slot / model / pos are raw reads): slot, model, pos, ped type, created by,
 //! civilian / cop / gang counts of CPopulation, ped pool used, callers.
 void BootLog99Pop(const char* tag, const void* entity);
+//! BOOTLOG114 pedestrian use-gun / fire rows (log only, off by default, pure reads). NOTSA_BOOTLOG_USEGUN=<file> (+ _REC=lo-hi[,lo-hi..] recorded frames, default 13630-13645).
+//! Peds of pool slot 32 and 33 only. F row = once per frame at rr::OnFrame (rand count, iso rand counters, LCG state); T rows = the CTaskSimpleUseGun state (target entity type / model /
+//! slot / pos, m_TargetPos, every flag / counter, the active weapon state) at OnFrame ("frame") and inside CTaskSimpleUseGun::FireGun ("firegun.in"); U rows = CTaskSimpleUseGun::FireGun / CWeapon::Fire /
+//! CWeapon::FireInstantHit entry ("fire.in" / "fih.in" / "firegun.*") and "fih.spread" = FireInstantHit_ApplyRandomSpread (start, end before, end after, spread, the 3 rand draws; callers = caller chain).
+//! isoRand = rand() calls inside the last outermost RandIsolate scope (reset when it starts; NOTSA_RR_GAMEPLAY_RAND=1; counter only, not counted in `rand=`), isoTot = cumulative; lcg = RngState().
+void BootLog114Frame();
+void BootLog114Task(const char* tag, const CPed* ped);
+void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other = nullptr, const char* names = nullptr, std::initializer_list<float> v = {}, bool callers = false);
 struct Ld99Scope {
     explicit Ld99Scope(const char* fn);
     ~Ld99Scope();

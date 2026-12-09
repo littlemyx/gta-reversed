@@ -4276,6 +4276,73 @@ Phy31Scope::Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2, con
 }
 Phy31Scope::~Phy31Scope() { if (on) { s_phy31Depth--; Phy31Row(*this, "out", nullptr, {}); } }
 
+// BOOTLOG114 (log only, off by default, pure reads). See statehash.h.
+uint64_t g_isoRand114 = 0;    // rand() calls inside the current / last outermost RandIsolate scope (reset when it starts)
+uint64_t g_isoRandTot114 = 0; // the same, cumulative (never reset)
+static FILE* Ug114File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_USEGUN", f, init); }
+static bool Ug114Win() {
+    if (!Ug114File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_USEGUN_REC", "13630-13645");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Ug114Slot(const CEntity* e) {
+    if (!e || !e->GetIsTypePed()) return false;
+    const int s = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    return s == 32 || s == 33;
+}
+static void Ug114Ent(FILE* h, const char* n, const CEntity* e) {
+    if (!e) { std::fprintf(h, " %s=null", n); return; }
+    int slot = -1;
+    if (e->GetIsTypePed()) slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeVehicle()) slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeObject()) slot = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e)));
+    std::fprintf(h, " %s=t%d:slot%d:m%d", n, (int)e->GetType(), slot, (int)e->GetModelIndex());
+    Boot30V(h, (std::string(n) + ".pos").c_str(), e->GetPosition());
+}
+static void Ug114Head(FILE* h, const char* kind, const char* tag, const CEntity* ped) {
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "%s rec=%d fc=%u seq=%d rand=%llu isoRand=%llu isoTot=%llu lcg=%08x %s", kind, LoadLogRecFrame(), fc, seq++, (unsigned long long)RandCount(),
+        (unsigned long long)g_isoRand114, (unsigned long long)g_isoRandTot114, (unsigned)RngState(), tag);
+    Ug114Ent(h, "ped", ped);
+}
+void BootLog114Task(const char* tag, const CPed* ped) {
+    if (!Ug114Win() || !Ug114Slot(ped)) return;
+    FILE* h = Ug114File();
+    Ug114Head(h, "T", tag, ped);
+    const auto* t = const_cast<CPed*>(ped)->GetIntelligence()->GetTaskUseGun();
+    if (!t) { std::fprintf(h, " task=none\n"); std::fflush(h); return; }
+    const CEntity* te = t->m_TargetEntity;
+    std::fprintf(h, " fin=%d inctl=%d mvctl=%d fired=%d los=%d fireR=%d fireL=%d skip=%d next=%d last=%d burst=%u shots=%u cd=%u armik=%d lookik=%d aimimm=%d anim=%d wi=%d",
+        (int)t->m_IsFinished, (int)t->m_IsInControl, (int)t->m_HasMoveControl, (int)t->m_HasFiredGun, (int)t->m_IsLOSBlocked, (int)t->m_IsFiringGunRightHandThisFrame, (int)t->m_IsFiringGunLeftHandThisFrame,
+        (int)t->m_SkipAim, (int)t->m_NextCmd, (int)t->m_LastCmd, (unsigned)t->m_BurstLength, (unsigned)t->m_BurstShots, (unsigned)t->m_CountDownFrames, (int)t->m_IsArmIKInUse, (int)t->m_IsLookIKInUse,
+        (int)t->m_IsAimImmediate, t->m_Anim ? 1 : 0, t->m_WeaponInfo ? 1 : 0);
+    std::fprintf(h, " mv=%.9g,%.9g", (double)t->m_MoveCmd.x, (double)t->m_MoveCmd.y);
+    Ug114Ent(h, "tgt", te); Boot30V(h, "tpos", t->m_TargetPos);
+    const auto& w = const_cast<CPed*>(ped)->GetActiveWeapon();
+    std::fprintf(h, " wtype=%d wstate=%d wclip=%u wtot=%u wnext=%u now=%u\n", (int)w.m_Type, (int)w.m_State, (unsigned)w.m_AmmoInClip, (unsigned)w.m_TotalAmmo, (unsigned)w.m_TimeForNextShotMs, (unsigned)CTimer::GetTimeInMS());
+    std::fflush(h);
+}
+void BootLog114Frame() {
+    if (!Ug114Win()) return;
+    FILE* h = Ug114File();
+    Ug114Head(h, "F", "onframe", nullptr);
+    std::fprintf(h, "\n"); std::fflush(h);
+    if (auto* pool = GetPedPool()) for (int s : { 32, 33 }) { if (auto* p = pool->GetAt(s)) BootLog114Task("frame", p); }
+}
+void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other, const char* names, std::initializer_list<float> v, bool callers) {
+    if (!Ug114Win() || !Ug114Slot(ped)) return;
+    FILE* h = Ug114File();
+    Ug114Head(h, "U", tag, ped);
+    if (other) Ug114Ent(h, "other", other);
+    if (names) {
+        std::fprintf(h, " args(%s)=", names);
+        bool first = true;
+        for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
+    }
+    if (callers) { char st[200]; Sh12Stack(st, sizeof st, 2); std::fprintf(h, " callers=%s", st); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG29 (log only, off by default). See statehash.h.
 static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
 static const CColPoint* s_col29LastCp = nullptr;
@@ -4491,7 +4558,7 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 void RandHook(uint32_t stateBefore) {
-    if (g_isoDepth > 0) return;
+    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only
     auto& r = RL();
     if (std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return; // worker threads have their own LCG state and are not part of the game stream
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);
@@ -4524,7 +4591,7 @@ void RandHook(uint32_t stateBefore) {
 // with tools/standalone/statehash/randlog_resolve.py + the linker .map), `+wrap` = module-relative return address of CGeneral::GetRandomNumber (the wrapper hides its caller, General.cpp), if the call came through it.
 const void* g_wrapCaller = nullptr;
 __declspec(noinline) void RandHookLoc(uint32_t stateBefore, const char* file, unsigned line) {
-    if (g_isoDepth > 0) return;
+    if (g_isoDepth > 0) { g_isoRand114++; g_isoRandTot114++; return; } // BOOTLOG114: counter only
     auto& r = RL();
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);
     if (!r.f) return;
@@ -4573,7 +4640,7 @@ struct CrashVehInit { CrashVehInit() { if (std::getenv("NOTSA_CRASHLOG")) AddVec
 #endif
 
 // NOTSA_RR_GAMEPLAY_RAND=1: everything inside a RandIsolate scope (the render part of Idle, AudioEngine.Service) runs with the rand state saved on entry and restored on exit, and is not counted / logged
-RandIsolate::RandIsolate() { if (GpRand()) { m_on = true; m_saved = RngState(); g_isoDepth++; } }
+RandIsolate::RandIsolate() { if (GpRand()) { m_on = true; m_saved = RngState(); if (g_isoDepth == 0) g_isoRand114 = 0; g_isoDepth++; } }
 RandIsolate::~RandIsolate() { if (m_on) { g_isoDepth--; RngSeed(m_saved); } }
 
 void RngMark(const char* name) {
@@ -4670,6 +4737,7 @@ static void BootLog93Frame() {
 }
 
 void OnFrame() {
+    BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93
     BootLog97Frame(); // BOOTLOG97

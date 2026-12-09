@@ -8,6 +8,9 @@
 #include "TaskSimpleDuck.h"
 #include "TaskSimpleFight.h"
 #include "AnimBlendHierarchy.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskSimpleUseGun::InjectHooks() {
     RH_ScopedVirtualClass(CTaskSimpleUseGun, 0x86D724, 9);
@@ -91,6 +94,10 @@ void CTaskSimpleUseGun::FinishGunAnimCB(CAnimBlendAssociation* anim, void* data)
 
 // 0x61EB10
 void CTaskSimpleUseGun::FireGun(CPed* ped, bool isLeftHand) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog114Task("firegun.in", ped); // BOOTLOG114 (log only)
+    notsa::rr::BootLog114Row("firegun.in", ped, m_TargetEntity, "left,calledPreRender", { isLeftHand ? 1.f : 0.f, ped->bCalledPreRender ? 1.f : 0.f }, true);
+#endif
     const auto DoFireGun = [&](CVector origin, CVector barrelPos) {
         ped->GetActiveWeapon().Fire(
             ped,

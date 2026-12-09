@@ -50,12 +50,15 @@ void CExplosion::ClearAllExplosions() {
         exp.m_nCreatedTime = 0.0f;
         exp.m_bMakeSound = true;
         exp.m_nFuelTimer = 0;
+    }
 
-        for (auto i = 0; i < NUM_FUEL; i++) {
-            exp.m_vecFuelDirection[i] = CVector{0.0f, 0.0f, 0.0f};
-            exp.m_fFuelOffsetDistance[i] = 0.0f;
-            exp.m_fFuelSpeed[i] = 0.0f;
-        }
+    // exe 0x7368A5-0x7368CF: the fuel clearing loop indexes BOTH the explosion and the fuel entry with `i` (edx steps 0x88 = sizeof(CExplosion) + sizeof(CVector),
+    // esi steps 0x80 = sizeof(CExplosion) + 4, 3 iterations): only aExplosions[i].fuel[i] is cleared, the other fuel entries keep their data (uncompiled)
+    for (auto i = 0; i < NUM_FUEL; i++) {
+        auto& exp = aExplosions[i];
+        exp.m_vecFuelDirection[i] = CVector{0.0f, 0.0f, 0.0f};
+        exp.m_fFuelOffsetDistance[i] = 0.0f;
+        exp.m_fFuelSpeed[i] = 0.0f;
     }
 }
 

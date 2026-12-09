@@ -295,7 +295,21 @@ void CExplosion::AddExplosion(CEntity* victim, CEntity* creator, eExplosionType 
         if (exp->m_pVictim) {
             CCrime::ReportCrime(eCrimeType::CRIME_EXPLOSION, exp->m_pVictim->AsPed(), nullptr); /* won't do anything as second ped is nullptr */
         }
-        CreateAndPlayFxWithSound("explosion_medium", 0.f, false); // 0x736F0C: no victim -> no fx for the car explosions
+        // 0x736F09-0x736F63: no victim -> no fx for the car explosions. With a victim the fx is NOT created at `pos - victimPos` (the other types do that),
+        // its offset is the victim model's engine dummy (`modelInfo[+0x5C] (m_pVehicleStruct) + 0x54` = m_avDummyPos[DUMMY_ENGINE]) in the victim's frame (uncompiled)
+        if (exp->m_pVictim) {
+            FxSystem_c* fx{};
+            if (exp->m_pVictim->GetRwObject()) {
+                if (RwMatrix* matrix = exp->m_pVictim->GetModellingMatrix()) {
+                    const CVector engineDummyPos = CModelInfo::GetModelInfo(exp->m_pVictim->m_nModelIndex)->AsVehicleModelInfoPtr()->GetModelDummyPosition(DUMMY_ENGINE);
+                    fx = g_fxMan.CreateFxSystem("explosion_medium", engineDummyPos, matrix, false);
+                }
+            }
+            if (fx) {
+                PlaySoundIfEnabled(0.f);
+                fx->PlayAndKill();
+            }
+        }
         break;
     }
     case eExplosionType::EXPLOSION_BOAT:

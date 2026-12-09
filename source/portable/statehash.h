@@ -517,7 +517,8 @@ void BootLog30Bird(int numToCreate);
 //! _MODEL=m[,m..], default 441,435): entry (.in, with the arguments) / exit (.out) of the CPhysical / CAutomobile / CTrailer / CVehicle::ProcessWheel
 //! physics steps of a vehicle of one of the models (as `this` or as the other entity) inside the recorded-frame windows, with
 //! moveSpeed / turnSpeed / position / forward / up / friction speeds / force / torque / centre of mass / mass / turnMass of the entity.
-//! The .in rows end with the caller chain (callers=, offsets for rd44b). p.rec = CPhysical::AddCollisionRecord (B = the collided entity).
+//! The .in rows end with the caller chain (callers=, offsets for rd44b). p.rec = CPhysical::AddCollisionRecord (B = the collided entity). e.rwm = the end of
+//! CEntity::UpdateRwMatrix: args rwpos = the RwFrame (modelling) matrix position just written, A.pos = the CMatrix position.
 struct Phy31Scope {
     const char* tag; const CEntity* e; const CEntity* e2; bool on;
     Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2 = nullptr, const char* names = nullptr, std::initializer_list<float> v = {});

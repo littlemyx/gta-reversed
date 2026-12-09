@@ -2496,6 +2496,9 @@ void CEntity::UpdateRwMatrix() {
     } else {
         m_placement.UpdateRwMatrix(parentMatrix);
     }
+#ifdef NOTSA_STATEHASH
+    if (parentMatrix) { const RwV3d& rp = *RwMatrixGetPos(parentMatrix); notsa::rr::Phy31Scope phy31Rwm{ "e.rwm", this, nullptr, "rwpos", { rp.x, rp.y, rp.z } }; } // BOOTLOG31 (log only, pure reads): the RwFrame matrix just written
+#endif
 }
 
 // notsa

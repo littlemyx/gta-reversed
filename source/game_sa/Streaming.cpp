@@ -3,6 +3,9 @@
 #include "portable/loadlog.h"
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
+#define LD99(fn) notsa::rr::Ld99Scope ld99Scope_{ fn } // BOOTLOG99 (log only)
+#else
+#define LD99(fn)
 #endif
 #include "portable/sh12log.h"
 
@@ -1087,6 +1090,7 @@ bool CStreaming::Save() {
 // 0x40EA10
 void CStreaming::LoadAllRequestedModels(bool bOnlyPriorityRequests) {
     ZoneScoped;
+    LD99(bOnlyPriorityRequests ? "LoadAllRequestedModels(prio)" : "LoadAllRequestedModels");
     if (SH12_ON()) { char stk[200]; notsa::rr::Sh12Stack(stk, sizeof stk, 0); SH12_ROW("A LoadAllRequestedModels onlyPriority=%d numModelsRequested=%d reentrant=%d caller=%s", (int)bOnlyPriorityRequests, (int)ms_numModelsRequested, (int)m_bLoadingAllRequestedModels, stk); }
 
     if (m_bLoadingAllRequestedModels) {
@@ -1313,6 +1317,7 @@ void CStreaming::LoadInitialWeapons() {
 
 // 0x40EB70
 void CStreaming::LoadScene(const CVector& point) {
+    LD99("LoadScene");
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogLsPool("entry");
     notsa::rr::BootLog10LoadScene(true, point.x, point.y, point.z);
@@ -1396,6 +1401,7 @@ void CStreaming::LoadScene(const CVector& point) {
 
 // 0x40ED80
 void CStreaming::LoadSceneCollision(const CVector& point) {
+    LD99("LoadSceneCollision");
     CColStore::LoadCollision(point, true);
     CIplStore::LoadIpls(point, true);
     LoadAllRequestedModels(false);
@@ -1673,6 +1679,7 @@ void CStreaming::FinishLoadingLargeFile(uint8* pFileBuffer, int32 modelId) {
 // Blocking. (Calls `CdStreamSync`)
 void CStreaming::FlushChannels()
 {
+    LD99("FlushChannels");
     // Big model. Finish loading it.
     if (ms_channel[1].IsStarted())
         ProcessLoadingChannel(1);
@@ -2861,6 +2868,7 @@ void CStreaming::RetryLoadFile(int32 chIdx) {
 
 // 0x40E3A0
 void CStreaming::LoadRequestedModels() {
+    LD99("LoadRequestedModels");
     NOTSA_GLOBAL_LOCAL(currentChannel, 0x965534, (int32), {}); // 0
     if (ms_bLoadingBigModel)
         currentChannel = 0;
@@ -3950,6 +3958,7 @@ void CStreaming::StreamZoneModels_Gangs(const CVector& unused) {
 // 0x40E670
 void CStreaming::Update() {
     ZoneScoped;
+    LD99("Update");
     NOTSA_LOADLOG("STREAMING_UPDATE");
 
     g_LoadMonitor.SetTimeForThisFrame(eLoadType::NUM_STREAMING_REQUESTS, ms_numModelsRequested);

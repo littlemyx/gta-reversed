@@ -1034,6 +1034,7 @@ void CPhysical::SkipPhysics()
 // 0x543490
 void CPhysical::AddCollisionRecord(CEntity* collidedEntity)
 {
+    PHY31B("p.rec", collidedEntity, nullptr); // BOOTLOG99 (log only)
     physicalFlags.bOnSolidSurface = true;
     m_nLastCollisionTime = CTimer::GetTimeInMS();
     if (GetIsTypeVehicle())

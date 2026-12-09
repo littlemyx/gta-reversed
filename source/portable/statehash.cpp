@@ -4264,6 +4264,7 @@ static void Phy31Row(const Phy31Scope& s, const char* io, const char* names, std
         for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
     }
     Phy31Ent(h, "A", s.e); Phy31Ent(h, "B", s.e2);
+    if (!std::strcmp(io, "in")) { char st[200]; Sh12Stack(st, sizeof st, 2); std::fprintf(h, " callers=%s", st); } // BOOTLOG99: Phy31Row <- Phy31Scope ctor <- the hooked function
     std::fprintf(h, "\n"); std::fflush(h);
 }
 Phy31Scope::Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2, const char* names, std::initializer_list<float> v)
@@ -4618,6 +4619,7 @@ void PinHeap() { PinRwHeap(); }
 
 void AdvanceClock() {
     if (!Active()) return;
+    BootLog99Ld("F"); // BOOTLOG99: top of Idle
     PinRwHeap();
     { // the screen size is part of the simulation (CCamera::CalculateFrustumPlanes uses its aspect ratio -> which entities are visible -> CAutomobile::Render -> when a car may be removed): pin it on both sides.
       // NOTSA_RR_SCREEN=WxH (default 1280x720); the native window / the Wine desktop would otherwise decide (FLOOP3: 2560x1440 vs 1512x982 removed a car one frame apart).
@@ -4668,6 +4670,7 @@ static void BootLog93Frame() {
 }
 
 void OnFrame() {
+    BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93
     BootLog97Frame(); // BOOTLOG97
     BootLog71Frame(); // BOOTLOG71 T rows
@@ -4777,6 +4780,27 @@ bool Cmd(const char* name, const std::string& args) {
         return true;
     }
     return false;
+}
+// BOOTLOG99 (log only, off by default). See statehash.h.
+static FILE* Ld99File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LD99", f, init); }
+static bool Ld99On() {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    return g_recording && Ld99File() && Boot34In("NOTSA_BOOTLOG_LD99_REC", "0-0", ranges, init);
+}
+void BootLog99Ld(const char* tag) {
+    if (!Ld99On()) return;
+    FILE* f = Ld99File();
+    std::fprintf(f, "S rec=%d fc=%u rc=%llu %s stmem=%u streq=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag, (unsigned)CStreaming::ms_memoryUsedBytes,
+        (int)CStreaming::ms_numModelsRequested);
+    char st[200]; Sh12Stack(st, sizeof st, 2); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
+Ld99Scope::Ld99Scope(const char* fn) : m_fn(fn), m_on(Ld99On()) {
+    if (!m_on) return;
+    char tag[64]; std::snprintf(tag, sizeof tag, "%s.in", fn); BootLog99Ld(tag);
+}
+Ld99Scope::~Ld99Scope() {
+    if (!m_on) return;
+    char tag[64]; std::snprintf(tag, sizeof tag, "%s.out", m_fn); BootLog99Ld(tag);
 }
 } // namespace notsa::rr
 #endif // NOTSA_STATEHASH

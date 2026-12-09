@@ -514,6 +514,7 @@ void BootLog30Bird(int numToCreate);
 //! _MODEL=m[,m..], default 441,435): entry (.in, with the arguments) / exit (.out) of the CPhysical / CAutomobile / CTrailer / CVehicle::ProcessWheel
 //! physics steps of a vehicle of one of the models (as `this` or as the other entity) inside the recorded-frame windows, with
 //! moveSpeed / turnSpeed / position / forward / up / friction speeds / force / torque / centre of mass / mass / turnMass of the entity.
+//! The .in rows end with the caller chain (callers=, offsets for rd44b). p.rec = CPhysical::AddCollisionRecord (B = the collided entity).
 struct Phy31Scope {
     const char* tag; const CEntity* e; const CEntity* e2; bool on;
     Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2 = nullptr, const char* names = nullptr, std::initializer_list<float> v = {});
@@ -619,5 +620,15 @@ void BootLogPoolDel(char kind, const void* entity); //!< P = ped, V = vehicle (o
 void BootLogDriveTask(char kind, const void* task, const void* ped, int priority); //!< A = MakeAbortable, X = destructor
 //! RAII scope for NOTSA_RR_GAMEPLAY_RAND=1 (.notes/STATEHASH_SPEC.md sections 6, 8): rand state restored at scope exit, calls inside are not counted / logged
 struct RandIsolate { RandIsolate(); ~RandIsolate(); RandIsolate(const RandIsolate&) = delete; bool m_on = false; uint32_t m_saved = 0; };
+//! BOOTLOG99 streaming loads (log only, off by default, pure reads). NOTSA_BOOTLOG_LD99=<file> (+ _REC=lo-hi[,lo-hi..] default 0-0): S rows `<fn>.in` / `<fn>.out` around
+//! CStreaming::LoadAllRequestedModels (tag (prio) for bOnlyPriorityRequests) / LoadRequestedModels / LoadScene / LoadSceneCollision / FlushChannels / Update (stmem, streq, the caller chain);
+//! H row where the frame hash is taken (rr::OnFrame, the end of the simulation part of Idle); F row at the top of Idle (AdvanceClock).
+void BootLog99Ld(const char* tag);
+struct Ld99Scope {
+    explicit Ld99Scope(const char* fn);
+    ~Ld99Scope();
+    Ld99Scope(const Ld99Scope&) = delete;
+    const char* m_fn; bool m_on;
+};
 } // namespace notsa::rr
 #endif

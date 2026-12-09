@@ -3362,6 +3362,17 @@ void BootLog79(int id, const char* tag, const char* fmt, ...) {
     if (std::strcmp(tag, "L") != 0) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
     std::fputc('\n', f); std::fflush(f);
 }
+void BootLog79Vis(CEntity* e, const char* site, int sx, int sy, int vis, float dist, bool req, int stBefore) {
+    if (!e || !Mr79File()) return;
+    const int model = (int)e->m_nModelIndex;
+    CBaseModelInfo* mi = CModelInfo::GetModelInfo(model);
+    CEntity* lod = e->GetLod();
+    BootLog79(model, "E", "site=%s sector=%d,%d ent=%p type=%d vis=%d dist=%08x/%.9g req=%d state=%d>%d visible=%d onScreen=%d occluded=%d rw=%d lod=%d:%d:%d lodChildren=%d drawDist=%08x/%.9g lodMult=%08x alpha=%d",
+        site, sx, sy, (const void*)e, (int)e->GetType(), vis, std::bit_cast<uint32_t>(dist), (double)dist, req ? 1 : 0, stBefore, (int)CStreaming::GetInfo(model).m_LoadState,
+        e->GetIsVisible() ? 1 : 0, e->GetIsOnScreen() ? 1 : 0, e->IsEntityOccluded() ? 1 : 0, e->GetRwObject() ? 1 : 0,
+        lod ? (int)lod->m_nModelIndex : -1, lod ? (int)lod->GetNumLodChildren() : -1, lod ? (lod->HasLodChildrenRendered() ? 1 : 0) : -1, (int)e->GetNumLodChildren(),
+        mi ? std::bit_cast<uint32_t>(mi->m_fDrawDistance) : 0u, mi ? (double)mi->m_fDrawDistance : -1.0, std::bit_cast<uint32_t>(TheCamera.m_fLODDistMultiplier), mi ? (int)mi->m_nAlpha : -1);
+}
 // BOOTLOG82 (log only, off by default). See statehash.h.
 static FILE* Tm82File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TM82", f, init); }
 bool Tm82Want() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Tm82File() && Boot34In("NOTSA_BOOTLOG_TM82_REC", "0-0", ranges, init); }

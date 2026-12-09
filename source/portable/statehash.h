@@ -304,6 +304,10 @@ void BootLog79Frame();
 int Mr79IdOf(const void* modelInfo); // the wanted model id of this CBaseModelInfo, else -1
 void BootLog79(int modelId, const char* tag, const char* fmt, ...);
 bool Mr79Rlu();
+// BOOTLOG79 also: E row per CRenderer::ScanSectorList (site=sector) / ScanBigBuildingList (site=big) visit of an entity of a wanted model, after the switch on the visibility
+// result: sector, entity, vis (0 invisible 1 visible 2 streamme 3 culled), distance, bRequestModel, load state before / after, GetIsVisible, GetIsOnScreen, IsEntityOccluded,
+// rw object, lod (model, num lod children, children rendered), own num lod children, model info draw distance, TheCamera.m_fLODDistMultiplier, model info alpha (callers).
+void BootLog79Vis(CEntity* entity, const char* site, int sectorX, int sectorY, int vis, float distance, bool requestModel, int stateBefore);
 // BOOTLOG79 also: C CEntity::CreateRwObject (after the instance exists), D DeleteRwObject (entry), N end of CObject(CDummyObject*) (dummy had an RwObject, dummy / object heading).
 // BOOTLOG81 (log only, off by default): NOTSA_BOOTLOG_EV81=<file> (+_REC=lo-hi[,..], default 0-0; _SLOTS=lo-hi ped pool slots, default all) = ped event rows:
 // A CEventGroup::Add (event type, priority, source entity, response task type / will respond for editable events, why: added / noaffect / noadd / full),

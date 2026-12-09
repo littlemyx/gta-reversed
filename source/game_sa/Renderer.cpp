@@ -1136,6 +1136,8 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
             bool bInvisibleEntity = false;
 #ifdef NOTSA_STATEHASH
             const int bl18Before = notsa::rr::BootLog18ScanBegin(entity, sectorX, sectorY);
+            const bool want79 = notsa::rr::Mr79Want(entity->m_nModelIndex); // BOOTLOG79 E row (log only)
+            const int st79 = want79 ? (int)CStreaming::GetInfo(entity->m_nModelIndex).m_LoadState : -1;
 #endif
             const auto visResult = SetupEntityVisibility(entity, fDistance);
             switch (visResult) {
@@ -1196,6 +1198,7 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog18ScanEnd(entity, bl18Before, (int)visResult, bRequestModel, fDistance);
             notsa::rr::BootLog46Scan(entity, (int)visResult, notsa::rr::BootLog18SiteNow(), sectorX, sectorY); // BOOTLOG46 (log only)
+            if (want79) notsa::rr::BootLog79Vis(entity, "sector", sectorX, sectorY, (int)visResult, fDistance, bRequestModel, st79); // BOOTLOG79 E row (log only)
 #endif
 
             if (!bInvisibleEntity)
@@ -1251,7 +1254,18 @@ void CRenderer::ScanBigBuildingList(int32 sectorX, int32 sectorY) {
 
         entity->SetCurrentScanCode();
 
+#ifdef NOTSA_STATEHASH
+        const bool want79 = notsa::rr::Mr79Want(entity->m_nModelIndex); // BOOTLOG79 E row (log only)
+        const int st79 = want79 ? (int)CStreaming::GetInfo(entity->m_nModelIndex).m_LoadState : -1;
+        const auto vis79 = SetupBigBuildingVisibility(entity, fDistance);
+        struct Vis79Row { // the row after the switch (every case breaks to its end)
+            bool on; CEntity* e; int sx, sy, vis, st; const float& d; bool req;
+            ~Vis79Row() { if (on) notsa::rr::BootLog79Vis(e, "big", sx, sy, vis, d, req, st); }
+        } vis79row{ want79, entity, sectorX, sectorY, (int)vis79, st79, fDistance, bRequestModel };
+        switch (vis79) {
+#else
         switch (SetupBigBuildingVisibility(entity, fDistance)) {
+#endif
         case RENDERER_CULLED:
         case RENDERER_INVISIBLE:
             break;

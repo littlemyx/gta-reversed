@@ -334,6 +334,9 @@ void BootLog82(const char* fmt, ...);
 // I = after the transition interpolation (source before the transition LOS test), L = after that LOS test, E = end of CCamera::Process. Each row: clock, transition
 // start / duration / just-started / state, fraction to stop moving, starting source, source speed at start, source when interpolating, active cam mode, source and
 // source / target speed over one frame (hex/decimal), plus the row's own fields. Rows: tag rec fc rc, fields, callers.
+// X rows (transition branch of CCamera::Process): XT = elapsed, t, targetT, target duration, the four fractions, target when interpolating, starting target, target
+// speed at start, the active cam's m_vecTargetCoorsForFudgeInter; XT2 = the interpolated target; XS0 = catch-up source before KeepAwayFromTarget; XF0 = source, target,
+// front before the first Normalise (catch-up: f and up too); XF1 = front after it; XU = front and up after SetupFrontAndUp. branch=move / catch.
 bool Ct86Want();
 void BootLog86(const char* tag, const char* fmt, ...);
 bool Ev81Want(const CPed* ped);

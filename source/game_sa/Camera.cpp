@@ -54,6 +54,13 @@ static const char* Ct86Vec(char (&buf)[160], const char* name, const CVector& v)
     std::snprintf(buf, sizeof buf, "%s=%s,%s,%s", name, notsa::rr::BootLog13F(v.x), notsa::rr::BootLog13F(v.y), notsa::rr::BootLog13F(v.z));
     return buf;
 }
+// BOOTLOG86 X rows (log only, pure reads): CCamera::Process transition-branch steps; up to four named vectors appended to the Ct86Row fields
+static void Ct86X(const CCamera& c, const char* tag, std::initializer_list<std::pair<const char*, CVector>> vs, const char* pre = "") {
+    if (!notsa::rr::Ct86Want()) return;
+    char b[900]; size_t o = (size_t)std::snprintf(b, sizeof b, "%s", pre);
+    for (const auto& [n, v] : vs) { char t[160]; Ct86Vec(t, n, v); o += (size_t)std::snprintf(b + o, o < sizeof b ? sizeof b - o : 0, "%s%s", o ? " " : "", t); if (o >= sizeof b) break; }
+    Ct86Row(c, tag, b);
+}
 #endif
 #line 18
 
@@ -2726,6 +2733,15 @@ void CCamera::Process() {
             target.y = (float)(dy * f + m_vecTargetWhenInterPol.y);
             target.z = (float)((x87d)dz * f + m_vecTargetWhenInterPol.z);
         }
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::Ct86Want()) { // BOOTLOG86 XT (log only, pure reads): the target interpolation
+            const auto F = &notsa::rr::BootLog13F;
+            char pre[400]; std::snprintf(pre, sizeof pre, "elapsed=%u t=%s targetT=%s/%.17g durTgt=%u fracMovTgt=%s fracCatchTgt=%s fracMov=%s fracCatch=%s", (unsigned)elapsed, F(t), F((float)targetT), (double)targetT,
+                (unsigned)m_nTransitionDurationTargetCoors, F(m_fFractionInterToStopMovingTarget), F(m_fFractionInterToStopCatchUpTarget), F(m_fFractionInterToStopMoving), F(m_fFractionInterToStopCatchUp));
+            Ct86X(*this, "XT", { { "tgtWhen", m_vecTargetWhenInterPol }, { "startTgt", m_vecStartingTargetForInterPol }, { "tgtSpeedStart", m_vecTargetSpeedAtStartInter }, { "camFudge", GetActiveCam().m_vecTargetCoorsForFudgeInter } }, pre);
+            Ct86X(*this, "XT2", { { "target", target } });
+        }
+#endif
 
         // Source, up, fov
         const auto SetupFrontAndUp = [&](bool bNormaliseUp) {
@@ -2778,11 +2794,20 @@ void CCamera::Process() {
             source = m_vecSourceWhenInterPol;
             front  = target - source;
             StoreValuesDuringInterPol(&source, &m_vecTargetWhenInterPol, &m_vecUpWhenInterPol, &m_fFOVWhenInterPol);
+#ifdef NOTSA_STATEHASH
+            Ct86X(*this, "XF0", { { "src", source }, { "target", target }, { "front", front } }, "branch=move"); // BOOTLOG86 (log only, pure reads)
+#endif
             front.Normalise();
+#ifdef NOTSA_STATEHASH
+            Ct86X(*this, "XF1", { { "front", front } }, "branch=move"); // BOOTLOG86 (log only, pure reads)
+#endif
 
             up = m_bLookingAtPlayer ? CVector{ 0.f, 0.f, 1.f } : m_vecUpWhenInterPol;
 
             SetupFrontAndUp(true);
+#ifdef NOTSA_STATEHASH
+            Ct86X(*this, "XU", { { "front", front }, { "up", up } }, "branch=move"); // BOOTLOG86 (log only, pure reads)
+#endif
 
             fov = m_fFOVWhenInterPol;
         } else if (t <= 1.f) { // Catching up with the actual camera
@@ -2794,6 +2819,9 @@ void CCamera::Process() {
             const auto& cam = GetActiveCam();
 
             source = m_vecSourceWhenInterPol + (cam.m_vecSource - m_vecSourceWhenInterPol) * f;
+#ifdef NOTSA_STATEHASH
+            Ct86X(*this, "XS0", { { "srcPreKeepAway", source } }, "branch=catch"); // BOOTLOG86 (log only, pure reads)
+#endif
             if (m_bLookingAtPlayer) {
                 KeepAwayFromTarget(source, target);
             }
@@ -2803,13 +2831,23 @@ void CCamera::Process() {
             up    = m_vecUpWhenInterPol + (cam.m_vecUp - m_vecUpWhenInterPol) * f;
             front = target - source;
             StoreValuesDuringInterPol(&source, &target, &up, &fov);
+#ifdef NOTSA_STATEHASH
+            if (notsa::rr::Ct86Want()) { char pre[64]; std::snprintf(pre, sizeof pre, "branch=catch f=%s", notsa::rr::BootLog13F(f)); // BOOTLOG86 (log only, pure reads)
+                Ct86X(*this, "XF0", { { "src", source }, { "target", target }, { "front", front }, { "up", up } }, pre); }
+#endif
             front.Normalise();
+#ifdef NOTSA_STATEHASH
+            Ct86X(*this, "XF1", { { "front", front } }, "branch=catch"); // BOOTLOG86 (log only, pure reads)
+#endif
 
             if (m_bLookingAtPlayer) {
                 up = CVector{ 0.f, 0.f, 1.f };
             }
 
             SetupFrontAndUp(false);
+#ifdef NOTSA_STATEHASH
+            Ct86X(*this, "XU", { { "front", front }, { "up", up } }, "branch=catch"); // BOOTLOG86 (log only, pure reads)
+#endif
 
             fov = m_fFOVWhenInterPol;
         }

@@ -421,14 +421,26 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Gang44Scope gang44("GangLeader::ScanForStuff", ped); // BOOTLOG44 (log only)
 #endif
+#ifdef NOTSA_STATEHASH
+    const bool gf71 = notsa::rr::Gf71Want(ped); // BOOTLOG71 L / R / C / A rows (log only)
+    if (gf71) {
+        notsa::rr::BootLog71(ped, "L", "task=%p gang=%d timerOn=%d start=%u int=%d stop=%d el=%d", (const void*)this, m_gang ? CPedGroups::GetGroupId(m_gang) : -1, (int)m_scanTimer.m_bStarted,
+            m_scanTimer.m_nStartTime, m_scanTimer.m_nInterval, (int)m_scanTimer.m_bStopped, (int)(CTimer::GetTimeInMS() - m_scanTimer.m_nStartTime));
+    }
+#define GL71(tag, ...) do { if (gf71) notsa::rr::BootLog71(ped, tag, __VA_ARGS__); } while (0)
+#else
+#define GL71(tag, ...) do {} while (0)
+#endif
     // NOTE: An unstarted timer does NOT block the scan (0x65E21B), but `IsOutOfTime()` returns false for those
     if (m_scanTimer.IsStarted() && !m_scanTimer.IsOutOfTime()) {
+        GL71("R", "skip=timer");
         return;
     }
 
     const auto& pedPos = ped->GetPosition();
 
     const auto rndChance = CGeneral::GetRandomNumberInRange(0, 100);
+    GL71("R", "rnd=%d scanned=%d", (int)rndChance, (int)std::ranges::distance(ped->GetIntelligence()->GetPedScanner().GetEntities<CPed>()));
     if (rndChance < 5) { // 5% chance
         // Find a nearby vehicle to lean onto
         for (auto& veh : ped->GetIntelligence()->GetVehicleScanner().GetEntities<CVehicle>()) {
@@ -477,7 +489,18 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
     } else if (rndChance == 20) { // 1% chance
         // Try recruiting one nearby ped to the gang
         for (auto& scannedPed : ped->GetIntelligence()->GetPedScanner().GetEntities<CPed>()) {
+#ifdef NOTSA_STATEHASH
+            const auto c71 = [&](const char* branch) {
+                CPedGroup* g = scannedPed.GetGroup();
+                GL71("C", "ped=%d model=%d created=%d pedType=%d leaderType=%d inVeh=%d group=%d branch=%s", notsa::rr::Ch69Slot(&scannedPed), (int)scannedPed.m_nModelIndex, (int)scannedPed.m_nCreatedBy,
+                    (int)scannedPed.m_nPedType, (int)ped->m_nPedType, (int)scannedPed.bInVehicle, g ? CPedGroups::GetGroupId(g) : -1, branch);
+            };
+#define C71(b) do { if (gf71) c71(b); } while (0)
+#else
+#define C71(b) do {} while (0)
+#endif
             if (!scannedPed.IsCreatedBy(PED_GAME) || scannedPed.m_nPedType != ped->m_nPedType || scannedPed.bInVehicle) {
+                C71("createdTypeOrVeh");
                 continue;
             }
 
@@ -485,11 +508,13 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
 
             // Already in the gang
             if (scannedPedGrp == m_gang) {
+                C71("sameGang");
                 continue;
             }
 
             // In the player's gang
             if (FindPlayerPed()->GetPlayerGroup().GetMembership().IsMember(&scannedPed)) { // 0x65E494
+                C71("playerGroup");
                 continue;
             }
 
@@ -501,10 +526,13 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
 #endif
                 if (wander->GetWanderType() == WANDER_TYPE_GANG) {
                     if (!static_cast<CTaskComplexWanderGang*>(wander)->CanJoinGang()) {
+                        C71("wanderCantJoin");
                         continue;
                     }
                 }
             }
+            C71(scannedPedGrp ? "pass:hasGroup" : (m_gang->GetMembership().CountMembersExcludingLeader() < TOTAL_PED_GROUP_FOLLOWERS ? "pass:add" : "pass:full"));
+#undef C71
 
             // If scanned ped has no group try to add them to this gang
             if (!scannedPedGrp && m_gang->GetMembership().CountMembersExcludingLeader() < TOTAL_PED_GROUP_FOLLOWERS) { // 0x65E4EA (0x5F6AA0 `< 7`)
@@ -529,10 +557,12 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
             }
 
             m_scanTimer.Start(10'000);
+            GL71("A", "ped=%d members=%d", notsa::rr::Ch69Slot(&scannedPed), (int)m_gang->GetMembership().CountMembersExcludingLeader());
 
             break;
         }
     }
+#undef GL71
 }
 
 void CTaskComplexGangLeader::UnrefAnimBlock() {

@@ -274,7 +274,9 @@ FILE* Fxf73File(const char* name);
 // N when it clones a new main task). Each row: tag rec fc timeInMS rc slot model, then the fields.
 // Also: T row per wanted ped at the start of every OnFrame (primary task chain outer>inner with the CTaskSimpleStandStill timer in [], secondary slot:type, move state),
 // S< / S> CTaskSimpleStandStill::ProcessPed entry / return (m_nTime, timer start / interval / started / stopped / elapsed, looped, idle stance), N CTaskComplexGangFollower::
-// CreateNextSubTask entry (sub task, leader slot / move state, m_AnotherStaticCounter, m_bSignalAtLeader, m_bUseSeekEntity).
+// CreateNextSubTask entry (sub task, leader slot / move state, m_AnotherStaticCounter, m_bSignalAtLeader, m_bUseSeekEntity). T rows also carry group=id:Lleader:followers.
+// CTaskComplexGangLeader::ScanForStuff of a wanted leader: L entry (scan timer), R the roll (or skip=timer) and the ped scanner count, C per scanned ped in the 1% recruit loop
+// (slot, model, createdBy, pedType, inVeh, group, the branch that skips it or pass:add / pass:hasGroup / pass:full), A = recruited (timer restarted). _SLOT takes a comma list.
 bool Gf71Want(const CPed* ped);
 void BootLog71(const CPed* ped, const char* tag, const char* fmt, ...);
 // BOOTLOG77 (log only, off by default): NOTSA_BOOTLOG_IK77=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 9, -1 = every ped) = rows of IKChain_c::Update /
@@ -309,6 +311,8 @@ void BootLog79(int modelId, const char* tag, const char* fmt, ...);
 bool Mr79Rlu();
 // BOOTLOG79 _WORLD=1: W row per building / dummy / object of a wanted model at the start of each _REC frame (pool slot, position, IPL slot:name:loaded:requested:interior,
 // area, in current area, visible, big building, dontStream, rw object, scan code current, lod model, lod children, load state).
+// BOOTLOG79 _LINKS=1: K row per matrix link of gMatrixList list1 / list2 in list order at the start of each _REC frame (owner, type, model, position hex/dec, IPL, sector,
+// static, big building, rw object, lod model).
 // BOOTLOG79 also: E row per CRenderer::ScanSectorList (site=sector) / ScanBigBuildingList (site=big) visit of an entity of a wanted model, after the switch on the visibility
 // result: sector, entity, vis (0 invisible 1 visible 2 culled 3 streamme), distance, bRequestModel, load state before / after, GetIsVisible, GetIsOnScreen, IsEntityOccluded,
 // rw object, lod (model, num lod children, children rendered), own num lod children, model info draw distance, TheCamera.m_fLODDistMultiplier, model info alpha (callers).

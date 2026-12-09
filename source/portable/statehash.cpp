@@ -3298,9 +3298,16 @@ FILE* Fxf73File(const char* name) {
 static FILE* Gf71File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GF71", f, init); }
 bool Gf71Want(const CPed* p) {
     static std::vector<std::pair<int, int>> ranges; static bool init = false;
-    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_GF71_SLOT"); return e && *e ? std::atoi(e) : 6; }();
+    static const std::vector<int> slots = [] { // _SLOT = one ped pool index or a comma list (24,25); -1 = every ped
+        std::vector<int> v; const char* e = std::getenv("NOTSA_BOOTLOG_GF71_SLOT");
+        if (!e || !*e) { v.push_back(6); return v; }
+        for (const char* s = e; *s; ) { v.push_back(std::atoi(s)); while (*s && *s != ',') s++; if (*s) s++; }
+        return v;
+    }();
     if (!p || !g_recording || !Gf71File() || !Boot34In("NOTSA_BOOTLOG_GF71_REC", "0-0", ranges, init)) return false;
-    return slot < 0 || Ch69Slot(p) == slot;
+    const int me = Ch69Slot(p);
+    for (const int s : slots) if (s < 0 || s == me) return true;
+    return false;
 }
 void BootLog71(const CPed* p, const char* tag, const char* fmt, ...) {
     FILE* f = Gf71File(); if (!f || !p) return;
@@ -3331,7 +3338,13 @@ static void BootLog71Frame() {
         auto& tm = p->GetTaskManager();
         Gf71Chain(prim, sizeof prim, tm.GetActiveTask());
         for (int s = 0; s < TASK_SECONDARY_MAX; s++) if (CTask* t = tm.GetTaskSecondary((eSecondaryTask)s)) { size_t k = std::strlen(sec); std::snprintf(sec + k, sizeof sec - k, "%s%d:%d", k ? "," : "", s, (int)t->GetTaskType()); }
-        BootLog71(p, "T", "primary=%s secondary=%s moveState=%d", prim[0] ? prim : "-", sec[0] ? sec : "-", (int)p->m_nMoveState);
+        char grp[160] = "-";
+        if (CPedGroup* g = p->GetGroup()) { // the group id, leader slot and the follower slots
+            auto& mem = g->GetMembership(); CPed* ld = mem.GetLeader();
+            size_t k = std::snprintf(grp, sizeof grp, "%d:L%d:", CPedGroups::GetGroupId(g), ld ? Ch69Slot(ld) : -1);
+            for (int m = 0; m < 7 && k + 8 < sizeof grp; m++) if (CPed* q = mem.GetMember(m)) k += std::snprintf(grp + k, sizeof grp - k, "%s%d", grp[k - 1] == ':' ? "" : ",", Ch69Slot(q));
+        }
+        BootLog71(p, "T", "primary=%s secondary=%s moveState=%d group=%s", prim[0] ? prim : "-", sec[0] ? sec : "-", (int)p->m_nMoveState, grp);
     }
 }
 // BOOTLOG77 (log only, off by default). See statehash.h.
@@ -3387,8 +3400,30 @@ static void BootLog79World() { // _WORLD=1: W rows = every building / dummy / ob
     { auto pool = GetObjectPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) row("obj", i, e); }
     std::fflush(f);
 }
+static void BootLog79Links() { // _LINKS=1: K rows = every matrix link of list1 / list2 in list order with its owner, at the start of each _REC frame
+    static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_LINKS"); return e && *e == '1'; }();
+    if (!on || !Mr79On()) return;
+    FILE* f = Mr79File(); if (!f) return;
+    const auto dump = [&](const char* list, CMatrixLink* head, CMatrixLink* tail) {
+        int idx = 0;
+        for (CMatrixLink* l = head->m_pNext; l && l != tail; l = l->m_pNext, idx++) {
+            std::fprintf(f, "K rec=%d fc=%u list=%s idx=%d link=%p owner=%p", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), list, idx, (const void*)l, (const void*)l->m_pOwner);
+            if (auto* e = static_cast<CEntity*>(l->m_pOwner)) {
+                const auto& p = l->GetPosition();
+                const auto bits = [](float v) { uint32 u; std::memcpy(&u, &v, 4); return u; };
+                std::fprintf(f, " type=%d model=%d pos=%08x,%08x,%08x/%.3f,%.3f,%.3f ipl=%d sector=%d,%d static=%d big=%d rw=%d lod=%d", (int)e->GetType(), (int)e->m_nModelIndex, bits(p.x), bits(p.y), bits(p.z), p.x, p.y, p.z,
+                    (int)e->GetIplIndex(), CWorld::GetSectorX(p.x), CWorld::GetSectorY(p.y), (int)e->m_bIsStatic, (int)e->m_bIsBIGBuilding, e->GetRwObject() ? 1 : 0, e->GetLod() ? (int)e->GetLod()->m_nModelIndex : -1);
+            }
+            std::fputc('\n', f);
+        }
+    };
+    dump("1", &gMatrixList.m_head, &gMatrixList.m_tail);
+    dump("2", &gMatrixList.m_allocatedListHead, &gMatrixList.m_allocatedListTail);
+    std::fflush(f);
+}
 void BootLog79Frame() {
     BootLog79World();
+    BootLog79Links();
     if (!Mr79MxAll()) return;
     BootLog79(-1, "MS", "free=%d list1=%d list2=%d", gMatrixList.GetNumFree(), gMatrixList.GetNumUsed1(), gMatrixList.GetNumUsed2());
 }

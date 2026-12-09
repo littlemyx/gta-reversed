@@ -2187,6 +2187,7 @@ bool CAutomobile::IsComponentPresent(int32 componentId) const
 
 // 0x6A6AE0
 void CAutomobile::OpenDoor(CPed* ped, int32 nodeIdx, eDoors doorIdx, float doorOpenRatio, bool playSound) {
+    PHY31B("a.open", ped, "node,door,ratio,angle,state,sound", (float)nodeIdx, (float)doorIdx, doorOpenRatio, m_doors[doorIdx].m_angle, (float)m_doors[doorIdx].m_doorState, playSound ? 1.f : 0.f); // BOOTLOG31 (log only)
     const auto frame = m_aCarNodes[nodeIdx];
     if (!frame) {
         return;
@@ -5641,6 +5642,12 @@ void CAutomobile::ProcessHarvester()
 void CAutomobile::ProcessSwingingDoor(eCarNodes nodeIdx, eDoors doorIdx)
 {
     constexpr auto BONNET_SWING_RADIUS = 0.05f;
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG31 (log only, pure reads): a.swing.in/out with the door at entry, then a.swingend.in/out with the door at return (any return path)
+    struct OnExit99 { std::function<void()> f; ~OnExit99() { f(); } } swing99{ [&] { const auto& dr = m_doors[doorIdx];
+        notsa::rr::Phy31Scope s{ "a.swingend", this, nullptr, "node,door,angle,prev,angVel,state,rw", { (float)nodeIdx, (float)doorIdx, dr.m_angle, dr.m_prevAngle, dr.m_angVel, (float)dr.m_doorState, m_aCarNodes[(size_t)nodeIdx] ? 1.f : 0.f } }; } };
+    PHY31A("a.swing", "node,door,angle,prev,angVel,state", (float)nodeIdx, (float)doorIdx, m_doors[doorIdx].m_angle, m_doors[doorIdx].m_prevAngle, m_doors[doorIdx].m_angVel, (float)m_doors[doorIdx].m_doorState);
+#endif
 
     auto frame = m_aCarNodes[(size_t)nodeIdx];
     if (!frame) {
@@ -7185,6 +7192,7 @@ void PreRenderFBIRancherLight(CAutomobile& veh) {
 
 // 0x6AAB50
 void CAutomobile::PreRender() {
+    PHY31("a.prerender"); // BOOTLOG31 (log only)
     CVehicle::PreRender(); // 0x6D6480
 
     if (CCheat::IsActive(CHEAT_CARS_ON_WATER)) { // 0x969152

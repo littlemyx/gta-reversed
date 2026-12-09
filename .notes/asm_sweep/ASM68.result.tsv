@@ -1,0 +1,41 @@
+exe_addr	function	verdict	note
+0x684290	CTaskComplexPartnerChat::Constructor	MATCH	0x684290-0x68430E: base CTaskComplexPartner ctor args (cmd,partner,lead,dist,false,updDir,point-by-value) order; taskId 0x4B4=1204 PARTNER_CHAT; +0x74 conv,+0x75 a8,+0x76=0; +0x5B=4 if conv; strcpy cmd to +0x14
+0x61F8B0	CTaskSimpleThrowControl::Constructor	MATCH	0x61F8B0-0x61F92E: vtbl 0x86D7B4; +8,+9=0; +0xC entity; pos zero then copied if non-null; RegisterReference only if entity non-null
+0x69C240	CTaskAllocatorAttack::Constructor	MATCH	0x69C240-0x69C2BD: +4 target,+8 groupTargetID,+0xC originator; timer +0x10,+0x14=0, bytes +0x18,+0x19=0; register refs target then originator (null-checked)
+0x659A10	CTaskSimpleGiveCPR::Clone	MATCH	0x659A10-0x659A8F: size 0x18; copies accident (+0xC); flags bit0 set bit1 clear; +0x10 anim=0; null on alloc fail
+0x658BA0	CTaskComplexMedicTreatInjuredPed::Constructor	MATCH	0x658BA0-0x658C1D: +0xC vehicle,+0x10 partner,+0x14 isDriver,+0x18 accident=0,+0x28 leftCar=0; register vehicle then partner, null-checked
+0x6536B0	CTaskComplexEvasiveDiveAndGetUp::Constructor	MATCH	0x6536B0-0x65372D: +0xC veh,+0x10 unconscious,+0x14 diveDir(3 floats),+0x20 bAchieveHeading; register veh only if non-null
+0x4AE6E0	CEventPotentialWalkIntoPed::Constructor	MATCH	0x4AE6E0-0x4AE75D: inlined CEvent/EditableResponse init (+4=0,+8=0,+0xC=1,+0xE=200 TASK_NONE,+0x10=-1); +0x14 point,+0x20 ped,+0x24 moveState; exe RegisterReference NOT null-checked (crash-only diff on null ped, unreachable in practice)
+0x636C70	CTaskComplexUsePairedAttractor::Clone	MATCH	0x636C70-0x636CEE: size 0x24; copies attractor +0xC only; +0x10 partner,+0x14 leader byte,+0x18,+0x1C,+0x20 = 0
+0x620780	CTaskSimpleBeHit::Constructor	MATCH	0x620780-0x6207FC: +8 attacker,+0xC/+0xD=0,+0x10=0xBF NO_ANIMATION_SET,+0x14=0 group,+0x18 piece,+0x1C dmg,+0x20 dirn,+0x24 anim=0; reg ref only if non-null
+0x6919C0	CTaskComplexGoPickUpEntity::Constructor	MATCH	0x6919C0-0x691A3B: 0xC479C000=-999.0 at +0x10 and +0x1C (y,z=0); +0x28=0,+0x2C group,+0x30=0; ref registered if non-null
+0x675270	CTaskInteriorBeInOffice::Clone	MATCH	0x675270-0x6752EC: size 0x18; copies +0xC group only; +0x10,+0x14=0; alloc-null returns 0
+0x675010	CTaskInteriorBeInHouse::Clone	MATCH	0x675010-0x67508C: size 0x18; copies +0xC group only; +0x10,+0x14=0
+0x671470	CTaskComplexWanderGang::Clone	MATCH	0x671470-0x6714EC: size 0x38; args moveState(+0xC), dir(byte +0x10), scanTime(+0x34), sensibly(byte +0x24 &1), radius global 0x86FCB0 = 0.5f (read from exe) == C++ 0.5f
+0x696DF0	CTaskComplexInvestigateDeadPed::Constructor	MATCH	0x696DF0-0x696E69: +0xC deadPed; +0x10..+0x38 zeroed (timer incl bytes +0x18/+0x19, pos, heading, initPos, lookDur); ref registered if non-null
+0x68CDD0	CTaskComplexPolicePursuit::Clone	MATCH	0x68CDD0-0x68CE4B: size 0x18; fresh default state: flags +0xC bit2 (CouldJoinPursuit)=1 bits0,1=0; +0x10,+0x14=0; nothing copied
+0x659310	CTaskComplexDriveFireTruck::Constructor	MATCH	0x659310-0x659389: +0xC vehicle,+0x10 isDriver,+0x14 partner,+0x18 fire=0; register vehicle then partner (null-checked)
+0x636310	CTaskSimpleStandUp::Clone	MATCH	0x636310-0x63638B: size 0x10; copies byte +8; +9=0; +0xC=0
+0x636200	CTaskSimpleSitDown::Clone	MATCH	0x636200-0x63627B: size 0x10; copies byte +8; +9=0; +0xC=0
+0x6756C0	CTaskInteriorShopKeeper::Clone	FIXED	0x6756C0-0x67573A: size 0x20; copies +0x10 group,+0x14 isSetup,+0x18 IntInfo,+0x1C Int (0x67571E-0x67572C); +0xC=0. C++ nulled IntInfo/Int -> copy added (commit dda263d25)
+0x65FED0	CTaskGangHasslePed::Constructor	MATCH	0x65FED0-0x65FF48: +0xC ped,+0x10 a3,+0x14 a4,+0x18 a5,+0x1C=0,+0x20,+0x24=0,+0x28,+0x29=0; ref registered if non-null
+0x623030	CTaskSimpleThrowProjectile::Clone	MATCH	0x623030-0x6230AA: size 0x24; calls ctor 0x61F660(target +0x10, pos +0x14 by value) so timer counter re-read; same in C++ copy-ctor
+0x6FA7C0	CScripted2dEffects::AddScripted2DEffect	FIXED	0x6FA7C0-0x6FA839: slot scan ms_activated(0xC3A1A0)<64; full table returns -1 (C++ returned 64); userList -1 fill (+0,+0x10), bUseList=0; pairs reset via Clear 0x6F9EB0 (keeps Effects[1].PartnerTask +0x1C, verified in 0x6F9EB0) vs C++ fresh struct resetting it; useAgain=0; radius stored (commit 0e2466f6d)
+0x68C8C0	CTaskComplexCopInCar::Destructor	MATCH	0x68C8C0-0x68C939: CleanUpOldReference on +0xC vehicle, +0x10 cop, +0x14 suspect in that order, each null-checked; then CTaskComplex dtor
+0x675AB0	CTaskInteriorUseInfo::Clone	MATCH	0x675AB0-0x675B29: size 0x1C; copies +0xC IntInfo,+0x10 Int,+0x14 dur,+0x18 bDoInstantly byte; all four fields copied by C++ copy-ctor
+0x674F00	CEventInteriorUseInfo::Clone	MATCH	0x674F00-0x674F79: size 0x1C; CEvent ctor then +0xC,+0x10,+0x14 and byte +0x18 copied; C++ Clone passes all four
+0x654950	CTaskComplexWalkRoundBuildingAttempt::Destructor	FIXED	0x654950-0x6549C9: frees +0xC route then +0x10 crap route (null-checked), then CleanUpOldReference on +0x38 entity; C++ freed crap route first -> order fixed (commit 706bb5911)
+0x645E50	CTaskSimpleCarOpenDoorFromOutside::Constructor	MATCH	0x645E50-0x645EC7: +8=0,+0xC=0,+0x10 veh,+0x14 door,+0x18 bDisallow(arg4),+0x19=0,+0x1C lineUp,+0x20=0.0; ref registered on +0x10 if non-null
+0x694AA0	CTaskComplexFollowLeaderAnyMeans::Constructor	MATCH	0x694AA0-0x694B16: +0xC group,+0x10 ped,+0x14 pos (3 floats from ptr); ref registered for +0x10 if non-null
+0x682CB0	CTaskComplexChat::Constructor	MATCH	0x682CB0-0x682D26: +0xC isChatter byte,+0x10 partner,+0x14 stage,+0x18 word speech ctx,+0x1A=0,+0x1C=0; ref on +0x10 if non-null
+0x65DC70	CEventPassObject::Constructor	MATCH	0x65DC70-0x65DCE6: CEvent ctor; +0xC giver (ref registered if non-null),+0x10 bool dontPass
+0x61DC10	CTaskSimpleFightingControl::Constructor	MATCH	0x61DC10-0x61DC86: +8=0,+0xA word=0 (+9 not written by exe: uninitialised pool memory, C++ zeroes it; harmless),+0xC target (ref if non-null),+0x10 angle,+0x14 range,+0x18=1.0f,+0x1C,+0x20=0
+0x499440	CTaskComplexBeCop::Clone	FIXED	0x499440-0x4994B8: size 0x50; ctor 0x4993D0(moveState +0xC, dir byte +0x10, goTo task). Sub task +0x28 cloned (vcall slot 1, only if non-null) BEFORE the pool alloc; C++ allocated first -> order fixed (commit e9df5f446)
+0x6439C0	CTaskComplexDrivePointRoute::Clone	MATCH	0x6439C0-0x643A37 + ctor 0x6433E0: size 0x2C; args veh +0xC, route ptr +0x10 (copied via new CPointRoute), cruise +0x14, mode +0x18, model +0x1C, radius +0x20, style dword +0x24; +0x28 idx=0; no veh ref registered (as C++)
+0x6437F0	CTaskComplexEnterCarAsPassenger::Clone	MATCH	0x6437F0-0x643867: size 0x50; CTaskComplexEnterCar ctor 0x63A220(car +0xC,0,0,0,carryOn=bit3 of +0x10); +0x1C seat copied; +0x24 moveState copied (C++ copies m_MoveState); vtbl 0x86EADC
+0x620810	CTaskSimpleBeHit::Destructor	MATCH	0x620810-0x620886: if +0x24 anim: blendDelta(+0x1C)=-4.0 then SetFinishCallback(DefaultAnimCB 0x4D1390,0) in that order; then CleanUpOldReference on +8 attacker (null-checked)
+0x620370	CTaskSimpleChoking::Destructor	MATCH	0x620370-0x6203E6: if +0xC anim: blendDelta=-4.0 then default finish callback; then ref cleanup on +8 attacker; SetBlendDelta only writes m_BlendDelta
+0x649450	CTaskSimpleWaitUntilPedIsOutCar::Constructor	MATCH	0x649450-0x6494C3: +8 ped (ref if non-null),+0xC byte=1,+0x10 pos (3 floats from ptr)
+0x636390	CTaskComplexSitDownThenIdleThenStandUp::Clone	MATCH	0x636390-0x636405: size 0x14; copies +0xC duration,+0x10 sitOnStep,+0x11 doInstantly; +0x12=0
+0x635540	CTaskSimpleWaitUntilAreaCodesMatch::Constructor	MATCH	0x635540-0x6355B3: inlined StandStill init +8=1000,timer +0xC..+0x15=0,+0x18 looped=1,+0x19=0,+0x1C=8.0f (0x41000000); +0x20 ped (ref if non-null)
+0x621D10	CTaskComplexDestroyCarMelee::Constructor	MATCH	0x621D10-0x621D83: +0xC,+0xD=0,+0x10 veh,+0x14..+0x1C=0,+0x20,+0x28,+0x2C=0,+0x30=-1; +0x24 not written by exe (C++ zeroes; set before use); ref if non-null

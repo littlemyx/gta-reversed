@@ -5433,7 +5433,10 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
             auto fZComp = m_vecMoveSpeed.SquaredMagnitude() * fWaveMult * 0.001F; // 0x6DCF7C fmul [0x858CDC] (not / 1000.0F)
             CVector vecWaveMoveForce(0.0F, 0.0F, fZComp);
 
-            vecWaveMoveForce.z = std::min(vecWaveMoveForce.z, m_pHandlingData->m_fBrakeDeceleration - m_vecMoveSpeed.z);
+            // exe 0x6DCF8A-0x6DCFA3: the compare is (z + speed.z) > brakeDeceleration (fcomp [ebx+0x94]); only then z = brakeDeceleration - speed.z (the port compared z with the difference, which rounds differently)
+            if (vecWaveMoveForce.z + m_vecMoveSpeed.z > m_pHandlingData->m_fBrakeDeceleration) {
+                vecWaveMoveForce.z = m_pHandlingData->m_fBrakeDeceleration - m_vecMoveSpeed.z;
+            }
             vecWaveMoveForce.z = std::max(vecWaveMoveForce.z, 0.0F);
 
             auto fMoveDotProd = DotProduct(m_vecMoveSpeed, GetForward());

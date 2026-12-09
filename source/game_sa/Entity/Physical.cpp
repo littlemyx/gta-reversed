@@ -404,7 +404,9 @@ void CPhysical::ProcessCollision() {
                 wheelColPoint->m_fDepth = 0.0f;
                 const double fGhostRoadHeightExt = FindGhostRoadHeightOriginal(vehicle); // 0x54E186
                 const float fGhostRoadHeight = (float)fGhostRoadHeightExt;
-                if (fGhostRoadHeightExt <= vecColLinePosStart.z) { // x87: the 1st compare uses the unrounded value, the later ones the one stored as float
+                // x87: the 1st compare uses the unrounded value, the later ones the one stored as float.
+                // exe 0x54E18F-0x54E19B: fcomp start.z / test ah,0x41 / jne -> the (road <= start.z) arm is taken for `<=` AND for NaN (C0/C3 set on unordered); only an ordered `>` falls into the compression 0 / point = start arm
+                if (!(fGhostRoadHeightExt > vecColLinePosStart.z)) {
                     if (fGhostRoadHeight > vecColLinePosEnd.z) {
                         float fWheelSuspensionCompression = (vecColLinePosStart.z - fGhostRoadHeight) / (vecColLinePosStart.z - vecColLinePosEnd.z);
                         pfWheelsSuspensionCompression[collisionIndex] = fWheelSuspensionCompression;

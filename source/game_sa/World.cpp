@@ -1121,7 +1121,8 @@ void CWorld::FindMissionEntitiesIntersectingCubeSectorList(PtrListType& ptrList,
         // The entity's bounding sphere (centre = position, radius of the col model) has to overlap the box, tested per axis:
         // `min <= pos + r` and `pos - r <= max`. NaNs fail (`fcomp` + `test ah, 1/0x41` + `jne/jp`).
         const auto& pos = entity->GetPosition();
-        const float r   = entity->GetColModel()->GetBoundRadius();
+        // 0x56536D-0x565388: the exe reads the radius from the model info's col model directly (CModelInfo[modelIndex]->colModel), never via CEntity::GetColModel (special vehicle col model); uncompiled
+        const float r   = CModelInfo::GetModelInfo(entity->m_nModelIndex)->GetColModel()->GetBoundRadius();
         if (!(r + pos.x >= cornerA.x) || !(pos.x - r <= cornerB.x)
             || !(r + pos.y >= cornerA.y) || !(pos.y - r <= cornerB.y)
             || !(r + pos.z >= cornerA.z) || !(pos.z - r <= cornerB.z)) {

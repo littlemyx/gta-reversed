@@ -79,6 +79,19 @@ bool                     g_loaded = false, g_started = false, g_done = false, g_
 std::FILE*               g_out = nullptr;
 void                   (*g_push)(const char*, bool) = nullptr;
 void                   (*g_run)(const std::string&) = nullptr;
+// AIM121: the driver's own world queries (FindGroundZ, line tests, ...) run only in the recording. CCollision::ms_iProcessLineNumCrossings (exe 0x9655D0) is never reset by the game
+// (exe 0x417950 / 0x412C5C / 0x4131C7 / 0x413895 / 0x4138AB / 0x417B6A only add to it) and CWorld::ProcessLineOfSightSectorList adds it to the crossing count (exe 0x5671F5..0x5671FC,
+// 0x5672F5..0x567301) whose parity CPedGeometryAnalyser::ComputeClearTarget (exe 0x5F5D80) tests for "target inside a building": a driver query shifted that parity, so a ped's
+// follow-leader target (and its m_fAimingRotation) differed from the replay (121 taxiodd, hash frame 24136). Tick / OnCommand therefore restore the counter on exit; an emitted
+// (recorded) command sees and keeps the game-visible value (Emit), exactly as the replay, which has no driver, runs it.
+bool                     g_hcActive = false;
+uint32_t                 g_hcGame = 0;
+struct DriverQueryGuard {
+    bool outer;
+    DriverQueryGuard() : outer(!g_hcActive) { if (outer) { g_hcActive = true; g_hcGame = CCollision::ms_iProcessLineNumCrossings; } }
+    ~DriverQueryGuard() { if (outer) { CCollision::ms_iProcessLineNumCrossings = g_hcGame; g_hcActive = false; } }
+    DriverQueryGuard(const DriverQueryGuard&) = delete;
+};
 CRunningScript*          g_thread = nullptr;
 int                      g_sameCount = 0;
 const uint8*             g_lastIp = nullptr; std::map<const uint8*, int> g_ipSeen; int g_ringHops = 0; /* CR57: wake-ip ring hops counted into the stall since the last decision */ // CR46: frame each wake ip was last seen (a loop over a few wait sites is one stall)
@@ -159,7 +172,9 @@ void Emit(const std::string& cmd) { // run an action through the replay path and
     notsa::parity::RecCmd(cmd); // PARITY input file (no-op unless NOTSA_PARITY_REC)
     if (g_out) { std::fprintf(g_out, "at:%llu\ncmd:%s\n# rec=%d gf=%u\n", (unsigned long long)g_clock, cmd.c_str(), notsa::rr::LoadLogRecFrame(), (unsigned)notsa::rr::LoadLogFrameCounter()); std::fflush(g_out); } // `# rec=` (no colon: the injector skips it) = recorded frame / CTimer frame the action ran in
     char name[32]{}; std::sscanf(cmd.c_str(), "%31[^:]", name);
+    if (g_hcActive) CCollision::ms_iProcessLineNumCrossings = g_hcGame; // AIM121: the command runs on the game-visible counter, as in the replay
     if (!Cmd(name, cmd.size() > std::strlen(name) ? cmd.substr(std::strlen(name) + 1) : "") && g_run) g_run(cmd);
+    if (g_hcActive) g_hcGame = CCollision::ms_iProcessLineNumCrossings; // ... and what it changed stays
 }
 void VSet(CVehicle* v, int mask, std::initializer_list<float> fs) { // PARITY: emit the vehicle state a hold computed as one recorded absolute command (Cmd mdvset)
     std::string c = "mdvset:" + std::to_string(GetVehiclePool()->GetRef(v)) + ":" + std::to_string(mask); char b[40];
@@ -2375,6 +2390,7 @@ bool Enabled() { static const bool e = std::getenv("NOTSA_MDRIVER") != nullptr |
 void OnCommand(const CRunningScript* s, const uint8_t* ptr, uint16_t raw, int cond) {
     if (static const int cl0 = std::getenv("NOTSA_MDRIVER_CMDLOG") ? std::atoi(std::getenv("NOTSA_MDRIVER_CMDLOG")) : -1; cl0 >= 0 && GFrame() >= cl0 && GFrame() <= cl0 + 4 && g_loaded) notsa::standalone::Fixups::Log("[cmdlog] f%d thread %.8s ip %x raw %04X cond %d", GFrame(), s->m_szName, (unsigned)(ptr - s->m_BaseIP), (unsigned)raw, cond); // CR43: debug (log only): every command of the frames cl0..cl0+4 (a crash: the last line is the command)
     if (!Generic() || !g_loaded) return;
+    DriverQueryGuard hcGuard; // AIM121
     if (s != notsa::scmtrace::Root() && g_started) AuxTree(const_cast<CRunningScript*>(s), ptr, raw, cond);
     if (s == notsa::scmtrace::Root()) { // the StallSink: conditions with their state + operands, WAIT count, where the GOTO_IF_FALSE after them led
         const int op = raw & 0x7FFF;
@@ -2779,6 +2795,7 @@ bool Cmd(const char* name, const std::string& args) {
 
 void Tick(uint64_t clockMs) {
     if (!Enabled() || g_done) return;
+    DriverQueryGuard hcGuard; // AIM121
     g_clock = clockMs;
     if (g_faceHold.left > 0 && --g_faceHold.left == 0) { Emit("mdcamrestore"); notsa::standalone::Fixups::Log("[mdriver] facewarp ended"); } // CR51
     if (g_photoHold > 0) { g_photoHold--; if (auto* k = CPools::GetPed(g_photoPed)) { Emit("mdphotohold:" + std::to_string(g_photoPed)); if (g_photoHold == 0) notsa::standalone::Fixups::Log("[mdriver] photo hold ended"); } else g_photoHold = 0; } // CR26: see mdphoto

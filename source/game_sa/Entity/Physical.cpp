@@ -776,6 +776,9 @@ void CPhysical::AddToMovingList()
     {
         auto pLink = CWorld::ms_listMovingEntityPtrs.AddItem(this);
         m_pMovingList = pLink;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog99Pop("mvadd", this); // BOOTLOG99 (log only, peds only)
+#endif
     }
 }
 
@@ -783,6 +786,9 @@ void CPhysical::AddToMovingList()
 void CPhysical::RemoveFromMovingList()
 {
     if (m_pMovingList) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog99Pop("mvrem", this); // BOOTLOG99 (log only, peds only)
+#endif
         CWorld::ms_listMovingEntityPtrs.DeleteNode(m_pMovingList);
         m_pMovingList = nullptr;
     }

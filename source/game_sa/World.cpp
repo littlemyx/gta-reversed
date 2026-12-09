@@ -269,6 +269,9 @@ void CWorld::ProcessPedsAfterPreRender() {
     // exe 0x563444..0x56345A: no m_bRemoveFromWorld test here (peds scheduled for removal still get ProcessAfterPreRender)
     for (auto* const entity : ms_listMovingEntityPtrs) {
         if (entity->GetIsTypePed()) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog99Pop("ppa", entity); // BOOTLOG99 (log only): ProcessPedsAfterPreRender visit order
+#endif
             entity->AsPed()->GetIntelligence()->ProcessAfterPreRender();
         }
     }

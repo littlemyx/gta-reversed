@@ -1546,12 +1546,12 @@ clampSteering:
     } else {
         if (m_fLandingGearStatus < 0.0f) { // Extending
             m_fLandingGearStatus = CTimer::GetTimeStep() * 0.02f + m_fLandingGearStatus;
-            if (!(m_fLandingGearStatus < 0.0f)) { // 0x6CB455: fst / fcomp 0 / test ah,1 / jne skips only an ordered < 0
+            if (m_fLandingGearStatus >= 0.0f) { // 0x6CB455: fcomp 0 / test ah,1 / jne skips < 0 AND NaN (C0 is set for unordered), so this is an ordered >=
                 SetGearDown(); // This was inlined
             }
         } else if (m_fLandingGearStatus > 0.0f && m_fLandingGearStatus < 1.0f) { // Retracting
             m_fLandingGearStatus = CTimer::GetTimeStep() * 0.02f + m_fLandingGearStatus;
-            if (!(m_fLandingGearStatus < 1.0f)) { // 0x6CB4E7: test ah,1 / jne skips only an ordered < 1
+            if (m_fLandingGearStatus >= 1.0f) { // 0x6CB4E7: test ah,1 / jne skips < 1 AND NaN, so this is an ordered >=
                 SetGearUp();
             }
         }

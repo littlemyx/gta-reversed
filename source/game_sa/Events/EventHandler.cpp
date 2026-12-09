@@ -1034,7 +1034,7 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
                 }
                 const auto tfall = notsa::cast<CTaskSimpleFall>(tsimplest);
                 if (const auto a = tfall->m_pAnim) { // 0x4C08ED
-                    if (a->m_BlendAmount > 0.5f && !(a->m_BlendDelta < 0.f) && a->m_CurrentTime < a->m_BlendHier->m_fTotalTime) { // 0x4C0908: test ah,1 / jne skips only an ordered delta < 0
+                    if (a->m_BlendAmount > 0.5f && a->m_BlendDelta >= 0.f && a->m_CurrentTime < a->m_BlendHier->m_fTotalTime) { // 0x4C0908: test ah,1 / jne skips delta < 0 AND NaN, so this is an ordered >=
                         e->m_nAnimGroup = a->m_AnimGroupId;
                         e->m_nAnimID    = a->m_AnimId;
                         e->m_fAnimBlend = 4.f;

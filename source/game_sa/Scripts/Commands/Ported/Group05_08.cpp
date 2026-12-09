@@ -5,6 +5,9 @@
 
 #include <cmath>
 #include "portable/sh20log.h" // SH23 debug logs (NOTSA_STATEHASH only)
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h" // BOOTLOG79 Z rows
+#endif
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
@@ -995,6 +998,10 @@ void SetVisibilityOfClosestObjectOfType(CVector pos, float radius, notsa::script
         return;
     }
 
+#ifdef NOTSA_STATEHASH
+    struct Vis79 { CEntity* e; int before; CVector p; float r; int m; int v; ~Vis79() { notsa::rr::BootLog79VisSet(e, "script867", before, "pos=%.3f,%.3f,%.3f radius=%.3f model=%d visibleArg=%d", p.x, p.y, p.z, r, m, v); } }
+        vis79{ closest, closest->GetIsVisible() ? 1 : 0, pos, radius, (int)model.value, (int)visible }; // BOOTLOG79 Z row (log only)
+#endif
     if (visible != 0) {
         closest->m_nFlags |= 0x81; // bUsesCollision | bIsVisible
         if (closest->GetIplIndex() != 0) {

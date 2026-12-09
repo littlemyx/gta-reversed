@@ -311,6 +311,9 @@ void BootLog79(int modelId, const char* tag, const char* fmt, ...);
 bool Mr79Rlu();
 // BOOTLOG79 _WORLD=1: W row per building / dummy / object of a wanted model at the start of each _REC frame (pool slot, position, IPL slot:name:loaded:requested:interior,
 // area, in current area, visible, big building, dontStream, rw object, scan code current, lod model, lod children, load state).
+// BOOTLOG79 _VISWATCH=1: Y row whenever m_bIsVisible of a building / dummy / object of a wanted model changes between frames (first sighting too, boot frames included);
+// Z row from SET_VISIBILITY_OF_CLOSEST_OBJECT_OF_TYPE (867) for a wanted model: visible before > after, the command arguments, callers. Z rows ignore _REC.
+void BootLog79VisSet(CEntity* entity, const char* site, int before, const char* fmt, ...);
 // BOOTLOG79 _LINKS=1: K row per matrix link of gMatrixList list1 / list2 in list order at the start of each _REC frame (owner, type, model, position hex/dec, IPL, sector,
 // static, big building, rw object, lod model).
 // BOOTLOG79 also: E row per CRenderer::ScanSectorList (site=sector) / ScanBigBuildingList (site=big) visit of an entity of a wanted model, after the switch on the visibility

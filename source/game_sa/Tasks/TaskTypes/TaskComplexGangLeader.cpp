@@ -492,7 +492,7 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
 #ifdef NOTSA_STATEHASH
             const auto c71 = [&](const char* branch) {
                 CPedGroup* g = scannedPed.GetGroup();
-                GL71("C", "ped=%d model=%d created=%d pedType=%d leaderType=%d inVeh=%d group=%d branch=%s", notsa::rr::Ch69Slot(&scannedPed), (int)scannedPed.m_nModelIndex, (int)scannedPed.m_nCreatedBy,
+                GL71("C", "ped=%d model=%d created=%d pedType=%d leaderType=%d inVeh=%d group=%d branch=%s", notsa::rr::Ch69Slot(&scannedPed), (int)scannedPed.m_nModelIndex, (int)scannedPed.GetCreatedBy(),
                     (int)scannedPed.m_nPedType, (int)ped->m_nPedType, (int)scannedPed.bInVehicle, g ? CPedGroups::GetGroupId(g) : -1, branch);
             };
 #define C71(b) do { if (gf71) c71(b); } while (0)

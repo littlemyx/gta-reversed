@@ -3421,7 +3421,9 @@ static void BootLog79Links() { // _LINKS=1: K rows = every matrix link of list1 
     dump("2", &gMatrixList.m_allocatedListHead, &gMatrixList.m_allocatedListTail);
     std::fflush(f);
 }
+static void BootLog79VisWatch();
 void BootLog79Frame() {
+    BootLog79VisWatch();
     BootLog79World();
     BootLog79Links();
     if (!Mr79MxAll()) return;
@@ -3447,6 +3449,37 @@ void BootLog79(int id, const char* tag, const char* fmt, ...) {
     va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
     if (std::strcmp(tag, "L") != 0) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
     std::fputc('\n', f); std::fflush(f);
+}
+void BootLog79VisSet(CEntity* e, const char* site, int before, const char* fmt, ...) {
+    if (!e || !Mr79File()) return;
+    bool want = false; for (const int m : Mr79Models()) if (m == (int)e->m_nModelIndex) { want = true; break; }
+    if (!want) return;
+    FILE* f = Mr79File();
+    std::fprintf(f, "Z rec=%d fc=%u timeInMS=%u model=%d site=%s ent=%p type=%d ipl=%d visible=%d>%d ", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (int)e->m_nModelIndex, site,
+        (const void*)e, (int)e->GetType(), (int)e->GetIplIndex(), before, e->GetIsVisible() ? 1 : 0);
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
+static void BootLog79VisWatch() { // _VISWATCH=1: Y row whenever m_bIsVisible of a building / dummy / object of a wanted model differs from the last frame (first sighting too), boot included
+    static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_VISWATCH"); return e && *e == '1'; }();
+    if (!on) return;
+    FILE* f = Mr79File(); if (!f) return;
+    static std::map<const void*, int> last;
+    const auto check = [&](const char* kind, int slot, CEntity* e) {
+        bool want = false; for (const int m : Mr79Models()) if (m == (int)e->m_nModelIndex) { want = true; break; }
+        if (!want) return;
+        const int v = e->GetIsVisible() ? 1 : 0;
+        const auto it = last.find(e);
+        if (it != last.end() && it->second == v) return;
+        const auto& p = e->GetPosition();
+        std::fprintf(f, "Y rec=%d fc=%u timeInMS=%u model=%d kind=%s slot=%d ent=%p pos=%.3f,%.3f,%.3f ipl=%d visible=%d>%d usesCol=%d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(),
+            (int)e->m_nModelIndex, kind, slot, (const void*)e, p.x, p.y, p.z, (int)e->GetIplIndex(), it == last.end() ? -1 : it->second, v, (int)e->m_bUsesCollision);
+        last[e] = v;
+    };
+    { auto pool = GetBuildingPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) check("bld", i, e); }
+    { auto pool = GetDummyPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) check("dum", i, e); }
+    { auto pool = GetObjectPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) check("obj", i, e); }
+    std::fflush(f);
 }
 void BootLog79Vis(CEntity* e, const char* site, int sx, int sy, int vis, float dist, bool req, int stBefore) {
     if (!e || !Mr79File()) return;

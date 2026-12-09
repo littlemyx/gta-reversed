@@ -342,6 +342,15 @@ void BootLog92(const float* origin, const float* target, const char* flags, int 
 // and presence = the WorkOutPolicePresence(coords, 18) count recomputed by the log (also when noDecay skips the game's call); then a P row per ped of type COP or
 // within 25 m (pool slot, model, pedType, alive, distance hex/decimal, counted) and a V row per vehicle that is a law enforcer / POLMAV or within 25 m (slot, model,
 // bIsLawEnforcer, status, isPlayerVehicle, distance, counted). Distance as the exe: sqrt((dz^2 + dy^2) + dx^2) in x87 double.
+// BOOTLOG96 (log only, off by default): NOTSA_BOOTLOG_IK96=<file> (+_REC=lo-hi[,..], default 0-0; _SLOTS=lo[-hi] ped pool slots, default all) = torso IK rows of those peds.
+// Every row: tag, rec, fc, ped slot / model, m_bOffscreen, bUpdateMatricesRequired, m_TorsoOrient yaw / pitch, CPedIK flags (1 gunReached 2 torsoUsed 4 useArm 8 slopePitch
+// 10 everything), the keyframe quaternions (x,y,z,w hex) of spine1 (PED_NODE_UPPER_TORSO) / neck / head, then the tag's fields. Tags: G< / G> CPedIK::PointGunInDirection
+// (zAngle distance flag normalize; G= limbResult canReach headAngle before the torso rotation), R< / R> RotateTorso (bone node, yaw / pitch, changeRoll), A< / A>
+// RotateTorsoForArm (direction), B< / B> CEntity::UpdateAnim's RpAnimBlendClumpUpdateAnimations (step, onScreen), U after CEntity::UpdateRpHAnim's
+// RpHAnimHierarchyUpdateMatrices (head bone matrix at). '<' rows of G / R / A get callers.
+bool Ik96Want(const CPed* ped);
+void BootLog96(const CPed* ped, const char* tag, const char* fmt, ...);
+struct Ik96Scope { const CPed* p; const char* tag; Ik96Scope(const CPed* ped, const char* t) : p(Ik96Want(ped) ? ped : nullptr), tag(t) {} ~Ik96Scope() { if (p) BootLog96(p, tag, ""); } Ik96Scope(const Ik96Scope&) = delete; Ik96Scope& operator=(const Ik96Scope&) = delete; };
 bool Wnt95Want();
 void BootLog95(const CWanted* w, int entered, int countryside, int noDecay, int chaosBefore, unsigned lastBefore, int wantedBefore);
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the

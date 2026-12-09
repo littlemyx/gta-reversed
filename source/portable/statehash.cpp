@@ -68,6 +68,7 @@
 #include "Clock.h"
 #include "MenuManager.h"
 #include "AnimBlendAssociation.h"
+#include "Animation/AnimBlendFrameData.h" // BOOTLOG96
 #include "Plugins/RpAnimBlendPlugin/RpAnimBlend.h"
 
 // RR: every C++ `new` returns zeroed memory too (the default operator delete is free()). Only the two plain forms are replaced; aligned / nothrow forms keep the library versions.
@@ -3422,6 +3423,31 @@ void BootLog92(const float* o, const float* t, const char* flags, int sox, int s
         std::bit_cast<uint32_t>(t[0]), std::bit_cast<uint32_t>(t[1]), std::bit_cast<uint32_t>(t[2]), (double)t[0], (double)t[1], (double)t[2],
         sox, soy, stx, sty, flags, result ? 1 : 0);
     char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
+// BOOTLOG96 (log only, off by default). See statehash.h.
+static FILE* Ik96File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IK96", f, init); }
+bool Ik96Want(const CPed* p) {
+    static std::vector<std::pair<int, int>> ranges; static bool init = false;
+    static const std::pair<int, int> slots = [] { const char* e = std::getenv("NOTSA_BOOTLOG_IK96_SLOTS"); int lo = -1, hi = 1 << 20; if (e && *e) { lo = hi = std::atoi(e); if (const char* d = std::strchr(e, '-')) hi = std::atoi(d + 1); } return std::make_pair(lo, hi); }();
+    if (!p || !g_recording || !Ik96File() || !Boot34In("NOTSA_BOOTLOG_IK96_REC", "0-0", ranges, init)) return false;
+    const int s = Ch69Slot(p);
+    return s >= slots.first && s <= slots.second;
+}
+void BootLog96(const CPed* p, const char* tag, const char* fmt, ...) {
+    FILE* f = Ik96File(); if (!f || !p) return;
+    const CPedIK& ik = p->m_pedIK;
+    std::fprintf(f, "%s rec=%d fc=%u slot=%d model=%d offscreen=%d updMat=%d torso=%08x,%08x flags=%x", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Ch69Slot(p), (int)p->m_nModelIndex,
+        (int)p->m_bOffscreen, (int)p->bUpdateMatricesRequired, std::bit_cast<uint32_t>(ik.m_TorsoOrient.m_fYaw), std::bit_cast<uint32_t>(ik.m_TorsoOrient.m_fPitch), (unsigned)ik.m_nFlags);
+    const auto q = [&](const char* name, int node) {
+        const AnimBlendFrameData* b = p->m_apBones[node];
+        if (!b || !b->KeyFrame) { std::fprintf(f, " %s=-", name); return; }
+        const RtQuat& r = b->KeyFrame->q;
+        std::fprintf(f, " %s=%08x,%08x,%08x,%08x", name, std::bit_cast<uint32_t>(r.imag.x), std::bit_cast<uint32_t>(r.imag.y), std::bit_cast<uint32_t>(r.imag.z), std::bit_cast<uint32_t>(r.real));
+    };
+    q("spine1", PED_NODE_UPPER_TORSO); q("neck", PED_NODE_NECK); q("head", PED_NODE_HEAD);
+    if (*fmt) { std::fputc(' ', f); va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap); }
+    if (tag[1] == '<' && (tag[0] == 'G' || tag[0] == 'R' || tag[0] == 'A')) { char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s", st); }
+    std::fputc('\n', f); std::fflush(f);
 }
 // BOOTLOG95 (log only, off by default). See statehash.h.
 static FILE* Wnt95File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WNT95", f, init); }

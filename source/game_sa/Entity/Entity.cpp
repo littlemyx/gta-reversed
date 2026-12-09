@@ -774,6 +774,10 @@ void CEntity::UpdateRpHAnim() {
             RpHAnimHierarchyUpdateMatrices(GetAnimHierarchyFromSkinClump(GetRpClump()));
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog38Mat(this, GetAnimHierarchyFromSkinClump(GetRpClump())); // BOOTLOG38 (log only)
+            if (GetIsTypePed() && notsa::rr::Ik96Want(AsPed())) { // BOOTLOG96 (log only)
+                const RwMatrix& h96 = RpHAnimHierarchyGetMatrixArray(GetAnimHierarchyFromSkinClump(GetRpClump()))[PED_NODE_HEAD];
+                notsa::rr::BootLog96(AsPed(), "U", "headAt=%08x,%08x,%08x", std::bit_cast<uint32_t>(h96.at.x), std::bit_cast<uint32_t>(h96.at.y), std::bit_cast<uint32_t>(h96.at.z));
+            }
 #endif
 #if defined(NOTSA_STATEHASH) && defined(NOTSA_PORTABLE) && !defined(_WIN32) // RR-3: F6 diagnostics (clang builtins), portable only (not PortableWin64: SH2)
             if (std::getenv("NOTSA_RR_HOLDLOG") && GetIsTypePed() && GetPedPool()->GetIndex(AsPed()) == 11) {
@@ -1708,7 +1712,15 @@ void CEntity::UpdateAnim() {
         fStep = CTimer::GetTimeStepInSeconds();
     }
 
+#ifdef NOTSA_STATEHASH
+    const CPed* ped96 = GetIsTypePed() ? AsPed() : nullptr; // BOOTLOG96 (log only)
+    const bool want96 = notsa::rr::Ik96Want(ped96);
+    if (want96) notsa::rr::BootLog96(ped96, "B<", "step=%08x onScreen=%d", std::bit_cast<uint32_t>(fStep), (int)bOnScreen);
+#endif
     RpAnimBlendClumpUpdateAnimations(GetRpClump(), fStep, bOnScreen);
+#ifdef NOTSA_STATEHASH
+    if (want96) notsa::rr::BootLog96(ped96, "B>", "");
+#endif
 }
 
 // Checks if the entity is currently visible on screen

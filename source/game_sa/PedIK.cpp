@@ -6,6 +6,10 @@
 */
 
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define IK96_HEX(v) std::bit_cast<uint32_t>((float)(v))
+#endif
 
 static inline NOTSA_GLOBAL(bRotateWithNeck, 0x8D2354, (bool), { true });
 
@@ -39,6 +43,13 @@ void CPedIK::InjectHooks() {
 
 // 0x5FDDB0
 void CPedIK::RotateTorso(AnimBlendFrameData* bone, LimbOrientation& orientation, bool changeRoll) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Ik96Want(m_pPed)) { // BOOTLOG96 (log only)
+        int node = -1; for (int i = 0; i < (int)m_pPed->m_apBones.size(); i++) if (m_pPed->m_apBones[i] == bone) { node = i; break; }
+        notsa::rr::BootLog96(m_pPed, "R<", "node=%d yaw=%08x pitch=%08x changeRoll=%d", node, IK96_HEX(orientation.m_fYaw), IK96_HEX(orientation.m_fPitch), (int)changeRoll);
+    }
+    const notsa::rr::Ik96Scope ik96(m_pPed, "R>");
+#endif
     const auto q = &bone->KeyFrame->q;
     // exe 0x5FDDB0: the yaw rotation replaces the keyframe quaternion unless `changeRoll` (then PRECONCAT, 0x5FDDD0); the final flag is
     // bUpdateMatricesRequired (dword 0x470 |= 0x4000, 0x5FDE0E), not bDontAcceptIKLookAts
@@ -49,6 +60,10 @@ void CPedIK::RotateTorso(AnimBlendFrameData* bone, LimbOrientation& orientation,
 
 // 0x5FDF90
 void CPedIK::RotateTorsoForArm(const CVector& direction) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "A<", "dir=%08x,%08x,%08x", IK96_HEX(direction.x), IK96_HEX(direction.y), IK96_HEX(direction.z)); // BOOTLOG96 (log only)
+    const notsa::rr::Ik96Scope ik96(m_pPed, "A>");
+#endif
     // exe 0x5FDFB4..0x5FE0CF: the angle is the unrounded fpatan result (only the +-pi / 2pi adjustments, the difference and the 45 / -60 offsets are rounded
     // to float); constants 0x858CB8 pi, 0x858CBC 2pi, 0x86C860 / 0x86C864 45deg, 0x86C868 -60deg, 0x86C86C -20deg (exe floats, not DegreesToRadians)
     constexpr float K_PI = std::bit_cast<float>(0x40490FDBu), K_2PI = std::bit_cast<float>(0x40C90FDBu), K_45 = std::bit_cast<float>(0x3F490FDBu),
@@ -97,6 +112,10 @@ void CPedIK::RotateTorsoForArm(const CVector& direction) {
 
 // 0x5FDC00
 bool CPedIK::PointGunInDirection(float zAngle, float distance, bool flag, float normalize) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "G<", "zAngle=%08x distance=%08x flag=%d normalize=%08x curRot=%08x", IK96_HEX(zAngle), IK96_HEX(distance), (int)flag, IK96_HEX(normalize), IK96_HEX(m_pPed->m_fCurrentRotation)); // BOOTLOG96 (log only)
+    const notsa::rr::Ik96Scope ik96(m_pPed, "G>");
+#endif
     bGunReachedTarget = false;
     bTorsoUsed = true;
 
@@ -136,6 +155,9 @@ bool CPedIK::PointGunInDirection(float zAngle, float distance, bool flag, float 
         (float)(flag ? x87::sin(headAngle) :  x87::cos(headAngle))
     };
 
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "G=", "limb=%d canReach=%d headAt=%08x,%08x headAngle=%08x axis=%08x,%08x", (int)limbResult, (int)canReach, IK96_HEX(head->at.x), IK96_HEX(head->at.y), IK96_HEX(headAngle), IK96_HEX(axis.y), IK96_HEX(axis.z)); // BOOTLOG96 (log only)
+#endif
     const auto torsoQ = &m_pPed->m_apBones[PED_NODE_UPPER_TORSO]->KeyFrame->q;
     RtQuatRotate(torsoQ, &axis, RadiansToDegrees(m_TorsoOrient.m_fPitch), rwCOMBINEPOSTCONCAT);
     RtQuatRotate(torsoQ, &XaxisIK, RadiansToDegrees(m_TorsoOrient.m_fYaw), rwCOMBINEPOSTCONCAT);

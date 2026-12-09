@@ -2,6 +2,9 @@
 #include "Fx/FxFtol.h"
 #include <reversiblebugfixes/Bugs.hpp>
 #include "Coronas.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 constexpr std::array<const char[26], eCoronaType::CORONATYPE_COUNT> aCoronaSpriteNames = {
     "coronastar",
@@ -738,6 +741,9 @@ void CCoronas::UpdateCoronaCoors(uint32 id, const CVector& pos, float range, flo
 void CCoronas::DoSunAndMoon() {
     ZoneScoped;
 
+#ifdef NOTSA_STATEHASH
+    if (!CGame::CanSeeOutSideFromCurrArea() && notsa::rr::Cr98Want()) notsa::rr::BootLog98("D", "canSeeOut=0"); // BOOTLOG98 (log only)
+#endif
     if (!CGame::CanSeeOutSideFromCurrArea()) {
         return;
     }
@@ -748,6 +754,14 @@ void CCoronas::DoSunAndMoon() {
 
     const auto vecToSun  = CTimeCycle::GetVectorToSun();
     const auto coronaPos = vecToSun * (CDraw::GetFarClipZ() * 0.95f) + TheCamera.GetPosition();
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Cr98Want()) { // BOOTLOG98 (log only)
+        const auto& c98 = TheCamera.GetPosition();
+        const auto H = [](float v) { return std::bit_cast<uint32_t>(v); };
+        notsa::rr::BootLog98("D", "canSeeOut=1 vecToSun=%08x,%08x,%08x farClip=%08x cam=%08x,%08x,%08x pos=%08x,%08x,%08x/%.9g,%.9g,%.9g reg1=%d reg2=%d", H(vecToSun.x), H(vecToSun.y), H(vecToSun.z),
+            H(CDraw::GetFarClipZ()), H(c98.x), H(c98.y), H(c98.z), H(coronaPos.x), H(coronaPos.y), H(coronaPos.z), (double)coronaPos.x, (double)coronaPos.y, (double)coronaPos.z, vecToSun.z > -0.1f ? 1 : 0, vecToSun.z > 0.f ? 1 : 0);
+    }
+#endif
 
     if (vecToSun.z > -0.1f) {
         const auto DoRegisterCorona = [coronaPos](uint32 id, eCoronaFlareType flareType, float size, eCoronaLOSCheck checkLOS) {

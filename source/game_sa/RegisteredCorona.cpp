@@ -2,6 +2,10 @@
 
 #include "RegisteredCorona.h"
 #include "Fx/FxFtol.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define CR98_HEX(v) std::bit_cast<uint32_t>((float)(v))
+#endif
 
 void CRegisteredCorona::InjectHooks() {
     RH_ScopedClass(CRegisteredCorona);
@@ -12,6 +16,18 @@ void CRegisteredCorona::InjectHooks() {
 
 // 0x6FABF0
 void CRegisteredCorona::Update() {
+#ifdef NOTSA_STATEHASH
+    const bool want98 = (m_bCheckObstacles || m_dwId <= 2) && notsa::rr::Cr98Want(); // BOOTLOG98 (log only)
+    const uint32 id98 = m_dwId;
+    if (want98) {
+        const auto& cam98 = TheCamera.GetPosition();
+        notsa::rr::BootLog98("U<", "id=%u pos=%08x,%08x,%08x/%.9g,%.9g,%.9g a=%u faded=%u reg=%d check=%d offscreen=%d onlyBelow=%d attached=%d justCreated=%d fadeSpeed=%08x sunBlocked=%d cam=%08x,%08x,%08x/%.9g,%.9g,%.9g",
+            (unsigned)m_dwId, CR98_HEX(m_vPosn.x), CR98_HEX(m_vPosn.y), CR98_HEX(m_vPosn.z), (double)m_vPosn.x, (double)m_vPosn.y, (double)m_vPosn.z, (unsigned)m_Color.a, (unsigned)m_FadedIntensity,
+            (int)m_bRegisteredThisFrame, (int)m_bCheckObstacles, (int)m_bOffScreen, (int)m_bOnlyFromBelow, (int)m_bAttached, (int)m_bJustCreated, CR98_HEX(m_fFadeSpeed), (int)CCoronas::SunBlockedByClouds,
+            CR98_HEX(cam98.x), CR98_HEX(cam98.y), CR98_HEX(cam98.z), (double)cam98.x, (double)cam98.y, (double)cam98.z);
+    }
+    const notsa::rr::Cr98Scope cr98(want98);
+#endif
     if (!m_bRegisteredThisFrame) {
         m_Color.a = 0;
     }
@@ -59,6 +75,9 @@ void CRegisteredCorona::Update() {
         --CCoronas::NumCoronas;
     }
 
+#ifdef NOTSA_STATEHASH
+    if (want98) notsa::rr::BootLog98("U>", "id=%u faded=%u a=%u idAfter=%u lightsMult=%08x", (unsigned)id98, (unsigned)m_FadedIntensity, (unsigned)m_Color.a, (unsigned)m_dwId, CR98_HEX(CCoronas::LightsMult)); // BOOTLOG98 (log only)
+#endif
     m_bJustCreated = false;
     m_bRegisteredThisFrame = false;
 }

@@ -363,6 +363,17 @@ void BootLog97New(const void* task, size_t size);
 void BootLog97Del(const void* task);
 bool Tp97MonWant();
 void BootLog97Mon(const CPed* ped, const void* self, int groupId, const void* groupMain, int groupMainType, const void* stored, int storedId, int differ);
+// BOOTLOG98 (log only, off by default): NOTSA_BOOTLOG_CR98=<file> (+_REC=lo-hi[,..], default 0-0) = corona rows.
+//  U< / U> per CRegisteredCorona::Update of a corona with m_bCheckObstacles or id <= 2 (sun glow 1 / sun flare 2): id, position, m_Color.a / m_FadedIntensity
+//    before (U<: a is the value before the !m_bRegisteredThisFrame reset), registered, checkObstacles, offScreen, onlyFromBelow, attached, justCreated, fadeSpeed,
+//    CCoronas::SunBlockedByClouds, the camera position; U> faded / a / id after, LightsMult. Between them an L row per CWorld::GetIsLineOfSightClear made by that Update
+//    (from / to hex, their sectors, result; the call re-enters GetIsLineOfSightClear once with the same arguments, the result is the inner call's, as BOOTLOG92).
+//  D rows per CCoronas::DoSunAndMoon: canSeeOut=0 (returns), else vecToSun, far clip, camera, the corona position and which of the RegisterCorona 1 / 2 run.
+bool Cr98Want();
+struct Cr98Scope { bool prev; explicit Cr98Scope(bool on); ~Cr98Scope(); };
+bool Cr98LosWant();
+void BootLog98(const char* tag, const char* fmt, ...);
+void BootLog98Los(const float* origin, const float* target, int sox, int soy, int stx, int sty, bool result);
 bool Wnt95Want();
 void BootLog95(const CWanted* w, int entered, int countryside, int noDecay, int chaosBefore, unsigned lastBefore, int wantedBefore);
 // BOOTLOG70 (log only, off by default): NOTSA_BOOTLOG_LOS70=<file> (+_REC=lo-hi[,..], default 0-0; _A / _B = ped pool indices, default 15 / 9, -1 = any) = for the

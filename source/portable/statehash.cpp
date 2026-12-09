@@ -3540,6 +3540,24 @@ void BootLog95(const CWanted* w, int entered, int countryside, int noDecay, int 
         std::bit_cast<uint32_t>(pc.x), std::bit_cast<uint32_t>(pc.y), std::bit_cast<uint32_t>(pc.z), (double)pc.x, (double)pc.y, (double)pc.z, rows);
     std::fflush(f);
 }
+// BOOTLOG98 (log only, off by default). See statehash.h.
+static FILE* Cr98File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CR98", f, init); }
+bool Cr98Want() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Cr98File() && Boot34In("NOTSA_BOOTLOG_CR98_REC", "0-0", ranges, init); }
+static bool g_cr98 = false;
+Cr98Scope::Cr98Scope(bool on) : prev(g_cr98) { if (on) g_cr98 = true; }
+Cr98Scope::~Cr98Scope() { g_cr98 = prev; }
+bool Cr98LosWant() { return g_cr98 && !g_los92Busy && Cr98File(); }
+void BootLog98(const char* tag, const char* fmt, ...) {
+    FILE* f = Cr98File(); if (!f) return;
+    std::fprintf(f, "%s rec=%d fc=%u ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter());
+    va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
+    std::fputc('\n', f); std::fflush(f);
+}
+void BootLog98Los(const float* o, const float* t, int sox, int soy, int stx, int sty, bool result) {
+    BootLog98("L", "from=%08x,%08x,%08x/%.9g,%.9g,%.9g to=%08x,%08x,%08x/%.9g,%.9g,%.9g sec=%d,%d>%d,%d res=%d",
+        std::bit_cast<uint32_t>(o[0]), std::bit_cast<uint32_t>(o[1]), std::bit_cast<uint32_t>(o[2]), (double)o[0], (double)o[1], (double)o[2],
+        std::bit_cast<uint32_t>(t[0]), std::bit_cast<uint32_t>(t[1]), std::bit_cast<uint32_t>(t[2]), (double)t[0], (double)t[1], (double)t[2], sox, soy, stx, sty, result ? 1 : 0);
+}
 // BOOTLOG78 (log only, off by default). See statehash.h.
 static FILE* Ik78File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IKT78", f, init); }
 static const CPed* g_ik78Ped = nullptr;

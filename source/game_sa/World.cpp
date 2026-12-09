@@ -2997,14 +2997,21 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
 #ifdef NOTSA_STATEHASH
     { // BOOTLOG92 (log only): the same call once more, nesting blocked, then the row
         const float o92[3]{ origin.x, origin.y, origin.z }, t92[3]{ target.x, target.y, target.z };
-        if (notsa::rr::Los92Want(o92, t92)) {
+        const bool cr98 = notsa::rr::Cr98LosWant(); // BOOTLOG98 (log only): a corona LOS, same mechanism
+        const bool los92 = notsa::rr::Los92Want(o92, t92);
+        if (los92 || cr98) {
             bool r92;
             {
                 const notsa::rr::Los92Busy busy92;
                 r92 = GetIsLineOfSightClear(origin, target, buildings, vehicles, peds, objects, dummies, doSeeThroughCheck, doCameraIgnoreCheck);
             }
-            const char fl92[8]{ buildings ? 'b' : '-', vehicles ? 'v' : '-', peds ? 'p' : '-', objects ? 'o' : '-', dummies ? 'd' : '-', doSeeThroughCheck ? 's' : '-', doCameraIgnoreCheck ? 'c' : '-', 0 };
-            notsa::rr::BootLog92(o92, t92, fl92, GetSectorX(origin.x), GetSectorY(origin.y), GetSectorX(target.x), GetSectorY(target.y), r92);
+            if (los92) {
+                const char fl92[8]{ buildings ? 'b' : '-', vehicles ? 'v' : '-', peds ? 'p' : '-', objects ? 'o' : '-', dummies ? 'd' : '-', doSeeThroughCheck ? 's' : '-', doCameraIgnoreCheck ? 'c' : '-', 0 };
+                notsa::rr::BootLog92(o92, t92, fl92, GetSectorX(origin.x), GetSectorY(origin.y), GetSectorX(target.x), GetSectorY(target.y), r92);
+            }
+            if (cr98) {
+                notsa::rr::BootLog98Los(o92, t92, GetSectorX(origin.x), GetSectorY(origin.y), GetSectorX(target.x), GetSectorY(target.y), r92);
+            }
             return r92;
         }
     }

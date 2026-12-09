@@ -1425,7 +1425,7 @@ bool CAutomobile::ProcessAI(uint32& extraHandlingFlags) {
         float fCarLess3WheelCounter = static_cast<float>(carLess3WheelCounter) * 0.002f;
         const float boundMaxZ = colModel->m_boundBox.m_vecMax.z;
         if (GetUp().z > -0.4f && pad) {
-            if (GetRight().z <= 0.0f)
+            if (!(GetRight().z > 0.0f)) // 0x6B4D89-0x6B4D97: fcomp 0 / test ah,0x41 / je skips only for an ordered right.z > 0, so a NaN right.z negates too (<= did not)
                 fCarLess3WheelCounter *= -1.0f;
 
             float steerLeftRight = (float)pad->GetSteeringLeftRight() / 128.0f;

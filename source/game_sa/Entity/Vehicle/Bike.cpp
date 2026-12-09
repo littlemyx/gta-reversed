@@ -2859,7 +2859,8 @@ void CBike::PreRender() {
     if (m_WheelCounts[2] > 0.0f || m_WheelCounts[3] > 0.0f) {
         const auto y        = (cd->m_pLines[3].m_vecStart.y + cd->m_pLines[2].m_vecStart.y) * 0.5f;
         const auto minRatio = m_aRatioHistory[2] < m_aRatioHistory[3] ? m_aRatioHistory[2] : m_aRatioHistory[3];
-        const auto z        = (cd->m_pLines[2].m_vecStart.z - minRatio * m_fSuspensionLength[2]) - mi->m_fWheelSizeRear * 0.5f;
+        // 0x6BD868: `fld [edi+0x40]` is `m_fWheelSizeFront` here (the radius passed below, 0x6BD8AC, reads `+0x44` = `m_fWheelSizeRear`); ASM71 re-verify (uncompiled)
+        const auto z        = (cd->m_pLines[2].m_vecStart.z - minRatio * m_fSuspensionLength[2]) - mi->m_fWheelSizeFront * 0.5f;
         const auto wheelVel = GetSpeed(CVector{ 0.0f, y, z });
 
         const auto rotation        = ProcessWheelRotation(m_WheelStates[1], fwd, wheelVel, mi->m_fWheelSizeRear * 0.5f);

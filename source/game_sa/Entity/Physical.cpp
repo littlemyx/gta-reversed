@@ -26,6 +26,13 @@
 #define PHY31A(...)
 #define PHY31B(...)
 #endif
+#ifdef NOTSA_STATEHASH
+#define FRC116(tag, a, b, names, ...) notsa::rr::BootLog116Row(tag, a, b, names, { __VA_ARGS__ }) // BOOTLOG116 (log only)
+#define FRC116RET(tag, a, b, v) [&]{ const bool r116_ = (v); notsa::rr::BootLog116Row(tag, a, b, "ret", { r116_ ? 1.f : 0.f }); return r116_; }()
+#else
+#define FRC116(...)
+#define FRC116RET(tag, a, b, v) (v)
+#endif
 #include "CarCtrl.h"
 #include "Glass.h"
 #include "TaskSimpleClimb.h"
@@ -1885,11 +1892,12 @@ static float ExeMagnitude3(float a, float b, float c); // defined below
 
 bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
 {
+    FRC116("f1.in", this, nullptr, "fr,ptx,pty,ptz,nx,ny,nz,depth,surfA,surfB,pieceA,pieceB", fFriction, colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth, (float)colPoint.m_nSurfaceTypeA, (float)colPoint.m_nSurfaceTypeB, (float)colPoint.m_nPieceTypeA, (float)colPoint.m_nPieceTypeB); // BOOTLOG116 (log only)
     PHY31A("p.fric1", "fr,pt,n,depth", fFriction, colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("fric1", this, nullptr, &colPoint, &fFriction);
     if (physicalFlags.bDisableCollisionForce)
     {
-        return false;
+        return FRC116RET("f1.ret", this, nullptr, false);
     }
 
     if (physicalFlags.bDisableTurnForce)
@@ -1904,6 +1912,7 @@ bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
 
             float fSpeed = -fMoveSpeedMagnitude;
             float fForce = -(CTimer::GetTimeStep() / m_fMass * fFriction);
+            FRC116("f1.cmp", this, nullptr, "br,mag,dot,fSpeed,fForce,fric,mass,dirx,diry,dirz,taken", 1.f, fMoveSpeedMagnitude, fMoveSpeedDotProduct, fSpeed, fForce, fFriction, m_fMass, vecMoveDirection.x, vecMoveDirection.y, vecMoveDirection.z, (fSpeed < fForce) ? 1.f : 0.f); // BOOTLOG116 (log only)
             if (fSpeed < fForce)
             {
                 fSpeed = fForce;
@@ -1911,9 +1920,9 @@ bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
 
             m_vecFrictionMoveSpeed.x += vecMoveDirection.x * fSpeed;
             m_vecFrictionMoveSpeed.y += vecMoveDirection.y * fSpeed;
-            return true;
+            return FRC116RET("f1.ret", this, nullptr, true);
         }
-        return false;
+        return FRC116RET("f1.ret", this, nullptr, false);
     }
 
     CVector vecDistanceToPointFromThis = colPoint.m_vecPoint - GetPosition();
@@ -1926,7 +1935,7 @@ bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
     float fMoveSpeedMagnitude = ExeMagnitude3(vecSpeedDifference.z, vecSpeedDifference.y, vecSpeedDifference.x);
     if (!(fMoveSpeedMagnitude > 0.0f)) // 0x545534: fcomp 0 / test ah,0x41 / jne -> return false: <=0 AND NaN leave
     {
-        return false;
+        return FRC116RET("f1.ret", this, nullptr, false);
     }
 
     CVector vecMoveDirection = vecSpeedDifference * (1.0f / fMoveSpeedMagnitude);
@@ -1937,6 +1946,7 @@ bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
     float squaredMagnitude = vecSpeedCrossProduct.SquaredMagnitude();
     float fCollisionMass = -(1.0f / (squaredMagnitude / m_fTurnMass + 1.0f / m_fMass) * fMoveSpeedMagnitude);
     float fNegativeFriction = -fFriction;
+    FRC116("f1.cmp", this, nullptr, "br,mag,dot,collMass,negFric,sqmag,mass,tmass,fric,dirx,diry,dirz,taken", 2.f, fMoveSpeedMagnitude, fMoveSpeedDotProduct, fCollisionMass, fNegativeFriction, squaredMagnitude, m_fMass, m_fTurnMass, fFriction, vecMoveDirection.x, vecMoveDirection.y, vecMoveDirection.z, (fCollisionMass < fNegativeFriction) ? 1.f : 0.f); // BOOTLOG116 (log only)
     if (fCollisionMass < fNegativeFriction)
     {
         fCollisionMass = fNegativeFriction;
@@ -1965,7 +1975,7 @@ bool CPhysical::ApplyFriction(float fFriction, CColPoint& colPoint)
             g_fx.AddSparks(origin, direction, force, 1, across, SPARK_PARTICLE_SPARK2, 0.1f, 1.0f);
         }
     }
-    return true;
+    return FRC116RET("f1.ret", this, nullptr, true);
 }
 
 // 0x545980
@@ -1986,6 +1996,7 @@ static float ExeMagnitude3(float a, float b, float c) {
 // 0x545980: the exe inlines the speed magnitudes as sqrt((a + b) + c) in float, with a per-branch term order (x,z,y in the first, third and fourth branch; z,y,x in the second), and multiplies by a reciprocal in every branch
 bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& colPoint)
 {
+    FRC116("f2.in", this, entity, "fr,ptx,pty,ptz,nx,ny,nz,depth,surfA,surfB,pieceA,pieceB", fFriction, colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth, (float)colPoint.m_nSurfaceTypeA, (float)colPoint.m_nSurfaceTypeB, (float)colPoint.m_nPieceTypeA, (float)colPoint.m_nPieceTypeB); // BOOTLOG116 (log only)
     PHY31B("p.fric2", entity, "fr,pt,n,depth", fFriction, colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
     COL29("fric2", this, entity, &colPoint, &fFriction);
     if (physicalFlags.bDisableTurnForce && entity->physicalFlags.bDisableTurnForce)
@@ -2004,6 +2015,7 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
 
         CVector vecMoveDirection = vecThisSpeedDifference * (1.0f / fThisSpeedMagnitude);
         float fSpeed = (fEntityMass * fEntitySpeedMagnitude + fThisMass * fThisSpeedMagnitude) / (fEntityMass + fThisMass);
+    FRC116("f2.cmp", this, entity, "br,thisMag,entMag,fSpeed,thisMass,entMass,fric,dotT,dotE,tdx,tdy,tdz,edx,edy,edz,dirx,diry,dirz,e1,taken", 1.f, fThisSpeedMagnitude, fEntitySpeedMagnitude, fSpeed, fThisMass, fEntityMass, fFriction, fThisSpeedDotProduct, fEntitySpeedDotProduct, vecThisSpeedDifference.x, vecThisSpeedDifference.y, vecThisSpeedDifference.z, vecEntitySpeedDifference.x, vecEntitySpeedDifference.y, vecEntitySpeedDifference.z, vecMoveDirection.x, vecMoveDirection.y, vecMoveDirection.z, 0.f, (fThisSpeedMagnitude > fSpeed) ? 1.f : 0.f); // BOOTLOG116 (log only)
         if (fThisSpeedMagnitude > fSpeed) {
             float fThisSpeed = fThisMass * (fSpeed - fThisSpeedMagnitude);
             float fEntitySpeed = fEntityMass * (fSpeed - fEntitySpeedMagnitude);
@@ -2021,16 +2033,16 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
 
             ApplyFrictionMoveForce(vecMoveDirection * fThisSpeed);
             entity->ApplyFrictionMoveForce(vecMoveDirection * fEntitySpeed);
-            return true;
+            return FRC116RET("f2.ret", this, entity, true);
         }
-        return false;
+        return FRC116RET("f2.ret", this, entity, false);
     }
 
     if (physicalFlags.bDisableTurnForce)
     {
         if (entity->GetIsTypeVehicle())
         {
-            return false;
+            return FRC116RET("f2.ret", this, entity, false);
         }
 
         CVector vecDistanceToPoint = colPoint.m_vecPoint - entity->GetPosition();
@@ -2053,6 +2065,7 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
         float fEntityCollisionMass = 1.0f / ((squaredMagnitude) / entity->m_fTurnMass + 1.0f / entity->m_fMass);
         float fThisMass = m_fMass;
         float fSpeed = (fEntitySpeedMagnitude * fEntityCollisionMass + fThisMass * fThisSpeedMagnitude) / (fEntityCollisionMass + fThisMass);
+    FRC116("f2.cmp", this, entity, "br,thisMag,entMag,fSpeed,thisMass,entMass,fric,dotT,dotE,tdx,tdy,tdz,edx,edy,edz,dirx,diry,dirz,e1,taken", 2.f, fThisSpeedMagnitude, fEntitySpeedMagnitude, fSpeed, fThisMass, fEntityCollisionMass, fFriction, fThisSpeedDotProduct, fEntitySpeedDotProduct, vecThisSpeedDifference.x, vecThisSpeedDifference.y, vecThisSpeedDifference.z, vecEntitySpeedDifference.x, vecEntitySpeedDifference.y, vecEntitySpeedDifference.z, vecMoveDirection.x, vecMoveDirection.y, vecMoveDirection.z, squaredMagnitude, (fThisSpeedMagnitude > fSpeed) ? 1.f : 0.f); // BOOTLOG116 (log only)
         if (fThisSpeedMagnitude > fSpeed) {
             float fThisSpeed = fThisMass * (fSpeed - fThisSpeedMagnitude);
             float fEntitySpeed = fEntityCollisionMass * (fSpeed - fEntitySpeedMagnitude);
@@ -2072,11 +2085,11 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
             if (!entity->physicalFlags.bDisableCollisionForce)
             {
                 entity->ApplyFrictionForce(vecMoveDirection * fEntitySpeed, vecDistanceToPoint);
-                return true;
+                return FRC116RET("f2.ret", this, entity, true);
             }
-            return true;
+            return FRC116RET("f2.ret", this, entity, true);
         }
-        return false;
+        return FRC116RET("f2.ret", this, entity, false);
     }
 
     if (!entity->physicalFlags.bDisableTurnForce)
@@ -2116,6 +2129,7 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
         squaredMagnitude = vecEntitySpeedCrossProduct.SquaredMagnitude();
         float fEntityCollisionMass = 1.0f / (squaredMagnitude / entity->m_fTurnMass + 1.0f / entity->m_fMass);
         float fSpeed = (fEntitySpeedMagnitude * fEntityCollisionMass + fThisCollisionMass * fThisSpeedMagnitude) / (fEntityCollisionMass + fThisCollisionMass);
+    FRC116("f2.cmp", this, entity, "br,thisMag,entMag,fSpeed,thisMass,entMass,fric,dotT,dotE,tdx,tdy,tdz,edx,edy,edz,dirx,diry,dirz,e1,taken", 3.f, fThisSpeedMagnitude, fEntitySpeedMagnitude, fSpeed, fThisCollisionMass, fEntityCollisionMass, fFriction, fThisSpeedDotProduct, fEntitySpeedDotProduct, vecThisSpeedDifference.x, vecThisSpeedDifference.y, vecThisSpeedDifference.z, vecEntitySpeedDifference.x, vecEntitySpeedDifference.y, vecEntitySpeedDifference.z, vecMoveDirection.x, vecMoveDirection.y, vecMoveDirection.z, squaredMagnitude, (fThisSpeedMagnitude > fSpeed) ? 1.f : 0.f); // BOOTLOG116 (log only)
         if (fThisSpeedMagnitude > fSpeed) {
             float fThisSpeed = fThisCollisionMass * (fSpeed - fThisSpeedMagnitude);
             float fEntitySpeed = fEntityCollisionMass * (fSpeed - fEntitySpeedMagnitude);
@@ -2135,14 +2149,14 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
             if (!entity->physicalFlags.bDisableCollisionForce) {
                 entity->ApplyFrictionForce(vecMoveDirection * fEntitySpeed, vecDistanceToPoint);
             }
-            return true;
+            return FRC116RET("f2.ret", this, entity, true);
         }
-        return false;
+        return FRC116RET("f2.ret", this, entity, false);
     }
 
     if (GetIsTypeVehicle())
     {
-        return false;
+        return FRC116RET("f2.ret", this, entity, false);
     }
 
     CVector vecDistanceToPointFromThis = colPoint.m_vecPoint - GetPosition();
@@ -2167,6 +2181,7 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
     float fEntityMass = entity->m_fMass;
     float fThisCollisionMass = 1.0f / (squaredMagnitude / m_fTurnMass + 1.0f / m_fMass);
     float fSpeed = (fEntityMass * fEntitySpeedMagnitude + fThisCollisionMass * fThisSpeedMagnitude) / (fEntityMass + fThisCollisionMass);
+    FRC116("f2.cmp", this, entity, "br,thisMag,entMag,fSpeed,thisMass,entMass,fric,dotT,dotE,tdx,tdy,tdz,edx,edy,edz,dirx,diry,dirz,e1,taken", 4.f, fThisSpeedMagnitude, fEntitySpeedMagnitude, fSpeed, fThisCollisionMass, fEntityMass, fFriction, fThisSpeedDotProduct, fEntitySpeedDotProduct, vecThisSpeedDifference.x, vecThisSpeedDifference.y, vecThisSpeedDifference.z, vecEntitySpeedDifference.x, vecEntitySpeedDifference.y, vecEntitySpeedDifference.z, vecMoveDirection.x, vecMoveDirection.y, vecMoveDirection.z, squaredMagnitude, (fThisSpeedMagnitude > fSpeed) ? 1.f : 0.f); // BOOTLOG116 (log only)
     if (fThisSpeedMagnitude > fSpeed) {
         float fThisSpeed = (fSpeed - fThisSpeedMagnitude) * fThisCollisionMass;
         float fEntitySpeed = (fSpeed - fEntitySpeedMagnitude) * fEntityMass;
@@ -2185,9 +2200,9 @@ bool CPhysical::ApplyFriction(CPhysical* entity, float fFriction, CColPoint& col
         }
 
         entity->ApplyFrictionMoveForce(vecMoveDirection * fEntitySpeed);
-        return true;
+        return FRC116RET("f2.ret", this, entity, true);
     }
-    return false;
+    return FRC116RET("f2.ret", this, entity, false);
 }
 
 // 0x546670
@@ -4507,6 +4522,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
                     SetHasContacted(false);
                     CVector vecThisFrictionMoveSpeed = m_vecFrictionMoveSpeed;
                     CVector vecThisFrictionTurnSpeed = m_vecFrictionTurnSpeed;
+                    FRC116("sv.this", this, entity, "fms,fts,nCol", vecThisFrictionMoveSpeed.x, vecThisFrictionMoveSpeed.y, vecThisFrictionMoveSpeed.z, vecThisFrictionTurnSpeed.x, vecThisFrictionTurnSpeed.y, vecThisFrictionTurnSpeed.z, (float)totalColPointsToProcess); // BOOTLOG116 (log only): saved before the reset
                     ResetFrictionMoveSpeed();
                     ResetFrictionTurnSpeed();
                     if (totalColPointsToProcess > 0) {
@@ -4549,6 +4565,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
                         }
                     }
 
+                    FRC116("rs.this", this, entity, "restored,curFms,curFts,saved.fms,saved.fts", GetHasContacted() ? 0.f : 1.f, m_vecFrictionMoveSpeed.x, m_vecFrictionMoveSpeed.y, m_vecFrictionMoveSpeed.z, m_vecFrictionTurnSpeed.x, m_vecFrictionTurnSpeed.y, m_vecFrictionTurnSpeed.z, vecThisFrictionMoveSpeed.x, vecThisFrictionMoveSpeed.y, vecThisFrictionMoveSpeed.z, vecThisFrictionTurnSpeed.x, vecThisFrictionTurnSpeed.y, vecThisFrictionTurnSpeed.z); // BOOTLOG116 (log only): before the restore test
                     if (!GetHasContacted()) {
                         SetHasContacted(true);
                         m_vecFrictionMoveSpeed = vecThisFrictionMoveSpeed;
@@ -4559,6 +4576,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
                         entity->SetHasContacted(false);
                         CVector vecEntityMoveSpeed = physicalEntity->m_vecFrictionMoveSpeed;
                         CVector vecEntityFrictionTurnSpeed = physicalEntity->m_vecFrictionTurnSpeed;
+                        FRC116("sv.ent", this, entity, "fms,fts,nCol", vecEntityMoveSpeed.x, vecEntityMoveSpeed.y, vecEntityMoveSpeed.z, vecEntityFrictionTurnSpeed.x, vecEntityFrictionTurnSpeed.y, vecEntityFrictionTurnSpeed.z, (float)totalColPointsToProcess); // BOOTLOG116 (log only): saved before the reset
                         physicalEntity->ResetFrictionMoveSpeed();
                         physicalEntity->ResetFrictionTurnSpeed();
 
@@ -4604,6 +4622,7 @@ bool CPhysical::ProcessCollisionSectorList(int32 sectorX, int32 sectorY)
                             }
                         }
 
+                        FRC116("rs.ent", this, entity, "restored,curFms,curFts,saved.fms,saved.fts", entity->GetHasContacted() ? 0.f : 1.f, physicalEntity->m_vecFrictionMoveSpeed.x, physicalEntity->m_vecFrictionMoveSpeed.y, physicalEntity->m_vecFrictionMoveSpeed.z, physicalEntity->m_vecFrictionTurnSpeed.x, physicalEntity->m_vecFrictionTurnSpeed.y, physicalEntity->m_vecFrictionTurnSpeed.z, vecEntityMoveSpeed.x, vecEntityMoveSpeed.y, vecEntityMoveSpeed.z, vecEntityFrictionTurnSpeed.x, vecEntityFrictionTurnSpeed.y, vecEntityFrictionTurnSpeed.z); // BOOTLOG116 (log only): before the restore test
                         if (!entity->GetHasContacted()) {
                             entity->SetHasContacted(true);
                             physicalEntity->m_vecFrictionMoveSpeed = vecEntityMoveSpeed;

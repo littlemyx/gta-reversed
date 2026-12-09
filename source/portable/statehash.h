@@ -650,6 +650,11 @@ struct Pre115Scope {
     Pre115Scope(const Pre115Scope&) = delete;
 };
 void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::initializer_list<float> v);
+//! BOOTLOG116 friction rows (log only, off by default, pure reads). NOTSA_BOOTLOG_FRIC=<file> (+ _REC=lo-hi[,lo-hi..] recorded frames, default 7310-7312): Z rows for CPhysical::ApplyFriction(CPhysical*, float,
+//! CColPoint&) 0x545980 ("f2.in" / "f2.cmp" / "f2.ret") and ApplyFriction(float, CColPoint&) 0x5454C0 ("f1.in" / "f1.cmp" / "f1.ret") of which either entity is a ped of pool slot 13 or 14, plus the friction
+//! speed save / reset / restore of CPhysical::ProcessCollisionSectorList ("sv.this" / "rs.this" / "sv.ent" / "rs.ent"). this / other: type, slot, model, pos, mass, turn mass, flags. cmp rows = every intermediate
+//! float before the `thisMag > fSpeed` compare (branch = 1..4 of the exe's four code paths) and the compare result; ret rows = the return value; in rows = friction, col point, flags, callers.
+void BootLog116Row(const char* tag, const CEntity* a, const CEntity* b, const char* names = nullptr, std::initializer_list<float> v = {}, bool callers = false);
 void BootLog114Frame();
 void BootLog114Task(const char* tag, const CPed* ped);
 void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other = nullptr, const char* names = nullptr, std::initializer_list<float> v = {}, bool callers = false);

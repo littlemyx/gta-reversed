@@ -4394,6 +4394,42 @@ Pre115Scope::~Pre115Scope() {
     char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(h, " callers=%s\n", st); std::fflush(h);
 }
 
+// BOOTLOG116 (log only, off by default, pure reads). See statehash.h.
+static FILE* Fric116File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FRIC", f, init); }
+static bool Fric116Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_FRIC") != nullptr;
+    if (!any || !Fric116File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_FRIC_REC", "7310-7312");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Fric116Ped(const CEntity* e) {
+    if (!e || !e->GetIsTypePed()) return false;
+    const int s = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    return s == 13 || s == 14;
+}
+static void Fric116Ent(FILE* h, const char* n, const CEntity* e) {
+    Ug114Ent(h, n, e);
+    if (e && (e->GetIsTypePed() || e->GetIsTypeVehicle() || e->GetIsTypeObject())) {
+        const auto* ph = static_cast<const CPhysical*>(e);
+        Boot30F(h, (std::string(n) + ".mass").c_str(), ph->m_fMass); Boot30F(h, (std::string(n) + ".tmass").c_str(), ph->m_fTurnMass);
+        std::fprintf(h, " %s.flags=nTurn%d,nColForce%d,static%d", n, (int)ph->physicalFlags.bDisableTurnForce, (int)ph->physicalFlags.bDisableCollisionForce, e->m_bIsStatic ? 1 : 0);
+    }
+}
+void BootLog116Row(const char* tag, const CEntity* a, const CEntity* b, const char* names, std::initializer_list<float> v, bool callers) {
+    if (!Fric116Win() || !(Fric116Ped(a) || Fric116Ped(b))) return;
+    FILE* h = Fric116File();
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "Z rec=%d fc=%u seq=%d ts=%.9g %s", LoadLogRecFrame(), fc, seq++, (double)CTimer::GetTimeStep(), tag);
+    Fric116Ent(h, "this", a); Fric116Ent(h, "other", b);
+    if (names) {
+        std::fprintf(h, " args(%s)=", names);
+        bool first = true;
+        for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
+    }
+    if (callers) { char st[300]; Sh12Stack(st, sizeof st, 2); std::fprintf(h, " callers=%s", st); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG29 (log only, off by default). See statehash.h.
 static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
 static const CColPoint* s_col29LastCp = nullptr;

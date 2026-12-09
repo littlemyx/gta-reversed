@@ -3374,7 +3374,7 @@ static void BootLog79World() { // _WORLD=1: W rows = every building / dummy / ob
         bool want = false; for (const int m : Mr79Models()) if (m == (int)e->m_nModelIndex) { want = true; break; }
         if (!want) return;
         const auto& p = e->GetPosition();
-        const int ipl = (int)e->m_IplIndex;
+        const int ipl = (int)e->GetIplIndex();
         const IplDef* def = ipl > 0 ? CIplStore::GetInSlot(ipl) : nullptr;
         CEntity* lod = e->GetLod();
         std::fprintf(f, "W rec=%d fc=%u model=%d kind=%s slot=%d ent=%p pos=%.3f,%.3f,%.3f ipl=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)e->m_nModelIndex, kind, slot, (const void*)e, p.x, p.y, p.z, ipl);

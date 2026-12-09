@@ -1546,7 +1546,8 @@ void CPlayerPed::DrawTriangleForMouseRecruitPed() {
         // NOTE: Inlined 0x59C910 (`CVector::Normalise`): The sum of squares, `1 / sqrt` and the multiplication are all done
         //       in extended precision (`double` here) and only the results are rounded to float. The shared `CVector::Normalise` is float-only.
         const x87d sumSq = ((x87d)toCam.x * toCam.x + (x87d)toCam.y * toCam.y) + (x87d)toCam.z * toCam.z;
-        if (sumSq > 0.0) { // NOTE: NaN takes the other branch
+        // 0x59C92E-0x59C939: `fcom 0; test ah, 0x41; jp normalise` => only `<= 0` sets x = 1, a NaN sum is NOT caught and goes through the normalisation (uncompiled)
+        if (!(sumSq <= 0.0)) {
             const x87d recip = (x87d)1.0 / std::sqrt(sumSq);
             toCam.x = (float)(toCam.x * recip);
             toCam.y = (float)(toCam.y * recip);

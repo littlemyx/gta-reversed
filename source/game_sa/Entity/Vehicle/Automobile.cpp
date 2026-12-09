@@ -1437,7 +1437,7 @@ bool CAutomobile::ProcessAI(uint32& extraHandlingFlags) {
         float fCarLess3WheelCounter = static_cast<float>(carLess3WheelCounter) * 0.002f;
         const float boundMaxZ = colModel->m_boundBox.m_vecMax.z;
         if (GetUp().z > -0.4f && pad) {
-            if (GetRight().z <= 0.0f)
+            if (!(GetRight().z > 0.0f)) // 0x6B4D89-0x6B4D97: fcomp 0 / test ah,0x41 / je skips only for an ordered right.z > 0, so a NaN right.z negates too (<= did not)
                 fCarLess3WheelCounter *= -1.0f;
 
             float steerLeftRight = (float)pad->GetSteeringLeftRight() / 128.0f;
@@ -1593,7 +1593,7 @@ void CAutomobile::ProcessSuspension() {
         }
 
         for (int32 i = 0; i < 4; i++) {
-            if (springLength[i] >= 1.0f)
+            if (!(springLength[i] < 1.0f)) // 0x6AFF40-0x6AFF4F: `fcomp 1.0 / test ah,5 / jp skip`, a NaN length is skipped too (the port's `>= 1.0f` processed it) (uncompiled)
                 continue;
 
             float suspensionBias = m_pHandlingData->m_fSuspensionBiasBetweenFrontAndRear;
@@ -1736,7 +1736,9 @@ void CAutomobile::ProcessSuspension() {
                 CVector point = GetRight() * colModel->GetBoundingBox().m_vecMax.x;
                 ApplyTurnForce(force, point);
                 const x87d moveScale = ((x87d)rollOnToWheelsForce * m_fMass) * fDir;
-                ApplyMoveForce({ (float)(-right.x * moveScale), (float)(-right.y * moveScale), (float)(-right.z * moveScale) });
+                // 0x6B0634: the exe calls CrossProduct((0,0,1), forward) (arguments pushed forward, vec, out), not the negated forward x (0,0,1): same values except the sign of zero components
+                const CVector rollDir = CrossProduct(CVector{ 0.0f, 0.0f, 1.0f }, GetForward()); // (uncompiled)
+                ApplyMoveForce({ (float)(rollDir.x * moveScale), (float)(rollDir.y * moveScale), (float)(rollDir.z * moveScale) });
             }
         }
     }
@@ -3648,7 +3650,8 @@ void CAutomobile::HydraulicControl() {
     }
 
     bool setPrevRatio = false;
-    if (m_wMiscComponentAngle >= 20 || m_PrevSpeed <= 0.02f || m_GasPedal == 0.0f) {
+    // 0x6A0A60-0x6A0A71: fcomp 0.02 / test ah,0x41 / jne -> the "<=" branch is taken for an unordered (NaN) m_PrevSpeed too
+    if (m_wMiscComponentAngle >= 20 || !(m_PrevSpeed > 0.02f) || m_GasPedal == 0.0f) {
         if (m_wMiscComponentAngle && m_wMiscComponentAngle < 61 && m_PrevSpeed < 0.01f) {
             m_wMiscComponentAngle--;
             if (m_wMiscComponentAngle == 0) // 0x6A0B16-0x6A0B3A: `test ax, ax; jne` after the decrement
@@ -3726,10 +3729,12 @@ void CAutomobile::HydraulicControl() {
                 float angle = X87R(x87::atan2(gunLeftRight, gunUpDown) - DegreesToRadians(45.0f));
                 float change_rear_right = X87R(x87::cos(angle) * jumpFactor);
                 float change_front_right = X87R(x87::sin(angle) * jumpFactor);
-                suspensionChange[CAR_WHEEL_FRONT_LEFT]  = CmpMax(0.0f, -change_rear_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
-                suspensionChange[CAR_WHEEL_REAR_LEFT]   = CmpMax(0.0f, -change_front_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
-                suspensionChange[CAR_WHEEL_FRONT_RIGHT] = CmpMax(0.0f, +change_front_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
-                suspensionChange[CAR_WHEEL_REAR_RIGHT]  = CmpMax(0.0f, +change_rear_right); // exe 0x6A0ECC-0x6A0F03 call 0x420800 max(0, x)
+                // exe 0x6A0EC1-0x6A0F03: call 0x420800 with ([esp+4] = x, [esp+8] = 0.0f), which returns (x > 0.0f ? x : 0.0f), so
+                // x == -0.0 (centred stick: -cos * 0) and NaN give +0.0f; CmpMax(0.0f, x) would return x there
+                suspensionChange[CAR_WHEEL_FRONT_LEFT]  = CmpMax(-change_rear_right, 0.0f);
+                suspensionChange[CAR_WHEEL_REAR_LEFT]   = CmpMax(-change_front_right, 0.0f);
+                suspensionChange[CAR_WHEEL_FRONT_RIGHT] = CmpMax(+change_front_right, 0.0f);
+                suspensionChange[CAR_WHEEL_REAR_RIGHT]  = CmpMax(+change_rear_right, 0.0f);
             }
         }
 

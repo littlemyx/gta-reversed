@@ -928,11 +928,13 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
     }
 
     m_EventResponseTask = [&]() -> CTask* {
-        const auto DoComputeDamageAndResponseForPersonality = [&] {
+        // `rawSource`: the `!m_bAddToEventGroup` copy of this code (0x4C01BA-0x4C0256) reads the field m_pSourceEntity (ebx = [e+0x14], 0x4C0236);
+        // only the copy at 0x4C062D-0x4C06D2 calls the virtual GetSourceEntity (0x4C069D / 0x4C06A1: a vehicle source gives its driver)
+        const auto DoComputeDamageAndResponseForPersonality = [&](bool rawSource = false) {
             const auto ce = m_History.GetCurrentEvent();
             if (!ce || ce->GetEventType() != EVENT_DAMAGE || !e->IsSameEventForAI(static_cast<CEventDamage&>(*ce))) {
                 if (!m_Ped->GetTaskManager().Has<TASK_COMPLEX_REACT_TO_ATTACK>() && !m_Ped->IsPlayer()) {
-                    if (const auto esrc = e->GetSourceEntity()) {
+                    if (const auto esrc = rawSource ? e->m_pSourceEntity : e->GetSourceEntity()) {
                         if (esrc->GetIsTypePed()) {
                             ComputePersonalityResponseToDamage(e, esrc->AsPed());
                         }
@@ -943,10 +945,8 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
         };
 
         if (!e->m_bAddToEventGroup) {
-            // NOTE(Pirulax):
-            // Originally the code here used `e->m_pSourceEntity`, but that was probably just a mistake,
-            // as the other code piece [copy paste of it] used `e->GetSourceEntity()`.
-            return DoComputeDamageAndResponseForPersonality();
+            // NOTE: this copy really reads `e->m_pSourceEntity` (0x4C01A6 / 0x4C0236), it is not a mistake: it ignores the driver of a vehicle source
+            return DoComputeDamageAndResponseForPersonality(true);
         }
 
         e->ProcessDamage(m_Ped);
@@ -1070,7 +1070,7 @@ void CEventHandler::ComputeDamageResponse(CEventDamage* e, CTask* tactive, CTask
                 }
                 const auto tfall = notsa::cast<CTaskSimpleFall>(tsimplest);
                 if (const auto a = tfall->m_pAnim) { // 0x4C08ED
-                    if (a->m_BlendAmount > 0.5f && a->m_BlendDelta >= 0.f && a->m_CurrentTime < a->m_BlendHier->m_fTotalTime) {
+                    if (a->m_BlendAmount > 0.5f && a->m_BlendDelta >= 0.f && a->m_CurrentTime < a->m_BlendHier->m_fTotalTime) { // 0x4C0908: test ah,1 / jne skips delta < 0 AND NaN, so this is an ordered >=
                         e->m_nAnimGroup = a->m_AnimGroupId;
                         e->m_nAnimID    = a->m_AnimId;
                         e->m_fAnimBlend = 4.f;
@@ -1334,11 +1334,12 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEventDraggedOutCar* e, CTask* 
             return new CTaskComplexSmartFleeEntity{ e->m_CarJacker, false, fSafeDistance, 1'000'000, 1'000, NOTSA_GLOBAL_EXPR(0xC18CF0, (float), notsa::shared::EntityPosChangeThreshold) };
         }
 
-        const auto CreateFinalSeq = [&](CTask* response) -> CTask* {
-            const auto leaveCarTask = e->m_Vehicle->IsDriver(m_Ped) || e->m_Vehicle->m_apPassengers[0] == m_Ped // 0x4BCCF2
-                ? new CTaskComplexLeaveCar{ e->m_Vehicle, 0, 0, false, true }
-                : nullptr;
+        // 0x4BCCF2..0x4BCD49: the leave-car task is allocated BEFORE any response task (task pool slot order), the final sequence wrapping is at 0x4BD636
+        const auto leaveCarTask = e->m_Vehicle->IsDriver(m_Ped) || e->m_Vehicle->m_apPassengers[0] == m_Ped
+            ? new CTaskComplexLeaveCar{ e->m_Vehicle, 0, 0, false, true }
+            : nullptr;
 
+        const auto CreateFinalSeq = [&](CTask* response) -> CTask* {
             if (!leaveCarTask) { // 0x4BD636
                 return response; // `response` might be null, that's fine
             }
@@ -1415,7 +1416,21 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEventDraggedOutCar* e, CTask* 
             return CreateFinalSeq(new CTaskComplexDestroyCar{e->m_Vehicle});
         }
         case TASK_COMPLEX_KILL_PED_ON_FOOT: { // 0x4BD1B4
-            assert(e->m_CarJacker); // 0x4BD44D..: the exe dereferences a null jacker's matrix here (reads address 0x14)
+            if (!e->m_CarJacker) { // 0x4BD1B2 -> 0x4BD44D: sequence [heading+fist | pause], no kill task, no Say, then steal back (drag-out of a null jacker for a passenger)
+                const auto s = new CTaskComplexSequence{};
+                if (CGeneral::RandomLowBits1024AtMost512()) { // 0x4BD482: pause branch
+                    s->AddTask(new CTaskSimplePause{CGeneral::GetRandomNumberInRange(500, 1'500)});
+                } else {
+                    assert(false); // 0x4BD497..0x4BD4B3: the exe reads the null jacker's matrix here (address 0x14), i.e. crashes
+                }
+                if (e->m_IsDriverSeat) {
+                    s->AddTask(new CTaskComplexStealCar{e->m_Vehicle});
+                } else {
+                    s->AddTask(new CTaskComplexDragPedFromCar{nullptr}); // 0x4BD5CB
+                    s->AddTask(new CTaskComplexEnterCarAsPassenger{e->m_Vehicle});
+                }
+                return CreateFinalSeq(s);
+            }
             if (IsKillTaskAppropriate(m_Ped, e->m_CarJacker, *e)) { // 0x4BD230: heading/pause, KillPedOnFoot, Say, then steal back (no drag-out)
                 return CreateStealCarBackSeq(false, true);
             }
@@ -3615,6 +3630,11 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEventPotentialGetR
                             nullptr
                         };
                     } else {
+                        // 0x4C145C-0x4C152D: the exe computes the heading and allocates the AchieveHeading task (rnd < 200) BEFORE the LookAt call
+                        // (LookAt allocates from the task pool, so the order is visible); the port called LookAt first (uncompiled)
+                        CTask* const achieveHeading = rndNum < 200
+                            ? new CTaskSimpleAchieveHeading{ HeadingToVehicle() } // 0x4C14A1
+                            : nullptr;
                         g_ikChainMan.LookAt(
                             "CompVehiclePotCollResp", // 0x85BA9C
                             m_Ped,
@@ -3628,9 +3648,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEventPotentialGetR
                             3,
                             false
                         );
-                        if (rndNum < 200) {
-                            return { new CTaskSimpleAchieveHeading{ HeadingToVehicle() }, nullptr }; // 0x4C14A1
-                        }
+                        return { achieveHeading, nullptr };
                     }
                 }
             }

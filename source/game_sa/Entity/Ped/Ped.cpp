@@ -4490,13 +4490,15 @@ void CPed::KillPedWithCar(CVehicle* car, float fDamageIntensity, bool bPlayDeadA
     AnimationId animId    = ANIM_ID_NO_ANIMATION_SET;
     float       animSpeed = 1.0f;
 
-    if (fDamageIntensity <= 12.0f || IsPlayer()) {
+    // NaN arms (0x5F04C7-0x5F04D2 fcomp 12 / test ah,0x41 / jne -> light hit; 0x5F0E13-0x5F0E69; 0x5F0638-0x5F0646; 0x5F06EB-0x5F06FA; 0x5F07DB-0x5F07E6):
+    // every compare is spelled as the exe takes it, so a NaN damage / velocity / dot takes the exe's side (the port's <=, >= went the other way).
+    if (!(fDamageIntensity > 12.0f) || IsPlayer()) {
         // Light hit - Knock the ped over
-        if (m_vecLastCollisionImpactVelocity.z >= -0.8f || fDamageIntensity <= 3.0f) {
-            if (fDamageIntensity <= 6.0f) {
+        if (!(m_vecLastCollisionImpactVelocity.z < -0.8f) || !(fDamageIntensity > 3.0f)) {
+            if (!(fDamageIntensity > 6.0f)) {
                 return;
             }
-            if (IsPlayer() && fDamageIntensity <= 10.0f) {
+            if (IsPlayer() && !(fDamageIntensity > 10.0f)) {
                 return;
             }
         }
@@ -4592,7 +4594,7 @@ void CPed::KillPedWithCar(CVehicle* car, float fDamageIntensity, bool bPlayDeadA
         if (car->m_nVehicleSubType == VEHICLE_TYPE_TRAIN) {
             hitType  = HIT_PUSHED_AWAY;
             pushAway = true;
-        } else if (DotProduct(car->m_vecMoveSpeed, carMat->GetForward()) >= 0.0f) {
+        } else if (!(DotProduct(car->m_vecMoveSpeed, carMat->GetForward()) < 0.0f)) {
             if (car->GetColModel()->m_boundBox.m_vecMax.x * 0.99f < std::abs(sideDot)) {
                 // Hit by the side of the car
                 hitType = sideDot > 0.0f ? HIT_SIDE_RIGHT : HIT_SIDE_LEFT;
@@ -4601,7 +4603,7 @@ void CPed::KillPedWithCar(CVehicle* car, float fDamageIntensity, bool bPlayDeadA
                 if (std::abs(fwdDot) < car->GetColModel()->m_boundBox.m_vecMax.y * 0.85f) {
                     pushAway = true;
                 }
-            } else if ((rnd != 0 && (upDot <= 0.1f || rnd < 2)) || car->m_pHandlingData->m_bIsBig) {
+            } else if ((rnd != 0 && (!(upDot > 0.1f) || rnd < 2)) || car->m_pHandlingData->m_bIsBig) {
                 hitType  = HIT_PUSHED_AWAY;
                 pushAway = true;
             } else {
@@ -4632,7 +4634,7 @@ void CPed::KillPedWithCar(CVehicle* car, float fDamageIntensity, bool bPlayDeadA
                 const CVector top = car->GetPosition() + carMat->GetUp() * maxZ + carMat->GetForward() * minY;
                 targetZ = top.z;
                 length  = maxY - minY;
-            } else if (carMat->GetForward().z <= 0.1f) { // Car is level
+            } else if (!(carMat->GetForward().z > 0.1f)) { // Car is level
                 const CVector top = car->GetPosition() + carMat->GetUp() * maxZ;
                 targetZ = top.z;
                 length  = car->GetColModel()->m_boundBox.m_vecMax.y;
@@ -4773,8 +4775,11 @@ void CPed::KillPedWithCar(CVehicle* car, float fDamageIntensity, bool bPlayDeadA
     const float mult = car->m_nVehicleType == VEHICLE_TYPE_BIKE ? -0.75f : -0.5f;
     const CVector point = diff * 0.25f;
 
-    const float massMult = std::min(1.0f, car->m_fMass / 1600.0f);
-    const float totalForce = std::min(car->m_fMass, 1600.0f) * massMult * (speedInDir * mult);
+    // 0x5F1251 / 0x5F1268: call 0x404330(a, b) = (a < b ? a : b), arguments (1.0, mass / 1600) and (mass, 1600); std::min(a, b) = (b < a ? b : a) differs for NaN
+    const float massRatio = car->m_fMass / 1600.0f;
+    const float massMult = 1.0f < massRatio ? 1.0f : massRatio;
+    const float massCapped = car->m_fMass < 1600.0f ? car->m_fMass : 1600.0f;
+    const float totalForce = massCapped * massMult * (speedInDir * mult);
     car->ApplyForce(
         CVector{ dirToPed.x * totalForce, dirToPed.y * totalForce, dirToPed.z * totalForce },
         point,

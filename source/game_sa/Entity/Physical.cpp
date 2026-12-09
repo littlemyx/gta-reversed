@@ -2516,9 +2516,14 @@ void CPhysical::PositionAttachedEntity()
         if (!bUpdateSpeed && !bDettachEntity) {
             float fDamagedIntensity = m_pAttachedTo->m_fDamageIntensity;
             CMatrix* matrix = m_pAttachedTo->m_matrix;
-            if ((fDamagedIntensity <= 0.0f || m_pAttachedTo->GetUp().z >= 0.1f) && (fDamagedIntensity <= 1.0f || m_pAttachedTo->GetForward().z <= 0.87f)) {
+            // Exe 0x547537-0x5475E0: every compare is `fcomp / test ah,0x41 (or 5) / jcc` and the detach arm is the ORDERED one, so a NaN operand
+            // keeps the attachment. The previous `<=`/`>=` forms (true/false for NaN the other way round) detached on NaN (uncompiled)
+            const bool bDetachUp  = fDamagedIntensity > 0.0f && m_pAttachedTo->GetUp().z < 0.1f;      // 0x54753D-0x54755B
+            const bool bDetachFwd = fDamagedIntensity > 1.0f && m_pAttachedTo->GetForward().z > 0.87f; // 0x547561-0x547585
+            if (!bDetachUp && !bDetachFwd) {
                 float fDotProduct = DotProduct(&m_pAttachedTo->m_vecLastCollisionImpactVelocity, &matrix->GetUp());
-                if ((fDamagedIntensity <= 500.0f || fDotProduct >= 0.7f || 0.3f * 0.3f <= m_pAttachedTo->m_vecMoveSpeed.SquaredMagnitude())) {
+                // 0x547587-0x5475E0: detach only if damage > 500 && dot < 0.7 && 0.09 > |moveSpeed|^2, all ordered
+                if (!(fDamagedIntensity > 500.0f) || !(fDotProduct < 0.7f) || !(0.3f * 0.3f > m_pAttachedTo->m_vecMoveSpeed.SquaredMagnitude())) {
                     bUpdateSpeed = true;
                 }
             }
@@ -2549,9 +2554,8 @@ void CPhysical::PositionAttachedEntity()
         if (fSquaredMagnitude > 4.0f)
             vecMoveSpeed *= 2.0f / sqrt(fSquaredMagnitude);
 
-        float fTimeStep = 1.0f;
-        if (CTimer::GetTimeStep() >= 1.0f)
-            fTimeStep = CTimer::GetTimeStep();
+        // 0x5477F4-0x54780F: `fcomp 1.0 / test ah,0x41 / jne` keeps 1.0 only for an ordered 1.0 > timeStep (a NaN step is used as is) (uncompiled)
+        const float fTimeStep = 1.0f > CTimer::GetTimeStep() ? 1.0f : CTimer::GetTimeStep();
 
         vecMoveSpeed *= 1.0f / fTimeStep;
         CVector vecMoveSpeedDifference = vecMoveSpeed - m_vecMoveSpeed;

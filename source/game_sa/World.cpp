@@ -1040,7 +1040,8 @@ void CWorld::FindObjectsIntersectingCubeSectorList(PtrListType& ptrList, const C
 
         entity->SetCurrentScanCode();
 
-        const float fBoundRadius = entity->GetColModel()->GetBoundRadius();
+        // 0x565126-0x565133: the exe reads the radius from the model info's col model directly (never CEntity::GetColModel's special vehicle col model); uncompiled
+        const float fBoundRadius = CModelInfo::GetModelInfo(entity->m_nModelIndex)->GetColModel()->GetBoundRadius();
         const CVector pos = entity->GetPosition();
 
         // TODO:
@@ -1074,7 +1075,7 @@ void CWorld::FindObjectsIntersectingAngledCollisionBoxSectorList(PtrListType& pt
 
         CColSphere sphere{
             transform.InverseTransformVector(entity->GetPosition() - point),
-            entity->GetColModel()->GetBoundRadius()
+            CModelInfo::GetModelInfo(entity->m_nModelIndex)->GetColModel()->GetBoundRadius() // 0x565262-0x565270: model info col model, not CEntity::GetColModel (special vehicle col model); uncompiled
         };
         if (CCollision::TestSphereBox(sphere, box)) {
             if (*outCount < maxCount) {

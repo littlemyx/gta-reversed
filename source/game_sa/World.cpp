@@ -2945,8 +2945,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
                     return false;
                 }
             }
-        } else { // target => origin on Y axis
-            for (auto y = targetSectorY; y >= originSectorY; y--) {
+        } else { // origin => target on Y axis, ascending (exe 0x56A5F0-0x56A6AC)
+            for (auto y = originSectorY; y <= targetSectorY; y++) {
                 if (!ProcessSector(originSectorX, y)) {
                     return false;
                 }
@@ -2959,8 +2959,8 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
                     return false;
                 }
             }
-        } else { // target => origin on X axis
-            for (auto x = targetSectorX; x >= originSectorX; x--) {
+        } else { // origin => target on X axis, ascending (exe 0x56A7CC-0x56A886)
+            for (auto x = originSectorX; x <= targetSectorX; x++) {
                 if (!ProcessSector(x, originSectorY)) {
                     return false;
                 }
@@ -2974,7 +2974,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
         int32 startY, endY, x, y;
         if (origin.x < target.x) { // Step from left to right
             startY = originSectorY;
-            endY = GetSectorY((GetSectorPosX(originSectorX + 1) - origin.x) * displacement + origin.y);
+            endY = GetSectorY((LineWalkSectorEdge(originSectorX + 1) - origin.x) * displacement + origin.y);
 
             if (originSectorY < endY) {
                 for (y = originSectorY; y <= endY; y++) {
@@ -2992,7 +2992,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
 
             for (x = originSectorX + 1; x < targetSectorX; x++) {
                 startY = endY;
-                endY = GetSectorY((GetSectorPosX(x + 1) - origin.x) * displacement + origin.y);
+                endY = GetSectorY((LineWalkSectorEdge(x + 1) - origin.x) * displacement + origin.y);
                 if (startY < endY) {
                     for (y = startY; y <= endY; y++) {
                         if (!ProcessSector(x, y)) {
@@ -3026,7 +3026,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
             }
         } else { // Step from right to left
             startY = originSectorY;
-            endY = GetSectorY((GetSectorPosX(originSectorX) - origin.x) * displacement + origin.y);
+            endY = GetSectorY((LineWalkSectorEdge(originSectorX) - origin.x) * displacement + origin.y);
             if (startY < endY) {
                 for (y = startY; y <= endY; y++) {
                     if (!ProcessSector(originSectorX, y)) {
@@ -3043,7 +3043,7 @@ bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target,
 
             for (x = originSectorX - 1; x > targetSectorX; x--) {
                 startY = endY;
-                endY = GetSectorY((GetSectorPosX(x) - origin.x) * displacement + origin.y);
+                endY = GetSectorY((LineWalkSectorEdge(x) - origin.x) * displacement + origin.y);
                 if (startY < endY) {
                     for (y = startY; y <= endY; y++) {
                         if (!ProcessSector(x, y)) {

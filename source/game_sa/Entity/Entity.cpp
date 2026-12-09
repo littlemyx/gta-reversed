@@ -468,7 +468,11 @@ void CEntity::PreRender() {
 
     if (ami && ami->SwaysInWind() && (!GetIsTypeObject() || !AsObject()->objectFlags.bIsExploded)) {
         const auto fDist = DistanceBetweenPoints2D(GetPosition(), TheCamera.GetPosition());
-        CObject::fDistToNearestTree = std::min(CObject::fDistToNearestTree, fDist);
+        // 0x536128-0x53613F: fsqrt; fld [0x8D0A20]; fcomp st(1); test ah,5; jnp keep. The stored minimum is kept only for an ORDERED `stored < dist`;
+        // equal, greater and unordered (NaN in either) all store the new dist. std::min(stored, dist) kept the stored value for a NaN dist.
+        if (!(CObject::fDistToNearestTree < fDist)) {
+            CObject::fDistToNearestTree = fDist;
+        }
         ModifyMatrixForTreeInWind();
     }
 

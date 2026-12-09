@@ -3582,6 +3582,11 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEventPotentialGetR
                             nullptr
                         };
                     } else {
+                        // 0x4C145C-0x4C152D: the exe computes the heading and allocates the AchieveHeading task (rnd < 200) BEFORE the LookAt call
+                        // (LookAt allocates from the task pool, so the order is visible); the port called LookAt first (uncompiled)
+                        CTask* const achieveHeading = rndNum < 200
+                            ? new CTaskSimpleAchieveHeading{ HeadingToVehicle() } // 0x4C14A1
+                            : nullptr;
                         g_ikChainMan.LookAt(
                             "CompVehiclePotCollResp", // 0x85BA9C
                             m_Ped,
@@ -3595,9 +3600,7 @@ void CEventHandler::ComputeVehiclePotentialCollisionResponse(CEventPotentialGetR
                             3,
                             false
                         );
-                        if (rndNum < 200) {
-                            return { new CTaskSimpleAchieveHeading{ HeadingToVehicle() }, nullptr }; // 0x4C14A1
-                        }
+                        return { achieveHeading, nullptr };
                     }
                 }
             }

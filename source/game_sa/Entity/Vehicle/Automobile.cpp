@@ -1579,7 +1579,7 @@ void CAutomobile::ProcessSuspension() {
         }
 
         for (int32 i = 0; i < 4; i++) {
-            if (springLength[i] >= 1.0f)
+            if (!(springLength[i] < 1.0f)) // 0x6AFF40-0x6AFF4F: `fcomp 1.0 / test ah,5 / jp skip`, a NaN length is skipped too (the port's `>= 1.0f` processed it) (uncompiled)
                 continue;
 
             float suspensionBias = m_pHandlingData->m_fSuspensionBiasBetweenFrontAndRear;
@@ -1722,7 +1722,9 @@ void CAutomobile::ProcessSuspension() {
                 CVector point = GetRight() * colModel->GetBoundingBox().m_vecMax.x;
                 ApplyTurnForce(force, point);
                 const x87d moveScale = ((x87d)rollOnToWheelsForce * m_fMass) * fDir;
-                ApplyMoveForce({ (float)(-right.x * moveScale), (float)(-right.y * moveScale), (float)(-right.z * moveScale) });
+                // 0x6B0634: the exe calls CrossProduct((0,0,1), forward) (arguments pushed forward, vec, out), not the negated forward x (0,0,1): same values except the sign of zero components
+                const CVector rollDir = CrossProduct(CVector{ 0.0f, 0.0f, 1.0f }, GetForward()); // (uncompiled)
+                ApplyMoveForce({ (float)(rollDir.x * moveScale), (float)(rollDir.y * moveScale), (float)(rollDir.z * moveScale) });
             }
         }
     }

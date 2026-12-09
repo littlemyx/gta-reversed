@@ -2909,6 +2909,10 @@ void CWorld::ClearExcitingStuffFromArea(const CVector& point, float radius, uint
 }
 
 // 0x56A490
+// exe 0x56C023/0x56C218/0x56C714/0x56C924 (ProcessLineOfSight), same code in GetIsLineOfSightClear: the sector boundary used by the line walk is (sector - 60) * 50 (fild; fmul 50.0),
+// NOT GetSectorPosX (the sector centre, + 25)
+static float LineWalkSectorEdge(int32 sector) { return static_cast<float>((sector - MAX_SECTORS_X / 2) * 50); }
+
 bool CWorld::GetIsLineOfSightClear(const CVector& origin, const CVector& target, bool buildings, bool vehicles, bool peds, bool objects, bool dummies, bool doSeeThroughCheck, bool doCameraIgnoreCheck) {
     const int32 originSectorX = GetSectorX(origin.x);
     const int32 originSectorY = GetSectorY(origin.y);
@@ -3244,7 +3248,7 @@ bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CC
         int32 startY, endY, x, y;
         if (origin.x < target.x) { // Step from left to right
             startY = originSectorY;
-            endY = GetSectorY((GetSectorPosX(originSectorX + 1) - origin.x) * displacement + origin.y);
+            endY = GetSectorY((LineWalkSectorEdge(originSectorX + 1) - origin.x) * displacement + origin.y);
 
             if (originSectorY < endY) {
                 for (y = originSectorY; y <= endY; y++) {
@@ -3258,7 +3262,7 @@ bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CC
 
             for (x = originSectorX + 1; x < targetSectorX; x++) {
                 startY = endY;
-                endY = GetSectorY((GetSectorPosX(x + 1) - origin.x) * displacement + origin.y);
+                endY = GetSectorY((LineWalkSectorEdge(x + 1) - origin.x) * displacement + origin.y);
                 if (startY < endY) {
                     for (y = startY; y <= endY; y++) {
                         ProcessSector(x, y);
@@ -3284,7 +3288,7 @@ bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CC
             }
         } else { // Step from right to left
             startY = originSectorY;
-            endY = GetSectorY((GetSectorPosX(originSectorX) - origin.x) * displacement + origin.y);
+            endY = GetSectorY((LineWalkSectorEdge(originSectorX) - origin.x) * displacement + origin.y);
             if (startY < endY) {
                 for (y = startY; y <= endY; y++) {
                     ProcessSector(originSectorX, y);
@@ -3297,7 +3301,7 @@ bool CWorld::ProcessLineOfSight(const CVector& origin, const CVector& target, CC
 
             for (x = originSectorX - 1; x > targetSectorX; x--) {
                 startY = endY;
-                endY = GetSectorY((GetSectorPosX(x) - origin.x) * displacement + origin.y);
+                endY = GetSectorY((LineWalkSectorEdge(x) - origin.x) * displacement + origin.y);
                 if (startY < endY) {
                     for (y = startY; y <= endY; y++) {
                         ProcessSector(x, y);

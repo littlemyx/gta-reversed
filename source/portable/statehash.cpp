@@ -7,6 +7,7 @@
 #include "parity.h"
 #include "Scripts/TheScripts.h"
 #include "Audio/AudioEngine.h"
+#include "Tasks/TaskTypes/TaskSimpleUseGun.h"
 #include "Audio/Hardware/AEAudioHardware.h"
 #include "Audio/Loaders/AEMP3BankLoader.h"
 #include "Scripts/RunningScript.h"

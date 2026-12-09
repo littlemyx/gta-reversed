@@ -725,10 +725,11 @@ void CBike::ProcessRiderAnims(CPed* rider, CVehicle* vehicle, CRideAnimData* rid
 
     //> Blend the still/pushing animations depending on the bike's speed
     const auto FadeOutStillAndPushAnims = [&] {
-        if (stillAnim && !(stillAnim->m_BlendDelta < 0.0f)) {
+        // 0x6B77F3-0x6B7803 / 0x6B780E-0x6B781E: fcomp 0 / test ah,1 / jne skip - a NaN delta (C0 set) is skipped, >= 0 is false for NaN (!(< 0) stored -4)
+        if (stillAnim && stillAnim->m_BlendDelta >= 0.0f) {
             stillAnim->m_BlendDelta = -4.0f;
         }
-        if (pushAnim && !(pushAnim->m_BlendDelta < 0.0f)) {
+        if (pushAnim && pushAnim->m_BlendDelta >= 0.0f) {
             pushAnim->m_BlendDelta = -4.0f;
         }
     };
@@ -740,7 +741,7 @@ void CBike::ProcessRiderAnims(CPed* rider, CVehicle* vehicle, CRideAnimData* rid
         if (NeedsNewBlend(stillAnim)) {
             stillAnim = CAnimManager::BlendAnimation(clump, rideData->AnimGroup, ANIM_ID_BIKE_STILL, 2.0f);
         }
-    } else if (fwdSpeed >= 0.0f) {
+    } else if (!(fwdSpeed < 0.0f)) { // 0x6B75C5-0x6B75D0: fcomp 0 / test ah,5 / jp -> fade out, so a NaN speed fades the anims out (>= sent it into the reverse branch)
         FadeOutStillAndPushAnims();
     } else {
         const auto  maxReverseVelocity = vehicle->m_pHandlingData->m_transmissionData.m_MaxReverseVelocity;
@@ -871,7 +872,7 @@ void CBike::ProcessRiderAnims(CPed* rider, CVehicle* vehicle, CRideAnimData* rid
         // Lean less when leaning to the sides
         if (std::abs(leanRatio) > 0.3f) { // 0x871358
             auto mult = 1.0f - (std::abs(leanRatio) - 0.3f) / (0.56f - 0.3f); // 0x871354
-            if (!(0.0f <= mult)) {
+            if (mult < 0.0f) { // 0x6B7C43-0x6B7C50: fcomp st(1) / test ah,0x41 / jne keeps mult (NaN too); only an ordered mult < 0 is replaced by 0
                 mult = 0.0f;
             }
             fwdLeanTarget = mult * fwdLeanTarget;
@@ -897,7 +898,7 @@ void CBike::ProcessRiderAnims(CPed* rider, CVehicle* vehicle, CRideAnimData* rid
         const auto leanLeft = rideData->AnimLeanLeft;
         const auto leanFwd  = rideData->AnimLeanFwd;
         const auto length   = std::sqrt(leanLeft * leanLeft + leanFwd * leanFwd);
-        if (length <= 0.01f) { // 0x87135C
+        if (!(length > 0.01f)) { // 0x87135C; 0x6B7D0B-0x6B7D16: fcom / test ah,0x41 / jne takes the |lean| arm for a NaN length too (<= sent it to the divide arm)
             fwdBackWeight   = std::abs(leanFwd);
             leftRightWeight = std::abs(leanLeft);
         } else {

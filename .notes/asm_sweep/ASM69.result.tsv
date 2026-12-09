@@ -1,0 +1,41 @@
+exe_addr	function	verdict	note
+0x4AF350	CEventAttractor::Constructor	MATCH	0x4AF350-0x4AF3C3: base +4=0,+8=0,+0xC=1 (add to group),+0xE=0xC8 (TASK_NONE),+0x10=-1 (facial NONE); vtable 0x85B1B8; +0x14 effect,+0x18 entity (RegisterReference if non-null),+0x1C bool. Exe ctor has no taskType arg (notsa param; Population caller passes it separately, audited earlier)
+0x5F67F0	CTaskSimpleWaitUntilLeaderAreaCodesMatch::Clone	MATCH	0x5F67F0-0x5F6864: pool 0x38, base ctor(+0x20 ped, registers ref), vtable 0x86C7E8, +0x24=0 and +0x34=0 (runtime state not cloned); start pos +0x28 left uninit in exe, zero in port (benign)
+0x66CFD0	CTaskComplexGoToPointAndStandStillAndAchieveHeading::Clone	MATCH	0x66CFD0-0x66D043: pool 0x30; ctor args moveState +0xC, &pos +0x10, angle +0x20, radius +0x1C, changeRate +0x24, maxHeading +0x28 = port order and field layout
+0x647FE0	CTaskSimpleCarSlowDragPedOut::Constructor	MATCH	0x647FE0-0x648051: vtable 0x86EEE8; +8 finished=0,+0xC anim=0,+0x10 veh (RegisterReference if non-null),+0x14 door,+0x18 lineUp,+0x1C bool; arg order checked
+0x636E80	CTaskSimplePlayerOnFire::Clone	MATCH	0x636E80-0x636EF3: pool 0x18, default ctor state: timer +8/+0xC=0, +0x10/+0x11=0 (started/stopped), +0x14 addedDamageEvent=0; port copy ctor delegates to default ctor
+0x61F700	CTaskSimpleThrowProjectile::Destructor	MATCH	0x61F700-0x61F773: anim (+0xC) finish cb reset to DefaultAnimCB(0x4D1390,0) then +0xC=0, THEN target ref (+0x10) cleaned, then base dtor; same order in port
+0x4B1740	CEventCopCarBeingStolen::Constructor	MATCH	0x4B1740-0x4B17B1: vtable 0x85B548, +4=0,+8=0; +0xC hijacker, +0x10 vehicle, both RegisterReference if non-null (hijacker first); same in port
+0x65BD20	CTaskComplexSmartFleePoint::Constructor	MATCH	0x65BD20-0x65BD90: fleePoint +0x18, doScream +0x24, fleeTimeMs +0x28 (arg3), safeDist +0x2C (arg2), moveState +0x30=7, timer +0x34..+0x3D zero, +0x40/+0x41=0; timer start (GetTimeInMS,fleeTimeMs,started=1) only if fleeTimeMs != -1 (cmp -1 / je). +0xC..0x17 left uninit in exe, zero in port (benign)
+0x683340	CTaskComplexWaitForPed::Constructor	MATCH	0x683340-0x6833AF: ped +0xC (RegisterReference unconditional in exe, port null-guards: exe would crash on null), radius +0x10, timeMs +0x14, bool +0x18, timer +0x1C/+0x20/+0x24/+0x25 =0; +0x28 uninit in exe
+0x64A200	CTaskSimpleBikeJacked::Clone	MATCH	0x64A200-0x64A271: pool 0x2C; ctor(vehicle +0x14, door +0x18, time +0x1C, jacker +0x20, byte +0x24); port copy ctor passes the same fields in that order
+0x539720	CFireManager::RemoveAllScriptFires	MATCH	0x539720-0x539791: 60 fires, stride 0x28; if script bit(2): clear it; if active(1): clear active+beingExtinguished, set firstGen, timeToBurn(+0x18)=0, FxSystem Kill+null, entityOnFire: ped +0x730 / vehicle +0x490 fire ptr nulled, CleanUpOldReference; port SetIsScript(false)+Extinguish() (IsActive guard) is identical
+0x66BC00	CTaskComplexGotoDoorAndOpen::Destructor	MATCH	0x66BC00-0x66BC70: door ref (+0xC) cleaned first, then if flags(+0x34)&8 CPad::GetPad(0)->bPlayerOnInteriorTransition (byte +0x10E bit 3) cleared; same order in port
+0x6471D0	CTaskSimpleCarGetOut::Constructor	MATCH	0x6471D0-0x647241: vtable 0x86EE4C; +8,+9=0,+0xC anim=0,+0x10=0; +0x14 veh (register if non-null),+0x18 door,+0x1C lineUp; same layout and arg order
+0x636B40	CTaskSimpleWaitForPizza::Clone	MATCH	0x636B40-0x636BA5: pool 0x14, base ctor, vtable 0x86E1DC, timer +8/+0xC/+0x10/+0x11 = 0; port default ctor
+0x636410	CTaskComplexObserveTrafficLights::Clone	MATCH	0x636410-0x636471: pool 0x18, CTaskComplex ctor, vtable 0x86DF98, timer +0xC/+0x10/+0x14/+0x15 = 0; port default ctor
+0x6225F0	CTaskSimpleStealthKill::Constructor	MATCH	0x6225F0-0x62264F: +8 keepAlive byte,+0xC target (register if non-null),+0x10 animGroup,+0x14/+0x15=0,+0x18=0,+0x1C=0; same as port
+0x539DD0	CFireManager::Shutdown	MATCH	0x539DD0-0x539E40: 60 fires; script bit always cleared (no test), then if active the same extinguish sequence as RemoveAllScriptFires; port SetIsScript(false)+if IsActive Extinguish()
+0x675EF0	CTaskInteriorLieInBed::Clone	INTENTIONAL	0x675EF0-0x675F5F: pool 0x30; ctor(interval +8, intInfo +0xC, byte +0x10, byte +0x11). The exe ctor (0x675E20) never writes +0x10 (rightHandSide), so Clone copies stale pool bytes; port keeps m_bRghtHandSide=0 (no FIX_BUGS in the standalone build) - deterministic stand-in for uninitialised memory, not reproducible
+0x66BB20	CTaskComplexGotoDoorAndOpen::Constructor-0	MATCH	0x66BB20-0x66BB8D: door +0xC (register if non-null), +0x28=+0x2C=0, +0x30/+0x31=0, flags(+0x34) = (flags&0xF1)|1 == port (&0xF0)|1 (bit0 is set either way)
+0x6587A0	CTaskComplexWanderMedic::Clone	MATCH	0x6587A0-0x658805: pool 0x28; CTaskComplexWander ctor(moveState +0xC, dir +0x10, sensibly = byte(+0x24)&1, radius = float at 0x86FCB0 = 0.5f) then vtable 0x86F48C; port default radius 0.5f, same fields
+0x623290	CTaskSimpleBeHit::Clone	MATCH	0x623290-0x623305: ctor(attacker +8, piece +0x18, dirn +0x20, hitPower +0x1C) verified against ctor 0x620780 stores; then copies +0xD (animAdded), +0x10 (animId), +0x14 (animGroup); port identical
+0x636570	CTaskSimpleTurn180::Clone	MATCH	0x636570-0x6365D3: pool 0x10, vtable 0x86E01C, +8=0,+0xC=0; port copy ctor delegates to default ctor
+0x623120	CTaskSimpleBeKickedOnGround::Clone	MATCH	0x623120-0x623183: pool 0x10, vtable 0x86D7D8, +8=0,+0xC=0; port default ctor
+0x4AE5D0	CEventPotentialWalkIntoObject::Constructor	MATCH	0x4AE5D0-0x4AE63C: editable-response base (+0xC=1,+0xE=0xC8,+0x10=-1), vtable 0x85AF18, +0x14 object (register if non-null), +0x18 moveState; same in port
+0x4AE320	CEventPotentialWalkIntoVehicle::Constructor	MATCH	0x4AE320-0x4AE38C: same layout as WalkIntoObject, vtable 0x85AED0, +0x14 vehicle, +0x18 moveState
+0x66C720	CTaskComplexInvestigateDisturbance::Constructor	MATCH	0x66C720-0x66C788: pos +0xC..+0x14 copied, entity +0x18 (register if non-null), vtable 0x870010; same in port
+0x65CDE0	CTaskComplexFleePoint::Clone	MATCH	0x65CDE0-0x65CE48: pool 0x3C; ctor(&fleeFrom +0xC, scream byte +0x38, safeDist +0x34, duration +0x24); layout matches header (flee pos 0xC, to pos 0x18, duration 0x24, timer 0x28, safeDist 0x34, scream 0x38); port copy ctor same args
+0x649FD0	CTaskSimpleCarSlowDragPedOut::Clone	MATCH	0x649FD0-0x64A03D: pool 0x20; ctor(veh +0x10, door +0x14, lineUp +0x18, byte +0x1C); same in port
+0x6499A0	CTaskSimpleCarOpenDoorFromOutside::Clone	MATCH	0x6499A0-0x649A05: pool 0x24; ctor(veh +0x10, door +0x14, lineUp +0x1C, byte +0x18); port copy ctor passes the same members
+0x63DAD0	CTaskComplexLeaveCarAndWander::Clone	MATCH	0x63DAD0-0x63DB35: pool 0x1C; ctor(veh +0xC, door +0x10, delay +0x14, byte +0x18); same in port
+0x492E70	CTaskComplexDiveFromAttachedEntityAndGetUp::Clone	MATCH	0x492E70-0x492EDA: pool 0x24; EvasiveDiveAndGetUp ctor(null, unconsciousTime +0x10, zero dir vector, true) then vtable 0x85A358; port same args
+0x661030	CTaskLeanOnVehicle::Destructor	MATCH	0x661030-0x66109A: vehicle ref (+8) cleaned first, then anim (+0x14) SetDeleteCallback(DefaultAnimCB,0) (0x4CEBC0 delete cb, not finish cb); port same
+0x6482C0	CTaskSimpleCarSlowBeDraggedOut::Destructor	MATCH	0x6482C0-0x648326: veh ref +0x10 cleaned, anim +0xC finish cb reset to DefaultAnimCB; port resets anim in body and CVehicle::Ref member dtor cleans the ref (order not observable)
+0x648070	CTaskSimpleCarSlowDragPedOut::Destructor	MATCH	0x648070-0x6480DC: veh ref +0x10 cleaned first, then anim +0xC SetFinishCallback(DefaultAnimCB,0); same in port
+0x647490	CTaskSimpleCarJumpOut::Destructor	MATCH	0x647490-0x6474F4: veh ref +0x10, anim +0xC finish cb reset; same order
+0x647260	CTaskSimpleCarGetOut::Destructor	MATCH	0x647260-0x6472CC: veh ref +0x14, anim +0xC finish cb reset; same order
+0x646890	CTaskSimpleCarShuffle::Destructor	MATCH	0x646890-0x6468F4: veh ref +0x10 (CVehicle::Ref member), anim +0xC finish cb reset; port equivalent
+0x646710	CTaskSimpleCarGetIn::Destructor	MATCH	0x646710-0x646774: veh ref +0x18, anim +0xC finish cb reset; same order
+0x646570	CTaskSimpleCarCloseDoorFromOutside::Destructor	MATCH	0x646570-0x6465D4: veh ref +0x10, anim +0xC finish cb reset; same order
+0x646380	CTaskSimpleCarCloseDoorFromInside::Destructor	MATCH	0x646380-0x6463E4: veh ref +0x10, anim +0xC finish cb reset; same order

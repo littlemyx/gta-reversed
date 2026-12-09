@@ -962,7 +962,8 @@ CVector CPathFind::FindNodeCoorsForScript(CNodeAddress nodeAddrA, CNodeAddress n
     // The heading: `atan2(-dx, dy) * (180 / PI)`, where `dx` is not rounded to float (x87), `dy` is
     const auto dy = (float)((x87d)posB.y - posA.y);
     const auto dx = (x87d)posB.x - posA.x;
-    outHeadingDeg = (float)(X87R(std::atan2(-dx, (double)dy) * (double)57.2957763671875f)); // 0x859878
+    // Original (0x45083E-0x45084C): `fchs; fld dy; fpatan; fmul [0x859878]; fstp [outHeadingDeg]` - the inline x87 `fpatan`, NOT the libm atan2 (uncompiled)
+    outHeadingDeg = (float)(X87R(x87::atan2((double)-dx, (double)dy) * (double)57.2957763671875f)); // 0x859878
 
     if (!nodeA.m_nPathWidth) {
         return posA;

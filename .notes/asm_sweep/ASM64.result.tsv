@@ -1,0 +1,47 @@
+exe_addr	function	verdict	note
+0x48C589	ADD_SET_PIECE (CSetPieces::AddOne)	MATCH	resolves ASM63 UNSURE: stack simulation of the 13 pushes gives call 0x499500(type, p1..p12) in script order, cdecl (add esp 0x34); type is zero-extended byte (cl) so only values >255 or <0 would differ from the int32 read
+0x48F7EB	IS_{VAR,LVAR}_TEXT_LABEL_EQUAL_TO_TEXT_LABEL (AreTextLabelsEqual)	MATCH	strncmp(var, label, 8)==0 -> UpdateCompareFlag; string_view == is the same for labels up to cap
+0x4760AB	IS_{VAR,LVAR}_TEXT_LABEL16_EQUAL_TO_TEXT_LABEL (AreTextLabelsEqual)	MATCH	strncmp(var, ReadTextLabel(16) label, 16)==0
+0x470F3B	IS_{VAR,LVAR}_TEXT_LABEL{,16}_EMPTY (IsTextLabelEmpty)	MATCH	repe cmpsb of the first byte against "" => first byte == 0
+0x497E1E	SET_{VAR,LVAR}_TEXT_LABEL16 (SetTextLabel<16>)	MATCH	ReadTextLabel(16) then strncpy(dst,src,16) (zero padded); C++ memset(dst cap) + strncpy equal when dst cap == N; SET_*_TEXT_LABEL (8) differs only if the destination is a 16 byte variable
+0x48097D	COS (re-check)	MATCH	constant at 0x8595EC read from the exe = 0.01745329238474369f = float(pi/180) = common.h DEG_TO_RAD
+0x484075	LOAD_SPRITE (re-check)	MATCH	ReadTextLabel(15): long string copies min(15,16) bytes, short string 8 bytes (RunningScript.cpp 1722-1741); StringRef path copies the whole label + NUL, identical for labels <=15 chars; an unterminated 8 char short label gives uninitialised stack in the exe only
+0x48424A	SET_CHAR_ANIM_SPEED (re-check)	MATCH	ReadTextLabel(24): long string copies min(24,16)=16 bytes; same equivalence as LOAD_SPRITE
+0x470B2C	SET_OBJECT_ANIM_SPEED	MATCH	object pool, ReadTextLabel(24), RpAnimBlendClumpGetAssociation, speed dword at +0x24
+0x491802	SET_CHAR_ANIM_CURRENT_TIME	MATCH	progress * blendhier total time (+0x10) then SetCurrentTime; float multiply commutative
+0x494470	GET_FLOAT_STAT	MATCH	GetStatValue(id) stored as float
+0x49209D	INCREMENT_FLOAT_STAT	MATCH	IncrementStat(id,f) 0x55C180 then DisplayScriptStatUpdateMessage(1,id,f)
+0x4921CD	SET_FLOAT_STAT	MATCH	SetStatValue then DisplayScriptStatUpdateMessage(1,...)
+0x492142	REGISTER_INT_STAT	MATCH	fild int -> float, id as word, 0x55C410 (SetNewRecordStat) then display message
+0x47BA32	SET_HAS_BEEN_OWNED_FOR_CAR_GENERATOR	MATCH	generator stride 0x20, flag byte +0xD mask 8 = bPlayerHasAlreadyOwnedCar
+0x4718A9	SET_ZONE_POPULATION_RACE	MATCH	zone info found by label, low nibble (mask 0xF) = PopRaces:4
+0x4817BD	SET_CHAR_BLEEDING	MATCH	ped flags +0x46C bit 0x40000 = bPedIsBleeding
+0x479931	ADD_NEXT_MESSAGE_TO_PREVIOUS_BRIEFS	MATCH	byte store of the parameter to 0xA4448B (exe stores the raw low byte, C++ a bool: only differs for multiples of 256)
+0x47E814	APPLY_BRAKES_TO_PLAYERS_CAR	MATCH	pad +0x118 = state
+0x46D69A	IS_CONVERSATION_AT_NODE	MATCH	0x43B000(name, ped) then UpdateCompareFlag
+0x47A7E1	IS_CHAR_USING_MAP_ATTRACTOR	MATCH	0x5EE190 is the zero-arg singleton getter, 0x5EBCB0(ped)
+0x48AE69	REMOVE_ALL_CHAR_WEAPONS	MATCH	CPed::ClearWeapons 0x5E6320
+0x4814E4	START_CHAR_FIRE	MATCH	StartScriptFire(pos of placeable/matrix, ped, 0.8f, 1, 0, 1) on gFireManager, result stored
+0x48C49D	ATTACH_CHAR_TO_OBJECT	MATCH	angle * 0x8595EC (deg->rad), orientation as word (callee takes uint16), weapon type last
+0x48BB50	HAS_CHAR_BEEN_PHOTOGRAPHED	MATCH	null ped -> false; flag +0x470 bit 0x40000 tested and cleared
+0x47CDC7	SET_CHAR_AMMO	MATCH	CPed::SetAmmo(weapon, ammo) 0x5DF290
+0x489EBC	GET_CHAR_IN_CAR_PASSENGER_SEAT	MATCH	vehicle +0x464[idx] -> ped handle; a null passenger gives the handle of null in the exe, C++ derefs a null reference (edge only)
+0x48465B	IS_CHAR_MALE	MATCH	!IsPedTypeFemale(ped+0x598 pedType)
+0x47C4DB	SHAKE_PAD	MATCH	CPad::StartShake(time word, freq byte, 0); callee 0x53F920 truncates to int16/uint8 itself so int32 params are equivalent
+0x495A7D	GET_ACTIVE_CAMERA_COORDINATES	MATCH	active cam (stride 0x238) m_vecSource
+0x47B4EC	GET_CURRENT_LANGUAGE	MATCH	movsx byte 0xBA67CC
+0x4749BB	ENABLE_CONVERSATION	MATCH	0x43AA40(ped, flag!=0)
+0x48EADE	SET_PLAYER_IS_IN_STADIUM	MATCH	0xA444A4 = (v != 0)
+0x480913	IS_CHAR_MODEL	MATCH	movsx word model index == param
+0x485107	ADD_STUCK_CAR_CHECK	MATCH	AddCarToCheck(handle, radius, time, 0,0,0,0,0)
+0x46943A	LAUNCH_MISSION	MATCH	StartNewScript(ScriptSpace + label), ScriptSpace = 0xA49960
+0x475DB1	CLEAR_CONVERSATION_FOR_CHAR	MATCH	null-checked ped -> 0x43A960
+0x495066	ATTACH_CAMERA_TO_VEHICLE	MATCH	stack-offset trace: call(0, veh, &offset(7c-84), &rot(88-90), tilt, switch word, 1)
+0x48DA4A	IS_CHAR_IN_ANY_POLICE_VEHICLE	MATCH	bInVehicle && m_pVehicle && IsLawEnforcementVehicle (0x6D2370) && model != 0x1AE
+0x48567E	FLASH_HUD_OBJECT	MATCH	word store to 0xBAB1DC
+0x471BF1	SET_PLAYER_FIRE_BUTTON	MATCH	pad +0x11B = !state
+0x47AB57	SET_CHAR_SAY_CONTEXT_IMPORTANT	MATCH	CPed::Say 0x5EFFE0(ctx word, 0, 1.0f, p3, p4, p5); int16 result stored
+0x47DAEC	PRINT_WITH_NUMBER_NOW	MATCH	AddMessageJumpQWithNumber(text, time, flag word, n1, -1 x5, bAddNext) then bAddNext = true
+0x4832BB	PRINT_WITH_2_NUMBERS_BIG	MATCH	AddBigMessageWithNumber(text, time, style-1, n1, n2, -1 x4)
+0x471D7A	GET_DEAD_CHAR_COORDINATES	MATCH	in vehicle: vehicle position, else bone 1 (pelvis); C++ returns zero for a null ped where the exe faults (documented)
+0x48D5B0	CLEAR_CHAR_LAST_DAMAGE_ENTITY	MATCH	null-checked; plain 0 store at +0x764

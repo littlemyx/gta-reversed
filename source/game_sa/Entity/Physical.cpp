@@ -4906,7 +4906,6 @@ void CPhysical::AttachEntityToEntity(CPhysical* entityAttachTo, CVector vecAttac
     if (!entityAttachTo)
         return;
 
-    CEntity* oldEntityAttachedTo = m_pAttachedTo;
     m_pAttachedTo = entityAttachTo;
     assert(m_pAttachedTo);
     m_pAttachedTo->RegisterReference(reinterpret_cast<CEntity**>(&m_pAttachedTo));
@@ -4916,7 +4915,7 @@ void CPhysical::AttachEntityToEntity(CPhysical* entityAttachTo, CVector vecAttac
     else
         m_vecAttachedEntityRotation = vecAttachRotation;
     m_qAttachedEntityRotation = CQuaternion(0.0f, 0.0f, 0.0f, 0.0f);
-    m_pEntityIgnoredCollision = oldEntityAttachedTo;
+    m_pEntityIgnoredCollision = m_pAttachedTo; // 0x54D601 `mov edx,[edi]` reads +0xFC AFTER the store at 0x54D58E: the NEW target (the port stored the old one); uncompiled
     if (physicalFlags.bDisableCollisionForce) {
         physicalFlags.bCollidable = false;
         PositionAttachedEntity();

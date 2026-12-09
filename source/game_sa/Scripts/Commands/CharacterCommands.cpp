@@ -1785,8 +1785,11 @@ auto WarpCharIntoCarAsPassenger(CPed& ped, CVehicle& veh, int32 psgrSeatIdx) {
  * 
  * @returns {Char} handle
  */
-auto GetCharInCarPassengerSeat(CVehicle& veh, uint32 psgrSeatIdx) -> CPed& {
-    return *veh.m_apPassengers[psgrSeatIdx];
+auto GetCharInCarPassengerSeat(CVehicle& veh, uint32 psgrSeatIdx) -> int32 {
+    // exe 0x489EDD-0x489EEB: handle = CPedPool::GetRef(*(CPed**)(veh + 0x464 + idx*4)) (0x4442d0), with no null test:
+    // an empty seat is turned into a handle the same way as a ped (pointer arithmetic on null), never a null reference deref
+    // and never the -1 that StoreArg(CPed*) would store. UNCOMPILED.
+    return GetPedPool()->GetRef(veh.m_apPassengers[psgrSeatIdx]);
 }
 
 bool HasPedSittingInCarTask(CPed& ped) {

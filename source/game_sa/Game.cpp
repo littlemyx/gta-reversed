@@ -739,6 +739,9 @@ void CGame::InitialiseWhenRestarting() {
     AudioEngine.SetEffectsMasterVolume(FrontEndMenuManager.m_nSfxVolume);
     AudioEngine.SetBassEnhanceOnOff(FrontEndMenuManager.m_bRadioEq);
     AudioEngine.SetRadioAutoRetuneOnOff(FrontEndMenuManager.m_bRadioAutoSelect);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog119Radio("CGame::InitialiseWhenRestarting->InitialiseRadioStationID", true, "menuStation,menuAutoSelect,fc", { (long long)FrontEndMenuManager.m_nRadioStation, (long long)FrontEndMenuManager.m_bRadioAutoSelect, (long long)CTimer::GetFrameCounter() }, true);
+#endif
     AudioEngine.InitialiseRadioStationID(FrontEndMenuManager.m_nRadioStation);
     D3DResourceSystem::SetUseD3DResourceBuffering(true);
 }

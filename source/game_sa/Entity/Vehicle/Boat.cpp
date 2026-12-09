@@ -5,6 +5,11 @@
 #else
 #define BUOY28(...)
 #endif
+#ifdef NOTSA_STATEHASH
+#define BOAT120(tag, names, ...) notsa::rr::BootLog120Boat(tag, this, names, { __VA_ARGS__ }) // BOOTLOG120 (log only)
+#else
+#define BOAT120(...)
+#endif
 
 #include "Boat.h"
 #include "CarCtrl.h"
@@ -702,8 +707,11 @@ void CBoat::ProcessControl() {
     auto bPostCollision = m_fDamageIntensity > 0.0F && m_vecLastCollisionImpactVelocity.z > 0.1F;
     const auto bHitWall = GetHasHitWall(); // 0x6F1EF9: read BEFORE CPhysical::ProcessControl (which rewrites the flag)
     BUOY28("bt.pre", "mvx,mvy,mvz,tsx,tsy,tsz,hitWall,postCol", m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, bHitWall ? 1.f : 0.f, bPostCollision ? 1.f : 0.f);
+    BOAT120("CBoat::ProcessControl.beforeCPhysical", "gas,steer,status,hitWall,postCol,dmgIntensity", m_GasPedal, m_fSteerAngle, (float)GetStatus(), bHitWall ? 1.f : 0.f, bPostCollision ? 1.f : 0.f, m_fDamageIntensity);
     CPhysical::ProcessControl();
+    BOAT120("CBoat::ProcessControl.afterCPhysical", "");
     ProcessBoatControl(m_BoatHandling, &m_PrevVolume, bHitWall, bPostCollision);
+    BOAT120("CBoat::ProcessControl.afterProcessBoatControl", "");
     BUOY28("bt.post", "posx,posy,posz,mvx,mvy,mvz,tsx,tsy,tsz,inWater,submerged", GetPosition().x, GetPosition().y, GetPosition().z, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, m_nBoatFlags.bBoatInWater ? 1.f : 0.f, physicalFlags.bSubmergedInWater ? 1.f : 0.f);
 
     if (m_nModelIndex == MODEL_SKIMMER) { // 0x6F1F5B: the cheat test is only reached for non-skimmers

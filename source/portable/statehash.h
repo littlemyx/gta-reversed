@@ -655,6 +655,12 @@ void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::i
 //! densities, the seed draws, rand before / after, result), ProcObjectMan_c::ProcessTriangleAdded ("po.pta.in" / "po.info" per surface info (count added, rand before / after) / "po.pta.out"). callers= on the in rows.
 //! BOOTLOG118 steering rows (log only, off by default). NOTSA_BOOTLOG_STEER=<file> (+ _REC, default 3872-3873): S rows of vehicle pool slot 24 (filtered in CarCtrl.cpp) in
 //! CCarCtrl::SteerAICarWithPhysicsFollowPath and FindAngleToWeaveThroughTraffic, every float in hex / decimal.
+//! BOOTLOG119 radio rows (log only, off by default). NOTSA_BOOTLOG_RADIO=<file> (+ _REC, default 7640-7660,10420-10440): R rows at every CAERadioTrackManager call with the manager fields
+//! (active / requested station, mode, init, autoselect, saved station / time) and the station-choice draws; Rb rows (always, no REC filter, from boot) = InitialiseRadioStationID / Reset / init choices.
+//! BOOTLOG120 boat rows: NOTSA_BOOTLOG_BOAT=<file> (+ _REC, default 13658-13660): T rows of vehicle pool slot 13 with turn / move speed in hex after each step of CVehicle::ProcessBoatControl.
+bool BootLog119On(bool always);
+void BootLog119Radio(const char* tag, bool always, const char* names, std::initializer_list<long long> v, bool callers = false);
+void BootLog120Boat(const char* tag, const CEntity* veh, const char* names = nullptr, std::initializer_list<float> v = {});
 bool BootLog117On();
 void BootLog117Row(const char* tag, const char* names, std::initializer_list<float> v, bool callers = false);
 bool BootLog118On();

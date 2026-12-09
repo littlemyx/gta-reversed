@@ -1445,6 +1445,9 @@ void CPed::SetRadioStation()
     if (m_pVehicle->m_pDriver == this) {
         const auto& mi = *(CPedModelInfo*)GetModelInfo();
         m_pVehicle->m_vehicleAudio.m_AuSettings.RadioStation = (CGeneral::GetRandomNumber() < RAND_MAX / 2) ? mi.m_nRadio1 : mi.m_nRadio2; // 0x5DFDC5: `cmp eax, 0x3FFF; jge radio2` - strictly less
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog119Radio("rand.station(CPed::SetRadioStation)", false, "chosen,radio1,radio2,vehSlot", { (long long)m_pVehicle->m_vehicleAudio.m_AuSettings.RadioStation, (long long)mi.m_nRadio1, (long long)mi.m_nRadio2, (long long)GetVehiclePool()->GetIndex(m_pVehicle) }, true);
+#endif
     }
 }
 

@@ -1,4 +1,15 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+// BOOTLOG119 (log only, pure reads): the manager fields + the extras (names must start with a comma)
+#define RFIELDS119 (long long)m_ActiveSettings.StationID, (long long)m_RequestedSettings.StationID, (long long)m_nMode, (long long)m_bInitialised, (long long)m_bRadioAutoSelect, (long long)m_nSavedRadioStationId, (long long)m_nSavedTimeMs, (long long)m_nStationsListed, (long long)m_nStationsListDown, (long long)m_iRadioStationMenuRequest, (long long)m_iRadioStationScriptRequest
+#define RNAMES119 "act,req,mode,init,auto,savedSt,savedMs,listed,listedDown,menuReq,scriptReq"
+#define RADIO119(tag, always) notsa::rr::BootLog119Radio(tag, always, RNAMES119, { RFIELDS119 }, true)
+#define RADIO119X(tag, always, names, ...) notsa::rr::BootLog119Radio(tag, always, RNAMES119 names, { RFIELDS119, __VA_ARGS__ }, true)
+#else
+#define RADIO119(...)
+#define RADIO119X(...)
+#endif
 
 #include "AERadioTrackManager.h"
 #include "RadioStreamsPC.h"
@@ -687,6 +698,7 @@ CAERadioTrackManager::CAERadioTrackManager(int32 hwClientHandle) :
 
     // [1st radio, off]
     m_RequestedSettings = m_ActiveSettings = tRadioSettings{CAEAudioUtility::GetRandomRadioStation()};
+    RADIO119X("rand.station(0x4E7DE7-ish init)", true, ",chosen", (long long)m_ActiveSettings.StationID);
 }
 
 // 0x5B9390
@@ -696,6 +708,7 @@ bool CAERadioTrackManager::Initialise(int32 channelId) {
     m_HwClientHandle = channelId;
     m_nMode          = eRadioTrackMode::RADIO_STOPPED;
     Reset();
+    RADIO119X("initialise", true, ",channel", (long long)channelId);
     field_368              = 0;
     m_nUserTrackPlayMode   = AEUserRadioTrackManager.GetUserTrackPlayMode();
     return true;
@@ -703,7 +716,9 @@ bool CAERadioTrackManager::Initialise(int32 channelId) {
 
 // 0x4E8330
 void CAERadioTrackManager::InitialiseRadioStationID(eRadioID id) {
+    RADIO119X("initRadioStationID.in", true, ",id", (long long)id);
     m_RequestedSettings.StationID = m_ActiveSettings.StationID = id;
+    RADIO119X("initRadioStationID.out", true, ",id", (long long)id);
 }
 
 // 0x4E7F80
@@ -724,6 +739,7 @@ void CAERadioTrackManager::Reset() {
     m_RequestedSettings = tRadioSettings{CAEAudioUtility::GetRandomRadioStation()};
     m_RequestedSettings.BassGain = bassGain;
     m_ActiveSettings    = m_RequestedSettings;
+    RADIO119X("rand.station(Reset)", true, ",chosen", (long long)m_ActiveSettings.StationID);
     m_nStationsListed = m_nStationsListDown = 0;
     m_nTimeRadioStationRetuned = m_nTimeToDisplayRadioName = m_nSavedTimeMs = 0; // 0x4E80EF..0x4E80F5: [0x50], [0x54], [0x58]
     m_prev = field_60 = 0;
@@ -737,6 +753,7 @@ void CAERadioTrackManager::Reset() {
     m_bPauseMode = m_bRetuneJustStarted = false;
     m_f80 = m_f84 = 0.0f;
     ResetStatistics();
+    RADIO119("reset.out", true);
 }
 
 // 0x4E8200
@@ -817,6 +834,7 @@ void CAERadioTrackManager::SetBassEnhanceOnOff(bool enable) {
 
 // 0x4E8290
 void CAERadioTrackManager::RetuneRadio(eRadioID id) {
+    RADIO119X("RetuneRadio.in", false, ",id,paused", (long long)id, (long long)CTimer::GetIsPaused());
     const auto retunedStation = [id] {
         if (id == RADIO_USER_TRACKS && !AEUserRadioTrackManager.m_nUserTracksCount) {
             return RADIO_OFF;
@@ -1072,6 +1090,7 @@ void CAERadioTrackManager::CheckForTrackConcatenation() {
 
 // 0x4EB660
 void CAERadioTrackManager::CheckForStationRetune() {
+    RADIO119("CheckForStationRetune.in", false);
     if (m_ActiveSettings.StationID == RADIO_EMERGENCY_AA) {
         return;
     }
@@ -1151,6 +1170,7 @@ void CAERadioTrackManager::CheckForStationRetune() {
         }
     }
 
+    RADIO119X("CheckForStationRetune.start", false, ",newStation", (long long)newStation);
     StartRadio((eRadioID)newStation, m_ActiveSettings.BassSetting, m_ActiveSettings.BassGain, false);
     m_nStationsListed = 0;
     m_nStationsListDown = 0;
@@ -1158,6 +1178,7 @@ void CAERadioTrackManager::CheckForStationRetune() {
 
 // 0x4EB890
 void CAERadioTrackManager::CheckForStationRetuneDuringPause() {
+    RADIO119("CheckForStationRetuneDuringPause.in", false);
     if (m_ActiveSettings.StationID == RADIO_EMERGENCY_AA && IsRadioOn() || m_iRadioStationMenuRequest <= RADIO_INVALID)
         return;
 
@@ -1268,6 +1289,7 @@ void CAERadioTrackManager::PlayRadioAnnouncement(uint32) {
 // 0x4EB550
 void CAERadioTrackManager::StartRadio(const tVehicleAudioSettings& settings) {
     // plugin::CallMethod<0x4EB550, CAERadioTrackManager*, tVehicleAudioSettings*>(this, settings);
+    RADIO119X("StartRadio(settings).in", false, ",vehRadioStation,radioType,replayMode,timeMs,days,hours", (long long)settings.RadioStation, (long long)settings.RadioType, (long long)CReplay::Mode, (long long)CTimer::GetTimeInMS(), (long long)CClock::GetGameClockDays(), (long long)CClock::GetGameClockHours());
 
     if (CReplay::Mode == MODE_PLAYBACK)
         return;
@@ -1309,6 +1331,7 @@ void CAERadioTrackManager::StartRadio(const tVehicleAudioSettings& settings) {
        return true;
     }();
 
+    RADIO119X("StartRadio(settings).decide", false, ",needsRetune", (long long)needsRetune);
     if (needsRetune) {
         AudioEngine.ReportFrontendAudioEvent(AE_FRONTEND_RADIO_RETUNE_START);
         StartRadio((eRadioID)m_nSavedRadioStationId, settings.BassSetting, settings.BassFactor, 0);
@@ -1319,6 +1342,7 @@ void CAERadioTrackManager::StartRadio(const tVehicleAudioSettings& settings) {
 
 // 0x4EB3C0
 void CAERadioTrackManager::StartRadio(eRadioID id, eBassSetting bassSetting, float bassGain, bool skipTrack) {
+    RADIO119X("StartRadio(id).in", false, ",id,skip,paused", (long long)id, (long long)skipTrack, (long long)CTimer::GetIsPaused());
     id = std::min(id, RADIO_OFF);
 
     if (CTimer::GetIsPaused()) {
@@ -1364,6 +1388,7 @@ void CAERadioTrackManager::StartRadio(eRadioID id, eBassSetting bassSetting, flo
 
 // 0x4EAC30
 bool CAERadioTrackManager::TrackRadioStation(eRadioID id, bool skipTrack) {
+    RADIO119X("TrackRadioStation.in", false, ",id,skip", (long long)id, (long long)skipTrack);
     auto& state = m_aRadioState[id];
     auto& req   = m_RequestedSettings;
     int8  trackCount = 0;
@@ -1631,6 +1656,7 @@ bool CAERadioTrackManager::QueueUpTracksForStation(eRadioID id, int8* iTrackCoun
 
 // 0x4E9820
 void CAERadioTrackManager::StopRadio(tVehicleAudioSettings* settings, bool duringPause) {
+    RADIO119X("StopRadio.in", false, ",hasSettings,duringPause,paused", (long long)(settings != nullptr), (long long)duringPause, (long long)CTimer::GetIsPaused());
     auto& as = m_ActiveSettings;
 
     if (m_nMode == eRadioTrackMode::RADIO_STARTING || m_nMode == eRadioTrackMode::RADIO_WAITING_TO_PLAY || m_nMode == eRadioTrackMode::RADIO_PLAYING) {
@@ -1748,6 +1774,7 @@ void CAERadioTrackManager::StopRadio(tVehicleAudioSettings* settings, bool durin
 
         if (as.StationID == RADIO_EMERGENCY_AA) {
             as.StationID = CAEAudioUtility::GetRandomRadioStation();
+            RADIO119X("rand.station(StopRadio emergency)", false, ",chosen", (long long)as.StationID);
         }
     } else if (duringPause) {
         m_nStationsListed = 0;
@@ -2196,6 +2223,7 @@ void CAERadioTrackManager::CheckForPause() {
 
 // 0x4EB9A0
 void CAERadioTrackManager::Service(int32 playTime) {
+    RADIO119X("Service.in", false, ",playTime", (long long)playTime);
     s_PrevServicePlayTime = m_ActiveSettings.PlayTime;
     m_ActiveSettings.PlayTime = playTime;
     m_ActiveSettings.TrackLengthMs = AEAudioHardware.GetTrackLengthMs();

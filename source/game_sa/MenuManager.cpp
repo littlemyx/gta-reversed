@@ -6,6 +6,9 @@
 */
 #include "StdInc.h"
 
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "MenuManager.h"
 #include "MenuManager_Internal.h"
 #include "MenuSystem.h"
@@ -391,6 +394,9 @@ void CMenuManager::DoSettingsBeforeStartingAGame() {
         AudioEngine.Reset();
 
     m_nRadioStation = CAEAudioUtility::GetRandomRadioStation();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog119Radio("rand.station(DoSettingsBeforeStartingAGame)", true, "chosen,fc", { (long long)m_nRadioStation, (long long)CTimer::GetFrameCounter() }, true);
+#endif
     m_bDontDrawFrontEnd = true;
     m_bStartGameLoading = true;
 

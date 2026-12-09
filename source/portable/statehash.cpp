@@ -4471,6 +4471,53 @@ void BootLog118Row(const char* tag, const CEntity* veh, const char* names, std::
     Misc117Row(h, 'S', t, names, v, callers);
 }
 
+// BOOTLOG119 radio / BOOTLOG120 boat (log only, off by default, pure reads). See statehash.h.
+static FILE* Radio119File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_RADIO", f, init); }
+bool BootLog119On(bool always) {
+    if (!Radio119File()) return false;
+    if (always) return true;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_RADIO_REC", "7640-7660,10420-10440");
+    return g_recording && Boot30In(ranges, LoadLogRecFrame());
+}
+void BootLog119Radio(const char* tag, bool always, const char* names, std::initializer_list<long long> v, bool callers) {
+    if (!BootLog119On(always)) return;
+    FILE* h = Radio119File();
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "R%s rec=%d fc=%u seq=%d rand=%llu lcg=%08x %s", always ? "b" : "", g_recording ? LoadLogRecFrame() : -1, fc, seq++, (unsigned long long)RandCount(), (unsigned)RngState(), tag);
+    const char* n = names;
+    for (const long long x : v) {
+        const char* e = n; while (*e && *e != ',') e++;
+        std::fprintf(h, " %.*s=%lld", (int)(e - n), n, x);
+        n = *e ? e + 1 : e;
+    }
+    if (callers) { char st[300]; Sh12Stack(st, sizeof st, 2); std::fprintf(h, " callers=%s", st); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+static FILE* Boat120File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_BOAT", f, init); }
+void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std::initializer_list<float> v) {
+    if (!Boat120File() || !g_recording) return;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_BOAT_REC", "13658-13660");
+    if (!Boot30In(ranges, LoadLogRecFrame())) return;
+    if (!veh || !veh->GetIsTypeVehicle()) return;
+    const int slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(veh)));
+    if (slot != 13) return;
+    const auto* ph = static_cast<const CPhysical*>(veh);
+    FILE* h = Boat120File();
+    static unsigned lastFc = ~0u; static int seq = 0; const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc) { lastFc = fc; seq = 0; }
+    std::fprintf(h, "T rec=%d fc=%u seq=%d rand=%llu %s", LoadLogRecFrame(), fc, seq++, (unsigned long long)RandCount(), tag);
+    const auto p3 = [&](const char* n, const CVector& c) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, std::bit_cast<uint32_t>(c.x), std::bit_cast<uint32_t>(c.y), std::bit_cast<uint32_t>(c.z), (double)c.x, (double)c.y, (double)c.z); };
+    p3("ts", ph->m_vecTurnSpeed); p3("mv", ph->m_vecMoveSpeed);
+    if (names) {
+        const char* n = names;
+        for (const float f : v) {
+            const char* e = n; while (*e && *e != ',') e++;
+            std::fprintf(h, " %.*s=%08x/%.9g", (int)(e - n), n, std::bit_cast<uint32_t>(f), (double)f);
+            n = *e ? e + 1 : e;
+        }
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG29 (log only, off by default). See statehash.h.
 static FILE* Col29File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_COL29", f, init); }
 static const CColPoint* s_col29LastCp = nullptr;

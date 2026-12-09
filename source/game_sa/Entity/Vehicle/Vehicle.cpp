@@ -11,6 +11,16 @@
 #else
 #define BUOY28(...)
 #endif
+// BOOTLOG120 (log only): Apply*Force wrappers of the boat code, log the force / point and the speeds AFTER the call (slot 13, see statehash.h)
+#ifdef NOTSA_STATEHASH
+#define BOAT120MF(txt, f) do { const CVector _bf = (f); CPhysical::ApplyMoveForce(_bf); notsa::rr::BootLog120Boat("ApplyMoveForce(" txt ")", this, "fx,fy,fz", { _bf.x, _bf.y, _bf.z }); } while (0)
+#define BOAT120TF(txt, f, p) do { const CVector _bf = (f); const CVector _bp = (p); CPhysical::ApplyTurnForce(_bf, _bp); notsa::rr::BootLog120Boat("ApplyTurnForce(" txt ")", this, "fx,fy,fz,px,py,pz", { _bf.x, _bf.y, _bf.z, _bp.x, _bp.y, _bp.z }); } while (0)
+#define BOAT120(tag, names, ...) notsa::rr::BootLog120Boat(tag, this, names, { __VA_ARGS__ })
+#else
+#define BOAT120MF(txt, f) CPhysical::ApplyMoveForce(f)
+#define BOAT120TF(txt, f, p) CPhysical::ApplyTurnForce(f, p)
+#define BOAT120(...)
+#endif
 #ifdef NOTSA_STATEHASH
 #define PHY31(tag) notsa::rr::Phy31Scope phy31Scope_{ tag, this } // BOOTLOG31 (log only)
 #define PHY31A(tag, names, ...) notsa::rr::Phy31Scope phy31Scope_{ tag, this, nullptr, names, { __VA_ARGS__ } }
@@ -2077,14 +2087,16 @@ void CVehicle::ApplyBoatWaterResistance(tBoatHandlingData* boatHandling, float f
     CVector vecTransformedMoveSpeed = GetMatrix().TransformVector(m_vecMoveSpeed);
     m_vecMoveSpeed = vecTransformedMoveSpeed;
 
+    BOAT120("waterRes.calc", "immersion,speedMult,moveDot,usedTs,smx,smy,smz,massMult,mass", fImmersionDepth, fSpeedMult, fMoveDotProduct, fUsedTimeStep, vecSpeedMult.x, vecSpeedMult.y, vecSpeedMult.z, fMassMult, m_fMass);
     auto vecDown = GetUp() * -1.0F;
     auto vecTurnForce = GetForward() * fMassMult;
-    ApplyTurnForce(vecTurnForce, vecDown);
+    BOAT120TF("vecTurnForce, vecDown", vecTurnForce, vecDown);
 
     if (!(m_vecMoveSpeed.z > 0.0F)) // 0x6D2907: `fcomp; test ah,0x41; jne` - <= 0 and NaN take the blended factor
         m_vecMoveSpeed.z *= ((1.0F - vecSpeedMult.z) * 0.5F + vecSpeedMult.z);
     else
         m_vecMoveSpeed.z *= vecSpeedMult.z;
+    BOAT120("waterRes.end", "");
 }
 
 // 0x6D2950
@@ -5163,6 +5175,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         return;
     }
 
+    BOAT120("ProcessBuoyancyBoat.out", "forcex,forcey,forcez,tpx,tpy,tpz,immersion,lastImm,mass,turnMass,hitWall,postCol", vecBuoyancyForce.x, vecBuoyancyForce.y, vecBuoyancyForce.z, vecBuoyancyTurnPoint.x, vecBuoyancyTurnPoint.y, vecBuoyancyTurnPoint.z, mod_Buoyancy.m_fEntityWaterImmersion, *fLastWaterImmersionDepth, m_fMass, m_fTurnMass, bCollidedWithWorld ? 1.f : 0.f, bPostCollision ? 1.f : 0.f);
     BUOY28("bc.in", "model,forcex,forcey,forcez,tpx,tpy,tpz,immersion,mvx,mvy,mvz,tsx,tsy,tsz,lastImm,hitWall,postCol", (float)m_nModelIndex, vecBuoyancyForce.x, vecBuoyancyForce.y, vecBuoyancyForce.z, vecBuoyancyTurnPoint.x, vecBuoyancyTurnPoint.y, vecBuoyancyTurnPoint.z, mod_Buoyancy.m_fEntityWaterImmersion, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, *fLastWaterImmersionDepth, bCollidedWithWorld ? 1.f : 0.f, bPostCollision ? 1.f : 0.f);
     bool bOnWater = false;
     // 0x6DBD84: `fcomp; test ah,5; jp` - >= and NaN; the product ts*mass*0.0008f stays unrounded on the x87 stack
@@ -5210,10 +5223,10 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         vecUsedBuoyancyForce *= 0.03F;
     }
     BUOY28("bc.mf0", "usedx,usedy,usedz,mvx,mvy,mvz,tsx,tsy,tsz,submerged", vecUsedBuoyancyForce.x, vecUsedBuoyancyForce.y, vecUsedBuoyancyForce.z, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z, physicalFlags.bSubmergedInWater ? 1.f : 0.f);
-    CPhysical::ApplyMoveForce(vecUsedBuoyancyForce);
+    BOAT120MF("vecUsedBuoyancyForce", vecUsedBuoyancyForce);
 
     if (bCollidedWithWorld) {
-        CPhysical::ApplyTurnForce(vecBuoyancyForce * 0.4F, vecBuoyancyTurnPoint);
+        BOAT120TF("vecBuoyancyForce * 0.4F, vecBuoyancyTurnPoint", vecBuoyancyForce * 0.4F, vecBuoyancyTurnPoint);
     }
     BUOY28("bc.mf1", "mvx,mvy,mvz,tsx,tsy,tsz", m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, m_vecTurnSpeed.x, m_vecTurnSpeed.y, m_vecTurnSpeed.z);
 
@@ -5231,10 +5244,10 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
 
             // exe 0x6DC0B4-0x6DC0D4: forward.z * turnMass * TIMESTEP (fmul [0xB7CB5C] at 0x6DC0C8) * -0.00017 * force.z; the port dropped the time step
             auto fTurnForceMult = GetForward().z * m_fTurnMass * CTimer::GetTimeStep() * -0.00017F * vecBuoyancyForce.z;
-            CPhysical::ApplyTurnForce(GetForward() * fTurnForceMult, GetUp());
+            BOAT120TF("GetForward() * fTurnForceMult, GetUp()", GetForward() * fTurnForceMult, GetUp());
 
             auto fMoveForceMult = DotProduct(m_vecMoveSpeed, GetForward()) / -2.0f * m_fMass;
-            CPhysical::ApplyMoveForce(GetForward() * fMoveForceMult);
+            BOAT120MF("GetForward() * fMoveForceMult", GetForward() * fMoveForceMult);
 
             if (m_f2ndSteerAngle == 0.0F) { // todo: missing checks for CTimer 0x6DC195 ?
                 m_f2ndSteerAngle = (float)((x87d)CTimer::GetTimeInMS() + 300.0); // 0x6DC1AA: fild + fadd 300 (one rounding to float)
@@ -5259,11 +5272,11 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         fMoveForce = std::min(fMoveForce, fMaxMoveForce);
 
         auto vecUsedMoveForce = GetUp() * fMoveForce;
-        CPhysical::ApplyMoveForce(vecUsedMoveForce);
+        BOAT120MF("vecUsedMoveForce", vecUsedMoveForce);
 
         auto vecOffset = GetForward() * boatHandling->m_fAqPlaneOffset;
         auto vecTurnPoint = vecBuoyancyTurnPoint - vecOffset;
-        CPhysical::ApplyTurnForce(vecUsedMoveForce, vecTurnPoint);
+        BOAT120TF("vecUsedMoveForce, vecTurnPoint", vecUsedMoveForce, vecTurnPoint);
     }
 
     CPad* pad = nullptr;
@@ -5345,17 +5358,17 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
 
                         if (vecSteerMoveForce.z < 0.0F) // 0x6DC8A0: `fcomp 0; jp` keeps z for >= 0 and NaN
                             vecSteerMoveForce.z = 0.0F;
-                        CPhysical::ApplyMoveForce(vecSteerMoveForce * CTimer::GetTimeStep());
+                        BOAT120MF("vecSteerMoveForce * CTimer::GetTimeStep()", vecSteerMoveForce * CTimer::GetTimeStep());
                     }
                     else {
-                        CPhysical::ApplyMoveForce(vecSteerMoveForce * CTimer::GetTimeStep());
+                        BOAT120MF("vecSteerMoveForce * CTimer::GetTimeStep()", vecSteerMoveForce * CTimer::GetTimeStep());
 
                         auto vecTurnForcePoint = vecTransformedThrustPoint - (GetUp() * boatHandling->m_fThrustAppZ);
-                        CPhysical::ApplyTurnForce(vecSteerMoveForce * CTimer::GetTimeStep(), vecTurnForcePoint);
+                        BOAT120TF("vecSteerMoveForce * CTimer::GetTimeStep(), vecTurnForcePoint", vecSteerMoveForce * CTimer::GetTimeStep(), vecTurnForcePoint);
 
                         auto fTractionSide = -DotProduct(vecSteerMoveForce, GetRight()) * m_pHandlingData->m_fTractionMultiplier;
                         auto vecTurnForceSide = GetRight() * fTractionSide * CTimer::GetTimeStep();
-                        CPhysical::ApplyTurnForce(vecTurnForceSide, GetUp());
+                        BOAT120TF("vecTurnForceSide, GetUp()", vecTurnForceSide, GetUp());
                     }
 
                     //This code does nothing
@@ -5391,13 +5404,13 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
                     vecTractionLossTransformed *= fThrustDepth; // 0x6DCA7C / 0x6DCAA9: two successive vector * float products
                     vecTractionLossTransformed *= CTimer::GetTimeStep();
 
-                    CPhysical::ApplyMoveForce(vecTractionLossTransformed);
-                    CPhysical::ApplyTurnForce(vecTractionLossTransformed, vecTransformedThrustPoint);
+                    BOAT120MF("vecTractionLossTransformed", vecTractionLossTransformed);
+                    BOAT120TF("vecTractionLossTransformed, vecTransformedThrustPoint", vecTractionLossTransformed, vecTransformedThrustPoint);
 
                     auto fUsedTimeStep = std::max(CTimer::GetTimeStep(), 0.01F);
                     const float fTurnScale = fUsedTimeStep / fTraction * fTractionLoss * fSteerAngleSin * -0.75F; // 0x6DCB33..0x6DCB4D: the scalar first, then right * scalar
                     auto vecTurn = GetRight() * fTurnScale;
-                    CPhysical::ApplyTurnForce(vecTurn, GetUp());
+                    BOAT120TF("vecTurn, GetUp()", vecTurn, GetUp());
                 }
             }
         }
@@ -5418,7 +5431,7 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         right.x -= right.y * 0.3F;
         right.y += x;
 
-        CPhysical::ApplyMoveForce(right * mult);
+        BOAT120MF("right * mult", right * mult);
     }
 
     if (GetStatus() == STATUS_PLAYER && pad->GetHandBrake()) {
@@ -5426,29 +5439,35 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
         if (fDirDotProd > 0.0F) {
             auto fMoveForceMult = fDirDotProd * m_pHandlingData->m_fSuspensionLowerLimit * CTimer::GetTimeStep() * fImmersionDepth * m_fMass * -0.1F;
             auto vecMoveForce = GetForward() * fMoveForceMult;
-            CPhysical::ApplyMoveForce(vecMoveForce);
+            BOAT120MF("vecMoveForce", vecMoveForce);
         }
     }
 
+    BOAT120("pre.waterResistance", "onWater,postCol,hitWall,immersion", bOnWater ? 1.f : 0.f, bPostCollision ? 1.f : 0.f, bCollidedWithWorld ? 1.f : 0.f, fImmersionDepth);
     if (bOnWater && !bPostCollision && !bCollidedWithWorld) {
         ApplyBoatWaterResistance(boatHandling, fImmersionDepth);
     }
+    BOAT120("post.waterResistance", "immersion", fImmersionDepth);
 
     // 0x6DCD63
     if ((m_nModelIndex != MODEL_SKIMMER || m_f2ndSteerAngle == 0.0F) && !bCollidedWithWorld) {
         auto vecTurnRes = Pow(boatHandling->m_vecTurnRes, CTimer::GetTimeStep());
+        BOAT120("turnRes.in", "resx,resy,resz,rawResx,rawResy,rawResz,ts", vecTurnRes.x, vecTurnRes.y, vecTurnRes.z, boatHandling->m_vecTurnRes.x, boatHandling->m_vecTurnRes.y, boatHandling->m_vecTurnRes.z, CTimer::GetTimeStep());
         m_vecTurnSpeed = GetMatrix().InverseTransformVector(m_vecTurnSpeed);
+        BOAT120("turnRes.local", "");
         m_vecTurnSpeed.y *= vecTurnRes.y;
         m_vecTurnSpeed.z *= vecTurnRes.z;
+        BOAT120("turnRes.localScaled", "");
 
         float fMult = vecTurnRes.x / (sq(m_vecTurnSpeed.x) * 1000.0F + 1.0F) * m_vecTurnSpeed.x - m_vecTurnSpeed.x;
         fMult *= m_fTurnMass;
         auto vecTurnForce = GetUp() * fMult;
 
         m_vecTurnSpeed = GetMatrix().TransformVector(m_vecTurnSpeed);
+        BOAT120("turnRes.world", "fMult", fMult);
         auto vecCentreOfMass = GetMatrix().TransformVector(m_vecCentreOfMass);
         auto vecTurnPoint = GetForward() + vecCentreOfMass;
-        CPhysical::ApplyTurnForce(vecTurnForce, vecTurnPoint);
+        BOAT120TF("vecTurnForce, vecTurnPoint", vecTurnForce, vecTurnPoint);
     }
 
     // Handle wave collision
@@ -5476,8 +5495,8 @@ void CVehicle::ProcessBoatControl(tBoatHandlingData* boatHandling, float* fLastW
             vecWaveMoveForce += vecMoveForce;
             vecWaveMoveForce *= m_fMass;
 
-            CPhysical::ApplyMoveForce(vecWaveMoveForce);
-            CPhysical::ApplyTurnForce(vecWaveMoveForce, vecBuoyancyTurnPoint);
+            BOAT120MF("vecWaveMoveForce", vecWaveMoveForce);
+            BOAT120TF("vecWaveMoveForce, vecBuoyancyTurnPoint", vecWaveMoveForce, vecBuoyancyTurnPoint);
         }
     }
 

@@ -630,6 +630,10 @@ struct RandIsolate { RandIsolate(); ~RandIsolate(); RandIsolate(const RandIsolat
 //! CStreaming::LoadAllRequestedModels (tag (prio) for bOnlyPriorityRequests) / LoadRequestedModels / LoadScene / LoadSceneCollision / FlushChannels / Update (stmem, streq, the caller chain);
 //! H row where the frame hash is taken (rr::OnFrame, the end of the simulation part of Idle); F row at the top of Idle (AdvanceClock).
 void BootLog99Ld(const char* tag);
+//! BOOTLOG99 peds (log only, off by default, pure reads). NOTSA_BOOTLOG_POP99=<file> (+ _REC=lo-hi[,lo-hi..] default 0-0): P rows for every ped through CWorld::Add (add),
+//! CWorld::Remove (remove) and CPed::operator delete (delete, the object is already destroyed: slot / model / pos are raw reads): slot, model, pos, ped type, created by,
+//! civilian / cop / gang counts of CPopulation, ped pool used, callers.
+void BootLog99Pop(const char* tag, const void* entity);
 struct Ld99Scope {
     explicit Ld99Scope(const char* fn);
     ~Ld99Scope();

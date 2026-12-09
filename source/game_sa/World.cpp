@@ -164,6 +164,9 @@ void CWorld::Initialise() {
 
 // 0x563220
 void CWorld::Add(CEntity* entity) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog99Pop("add", entity); // BOOTLOG99 (log only)
+#endif
     entity->UpdateRwMatrix();
     entity->UpdateRwFrame();
     entity->Add();
@@ -177,6 +180,9 @@ void CWorld::Add(CEntity* entity) {
 // Remove entity from the world
 // 0x563280
 void CWorld::Remove(CEntity* entity) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog99Pop("remove", entity); // BOOTLOG99 (log only)
+#endif
     entity->Remove();
     if (entity->GetIsTypePhysical()) {
         entity->AsPhysical()->RemoveFromMovingList();

@@ -420,6 +420,7 @@ void* CPed::operator new(size_t size, int32 poolRef) {
 void CPed::operator delete(void* data) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogPoolDel('P', data);
+    notsa::rr::BootLog99Pop("delete", data); // BOOTLOG99 (log only)
 #endif
     GetPedPool()->Delete((CPed*)data);
 }
@@ -428,6 +429,7 @@ void CPed::operator delete(void* data) {
 void CPed::operator delete(void* data, int poolRef) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogPoolDel('P', data);
+    notsa::rr::BootLog99Pop("delete", data); // BOOTLOG99 (log only)
 #endif
     GetPedPool()->Delete((CPed*)data);
 }

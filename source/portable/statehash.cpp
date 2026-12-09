@@ -4798,6 +4798,20 @@ Ld99Scope::Ld99Scope(const char* fn) : m_fn(fn), m_on(Ld99On()) {
     if (!m_on) return;
     char tag[64]; std::snprintf(tag, sizeof tag, "%s.in", fn); BootLog99Ld(tag);
 }
+void BootLog99Pop(const char* tag, const void* entity) {
+    static FILE* f = nullptr; static bool init = false; static std::vector<std::pair<int, int>> ranges; static bool rinit = false;
+    if (!entity || !Boot8File("NOTSA_BOOTLOG_POP99", f, init) || !g_recording || !Boot34In("NOTSA_BOOTLOG_POP99_REC", "0-0", ranges, rinit)) return;
+    const bool del = !std::strcmp(tag, "delete");
+    const auto* e = static_cast<const CEntity*>(entity);
+    if (!del && !e->GetIsTypePed()) return;
+    const auto* p = static_cast<const CPed*>(entity);
+    const CVector pos = e->GetPosition(); // non-virtual reads only: the delete row sees a destroyed object
+    std::fprintf(f, "P rec=%d fc=%u rc=%llu %s slot=%d model=%d pos=%.3f,%.3f,%.3f pedType=%d createdBy=%d civ=%u gang=%u total=%u mission=%u pass=%u pedUsed=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(),
+        (unsigned long long)RandCount(), tag, (int)GetPedPool()->GetIndex(const_cast<CPed*>(p)), (int)e->m_nModelIndex, pos.x, pos.y, pos.z, (int)p->m_nPedType, (int)p->GetCreatedBy(),
+        (unsigned)CPopulation::ms_nTotalCivPeds, (unsigned)CPopulation::ms_nTotalGangPeds, (unsigned)CPopulation::ms_nTotalPeds, (unsigned)CPopulation::ms_nTotalMissionPeds, (unsigned)CPopulation::ms_nTotalCarPassengerPeds,
+        (int)GetPedPool()->GetNoOfUsedSpaces());
+    char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
+}
 Ld99Scope::~Ld99Scope() {
     if (!m_on) return;
     char tag[64]; std::snprintf(tag, sizeof tag, "%s.out", m_fn); BootLog99Ld(tag);

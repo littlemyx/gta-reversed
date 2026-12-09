@@ -815,8 +815,8 @@ bool CBmx::ProcessAI(uint32& extraHandlingFlags) {
         } else {
             driver->HandleSprintEnergy(false, [&] { const float v = 1.0f - (float)pad->GetAccelerate() * ExeRecip(255.0f) * 0.5f; return 0.5f > v ? 0.5f : v; }()); // 0x859A3C - 1/255; exe 0x6C18E7 call 0x420800 max(0.5, v) = `0.5 > v ? 0.5 : v` (NaN keeps v)
 
-            if (driver->GetButtonSprintResults(SPRINT_BMX) <= 0.0f) {
-                if (driver->GetPlayerData()->m_fTimeCanRun >= 0.0f) {
+            if (!(driver->GetButtonSprintResults(SPRINT_BMX) > 0.0f)) { // exe 0x6C1905-0x6C1910: fcomp 0 / test ah,0x41 / jne = `<= 0` or NaN
+                if (!(driver->GetPlayerData()->m_fTimeCanRun < 0.0f)) { // exe 0x6C195B-0x6C1966: fcomp 0 / test ah,5 / jp = `>= 0` or NaN
                     m_fControlPedaling = 0.0f;
                 } else if (pad->GetAccelerateJustDown()) {
                     m_fControlPedaling = std::bit_cast<float>(0x409ccccdu); // ~4.9

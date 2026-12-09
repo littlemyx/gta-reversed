@@ -553,7 +553,7 @@ void CBmx::PreRender() {
                 speed,
                 &colPt,
                 &pos,
-                m_RideAnimData.LeanAngle <= 0.0f ? 1.0f : -1.0f,
+                !(m_RideAnimData.LeanAngle > 0.0f) ? 1.0f : -1.0f, // exe 0x6C0AA7-0x6C0ABC: -1.0 stays only when `fcomp 0; test ah, 0x41; je` (ordered and > 0), a NaN lean takes +1.0
                 wheel,
                 static_cast<uint32>(m_aWheelSkidmarkType[wheel]),
                 &m_bWheelBloody[wheel],

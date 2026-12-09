@@ -376,7 +376,7 @@ void CPhysical::ProcessCollision() {
             CCollisionData* colData = GetColModel()->m_pColData;
             int32 collisionIndex = 0;
             while (true) {
-                int32 colLinesCount = colData->m_nNumLines;
+                int32 colLinesCount = (int8)colData->m_nNumLines; // exe 0x54E0E2: movsx ecx, byte [colData+6] (signed)
                 if (colData->bUsesDisks)
                     colLinesCount = 0;
                 if (collisionIndex >= colLinesCount) {

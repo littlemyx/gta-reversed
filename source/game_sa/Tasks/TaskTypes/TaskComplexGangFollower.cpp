@@ -133,6 +133,12 @@ bool CTaskComplexGangFollower::MakeAbortable(CPed* ped, eAbortPriority priority,
 
 // 0x665E00
 CTask* CTaskComplexGangFollower::CreateNextSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::Gf71Want(ped)) { // BOOTLOG71 N row (log only): the inputs of the branch choice (the next T row shows the new sub task)
+        notsa::rr::BootLog71(ped, "N", "task=%p sub=%d leader=%d leaderMove=%d staticCounter=%d signal=%d useSeek=%d", (const void*)this, m_pSubTask ? (int)m_pSubTask->GetTaskType() : -1,
+            m_Leader ? notsa::rr::Ch69Slot(m_Leader) : -1, m_Leader ? (int)m_Leader->m_nMoveState : -1, (int)ped->GetIntelligence()->m_AnotherStaticCounter, (int)m_bSignalAtLeader, (int)m_bUseSeekEntity);
+    }
+#endif
     if (!m_Leader) {
         ped->bMoveAnimSpeedHasBeenSetByTask = false;
         return nullptr;

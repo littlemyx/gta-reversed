@@ -2,6 +2,9 @@
 
 #include "TaskSimpleStandStill.h"
 #include "TaskSimpleDuck.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskSimpleStandStill::InjectHooks() {
     RH_ScopedVirtualClass(CTaskSimpleStandStill, 0x86DD2C, 9);
@@ -32,6 +35,17 @@ bool CTaskSimpleStandStill::MakeAbortable(CPed* ped, eAbortPriority priority, co
 
 // 0x62F370
 bool CTaskSimpleStandStill::ProcessPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    struct Row71 { // BOOTLOG71 S< / S> rows (log only): the timer at entry and at return
+        const CTaskSimpleStandStill* t; const CPed* p; bool on;
+        void Row(const char* tag) const {
+            notsa::rr::BootLog71(p, tag, "task=%p t=%d start=%u int=%d on=%d stop=%d el=%d looped=%d idleStance=%d", (const void*)t, t->m_nTime, t->m_timer.m_nStartTime, t->m_timer.m_nInterval,
+                (int)t->m_timer.m_bStarted, (int)t->m_timer.m_bStopped, (int)(CTimer::GetTimeInMS() - t->m_timer.m_nStartTime), (int)t->m_bLooped, (int)t->m_bUseAnimIdleStance);
+        }
+        ~Row71() { if (on) Row("S>"); }
+    } row71{ this, ped, notsa::rr::Gf71Want(ped) };
+    if (row71.on) row71.Row("S<");
+#endif
     if (!m_timer.m_bStarted && m_timer.Start(m_nTime)) {
         if (!ped->bInVehicle) {
             ped->SetMoveState(PEDMOVE_STILL);

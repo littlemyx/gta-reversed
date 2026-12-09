@@ -272,6 +272,9 @@ FILE* Fxf73File(const char* name);
 // CTaskComplexGangFollower::ControlSubTask (G entry: sub task type, leader; V before the IsVisible test: rwObject, m_bIsVisible, GetIsOnScreen, g_ikChainMan.IsLooking) and
 // CTaskComplexBeInGroup (B ControlSubTask / CreateFirstSubTask / CreateNextSubTask entry with the sub task; M MonitorMainGroupTask entry: the group main task, stored main task / id;
 // N when it clones a new main task). Each row: tag rec fc timeInMS rc slot model, then the fields.
+// Also: T row per wanted ped at the start of every OnFrame (primary task chain outer>inner with the CTaskSimpleStandStill timer in [], secondary slot:type, move state),
+// S< / S> CTaskSimpleStandStill::ProcessPed entry / return (m_nTime, timer start / interval / started / stopped / elapsed, looped, idle stance), N CTaskComplexGangFollower::
+// CreateNextSubTask entry (sub task, leader slot / move state, m_AnotherStaticCounter, m_bSignalAtLeader, m_bUseSeekEntity).
 bool Gf71Want(const CPed* ped);
 void BootLog71(const CPed* ped, const char* tag, const char* fmt, ...);
 // BOOTLOG77 (log only, off by default): NOTSA_BOOTLOG_IK77=<file> (+_REC=lo-hi[,..], default 0-0; _SLOT=ped pool index, default 9, -1 = every ped) = rows of IKChain_c::Update /
@@ -304,8 +307,10 @@ void BootLog79Frame();
 int Mr79IdOf(const void* modelInfo); // the wanted model id of this CBaseModelInfo, else -1
 void BootLog79(int modelId, const char* tag, const char* fmt, ...);
 bool Mr79Rlu();
+// BOOTLOG79 _WORLD=1: W row per building / dummy / object of a wanted model at the start of each _REC frame (pool slot, position, IPL slot:name:loaded:requested:interior,
+// area, in current area, visible, big building, dontStream, rw object, scan code current, lod model, lod children, load state).
 // BOOTLOG79 also: E row per CRenderer::ScanSectorList (site=sector) / ScanBigBuildingList (site=big) visit of an entity of a wanted model, after the switch on the visibility
-// result: sector, entity, vis (0 invisible 1 visible 2 streamme 3 culled), distance, bRequestModel, load state before / after, GetIsVisible, GetIsOnScreen, IsEntityOccluded,
+// result: sector, entity, vis (0 invisible 1 visible 2 culled 3 streamme), distance, bRequestModel, load state before / after, GetIsVisible, GetIsOnScreen, IsEntityOccluded,
 // rw object, lod (model, num lod children, children rendered), own num lod children, model info draw distance, TheCamera.m_fLODDistMultiplier, model info alpha (callers).
 void BootLog79Vis(CEntity* entity, const char* site, int sectorX, int sectorY, int vis, float distance, bool requestModel, int stateBefore);
 // BOOTLOG79 also: C CEntity::CreateRwObject (after the instance exists), D DeleteRwObject (entry), N end of CObject(CDummyObject*) (dummy had an RwObject, dummy / object heading).

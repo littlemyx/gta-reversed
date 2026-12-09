@@ -69,6 +69,9 @@
 #include "MenuManager.h"
 #include "AnimBlendAssociation.h"
 #include "Animation/AnimBlendFrameData.h" // BOOTLOG96
+#include "IplStore.h" // BOOTLOG79 W rows
+#include "IplDef.h"
+#include "Tasks/TaskTypes/TaskSimpleStandStill.h" // BOOTLOG71 T rows
 #include "Plugins/RpAnimBlendPlugin/RpAnimBlend.h"
 
 // RR: every C++ `new` returns zeroed memory too (the default operator delete is free()). Only the two plain forms are replaced; aligned / nothrow forms keep the library versions.
@@ -3305,6 +3308,32 @@ void BootLog71(const CPed* p, const char* tag, const char* fmt, ...) {
     va_list ap; va_start(ap, fmt); std::vfprintf(f, fmt, ap); va_end(ap);
     std::fputc('\n', f); std::fflush(f);
 }
+// BOOTLOG71 T rows: the task chains of the wanted peds at the start of every OnFrame
+static void Gf71Chain(char* out, size_t n, CTask* t) {
+    size_t k = std::strlen(out);
+    for (; t && k + 80 < n; t = t->GetSubTask()) {
+        const int type = (int)t->GetTaskType();
+        k += std::snprintf(out + k, n - k, "%s%d", k ? ">" : "", type);
+        if (type == TASK_SIMPLE_STAND_STILL) {
+            const auto* s = static_cast<const CTaskSimpleStandStill*>(t);
+            k += std::snprintf(out + k, n - k, "[t=%d start=%u int=%d on=%d stop=%d el=%d]", s->m_nTime, s->m_timer.m_nStartTime, s->m_timer.m_nInterval, (int)s->m_timer.m_bStarted, (int)s->m_timer.m_bStopped,
+                (int)(CTimer::GetTimeInMS() - s->m_timer.m_nStartTime));
+        }
+    }
+}
+static void BootLog71Frame() {
+    if (!g_recording || !Gf71File()) return;
+    auto pool = GetPedPool();
+    for (int32 i = 0; i < (int32)pool->GetSize(); i++) {
+        CPed* p = pool->GetAt(i);
+        if (!p || !Gf71Want(p)) continue;
+        char prim[512] = "", sec[256] = "";
+        auto& tm = p->GetTaskManager();
+        Gf71Chain(prim, sizeof prim, tm.GetActiveTask());
+        for (int s = 0; s < TASK_SECONDARY_MAX; s++) if (CTask* t = tm.GetTaskSecondary((eSecondaryTask)s)) { size_t k = std::strlen(sec); std::snprintf(sec + k, sizeof sec - k, "%s%d:%d", k ? "," : "", s, (int)t->GetTaskType()); }
+        BootLog71(p, "T", "primary=%s secondary=%s moveState=%d", prim[0] ? prim : "-", sec[0] ? sec : "-", (int)p->m_nMoveState);
+    }
+}
 // BOOTLOG77 (log only, off by default). See statehash.h.
 static FILE* Ik77File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IK77", f, init); }
 bool Ik77Want(const CPed* p) {
@@ -3337,7 +3366,29 @@ static bool Mr79On() {
 bool Mr79Any() { return Mr79On(); }
 bool Mr79NAll() { static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_NALL"); return e && *e == '1'; }(); return on && Mr79On(); }
 bool Mr79MxAll() { static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_MXALL"); return e && *e == '1'; }(); return on && Mr79On(); }
+static void BootLog79World() { // _WORLD=1: W rows = every building / dummy / object of a wanted model at the start of each _REC frame
+    static const bool on = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MR79_WORLD"); return e && *e == '1'; }();
+    if (!on || !Mr79On()) return;
+    FILE* f = Mr79File(); if (!f) return;
+    const auto row = [&](const char* kind, int slot, CEntity* e) {
+        bool want = false; for (const int m : Mr79Models()) if (m == (int)e->m_nModelIndex) { want = true; break; }
+        if (!want) return;
+        const auto& p = e->GetPosition();
+        const int ipl = (int)e->m_IplIndex;
+        const IplDef* def = ipl > 0 ? CIplStore::GetInSlot(ipl) : nullptr;
+        CEntity* lod = e->GetLod();
+        std::fprintf(f, "W rec=%d fc=%u model=%d kind=%s slot=%d ent=%p pos=%.3f,%.3f,%.3f ipl=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)e->m_nModelIndex, kind, slot, (const void*)e, p.x, p.y, p.z, ipl);
+        if (def) std::fprintf(f, ":%s:loaded=%d:req=%d:interior=%d", def->name, (int)def->loaded, (int)def->loadRequested, (int)def->isInterior);
+        std::fprintf(f, " area=%d inArea=%d visible=%d big=%d dontStream=%d rw=%d scanCur=%d lod=%d lodChildren=%d state=%d\n", (int)e->GetAreaCode(), e->IsInCurrentArea() ? 1 : 0, e->GetIsVisible() ? 1 : 0,
+            (int)e->m_bIsBIGBuilding, (int)e->m_bDontStream, e->GetRwObject() ? 1 : 0, e->IsScanCodeCurrent() ? 1 : 0, lod ? (int)lod->m_nModelIndex : -1, (int)e->GetNumLodChildren(), (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState);
+    };
+    { auto pool = GetBuildingPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) row("bld", i, e); }
+    { auto pool = GetDummyPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) row("dum", i, e); }
+    { auto pool = GetObjectPool(); for (int32 i = 0; i < (int32)pool->GetSize(); i++) if (auto e = pool->GetAt(i)) row("obj", i, e); }
+    std::fflush(f);
+}
 void BootLog79Frame() {
+    BootLog79World();
     if (!Mr79MxAll()) return;
     BootLog79(-1, "MS", "free=%d list1=%d list2=%d", gMatrixList.GetNumFree(), gMatrixList.GetNumUsed1(), gMatrixList.GetNumUsed2());
 }
@@ -4551,6 +4602,7 @@ static void BootLog93Frame() {
 void OnFrame() {
     BootLog93Frame(); // BOOTLOG93
     BootLog97Frame(); // BOOTLOG97
+    BootLog71Frame(); // BOOTLOG71 T rows
     BootLog79Frame(); // BOOTLOG79 MS row
     BootLogRow('F'); // SH5 NOTSA_SH_BOOTLOG
     BootLogFrame(); // BOOTLOG camera row of the boot frames

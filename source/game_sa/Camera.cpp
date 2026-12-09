@@ -4459,6 +4459,7 @@ void CCamera::CamControl() {
                 }
 
                 const float zoomStep = CTimer::GetTimeStep() * 0.12f;
+                [[maybe_unused]] const float czBefore = m_fCarZoomSmoothed; // BOOTLOG26 (log only, pure read)
                 if (m_bUseScriptZoomValueCar == true) {
                     StepTowards(m_fCarZoomSmoothed, m_fCarZoomValueScript, zoomStep);
                 } else if (m_bFailedCullZoneTestPreviously) {
@@ -4470,6 +4471,8 @@ void CCamera::CamControl() {
                         m_fCarZoomSmoothed = m_fCarZoomBase;
                     }
                 }
+                CAM26("zoom.step", "carZoom,czBefore,czAfter,czBase,czTotal,zoomStep,useScript,failCull,arrPos,vehModel,who,mode", (float)carZoom, czBefore, m_fCarZoomSmoothed, m_fCarZoomBase, m_fCarZoomTotal, zoomStep, // BOOTLOG26 (log only, pure reads)
+                    m_bUseScriptZoomValueCar ? 1.f : 0.f, m_bFailedCullZoneTestPreviously ? 1.f : 0.f, (float)arrPos, (float)veh->m_nModelIndex, (float)m_nWhoIsInControlOfTheCamera, (float)GetActiveCam().m_nMode);
 
                 auto& cam = GetActiveCam();
                 WellBufferMe(zoomOffsetCar, cam.m_fCloseInCarHeightOffset, cam.m_fCloseInCarHeightOffsetSpeed, 0.1f, 0.25f, false);
@@ -4812,6 +4815,7 @@ void CCamera::CamControl() {
         CopyFixedModeDataToActiveCam(false);
         m_bRestoreByJumpCut = false;
         GetActiveCam().m_bResetStatics = true;
+        CAM26("zoom.set.jumpcut", "czBefore,czBase,newMode", m_fCarZoomSmoothed, m_fCarZoomBase, (float)m_nModeToGoTo); // BOOTLOG26 (log only, pure reads)
         m_fCarZoomSmoothed = m_fCarZoomBase;
         m_fPedZoomSmoothed = m_fPedZoomBase;
         m_bTransitionState    = false;
@@ -5131,6 +5135,7 @@ void CCamera::CamControl() {
                 GetActiveCam().m_nMode = gNewCamMode;
                 m_bJust_Switched       = true;
                 CopyFixedModeDataToActiveCam(m_bLookingAtVector);
+                CAM26("zoom.set.switch", "czBefore,czBase,newMode", m_fCarZoomSmoothed, m_fCarZoomBase, (float)gNewCamMode); // BOOTLOG26 (log only, pure reads)
                 m_fCarZoomSmoothed    = m_fCarZoomBase;
                 m_fPedZoomSmoothed    = m_fPedZoomBase;
                 m_bTransitionState    = false;
@@ -5228,6 +5233,7 @@ void CCamera::CamControl() {
             GetActiveCam().m_bResetStatics = true;
             CopyFixedModeDataToActiveCam(m_bLookingAtVector);
             m_bJust_Switched   = true;
+            CAM26("zoom.set.restore", "czBefore,czBase,newMode", m_fCarZoomSmoothed, m_fCarZoomBase, (float)GetActiveCam().m_nMode); // BOOTLOG26 (log only, pure reads)
             m_fCarZoomSmoothed = m_fCarZoomBase;
             m_fPedZoomSmoothed = m_fPedZoomBase;
         }
@@ -5271,6 +5277,10 @@ void CCamera::CamControl() {
         }
     }
 
+    CAM26("zoom.end", "carZoom,czs,czBase,czTotal,czScript,useScript,failCull,inGarage,tgtType,tgtModel,who,activeMode,lookPlayer,lookVec", // BOOTLOG26 (log only, pure reads)
+        (float)m_nCarZoom, m_fCarZoomSmoothed, m_fCarZoomBase, m_fCarZoomTotal, m_fCarZoomValueScript, m_bUseScriptZoomValueCar ? 1.f : 0.f, m_bFailedCullZoneTestPreviously ? 1.f : 0.f, m_bPlayerIsInGarage ? 1.f : 0.f,
+        (float)(m_pTargetEntity ? (int)m_pTargetEntity->GetType() : -1), (float)(m_pTargetEntity ? m_pTargetEntity->m_nModelIndex : -1), (float)m_nWhoIsInControlOfTheCamera, (float)GetActiveCam().m_nMode,
+        m_bLookingAtPlayer ? 1.f : 0.f, m_bLookingAtVector ? 1.f : 0.f);
     CAM26("ctl.end", "activeIdx,initMode,finalMode,newMode,modeToGoTo,who,inGarage,garageSet,fixx,fixy,fixz,entModel,justSw", (float)m_nActiveCam, (float)initialMode, (float)GetActiveCam().m_nMode, (float)gNewCamMode, (float)m_nModeToGoTo, (float)m_nWhoIsInControlOfTheCamera, m_bPlayerIsInGarage ? 1.f : 0.f, m_bGarageFixedCamPositionSet ? 1.f : 0.f, m_vecFixedModeSource.x, m_vecFixedModeSource.y, m_vecFixedModeSource.z, (float)(m_pTargetEntity ? m_pTargetEntity->m_nModelIndex : -1), m_bJust_Switched ? 1.f : 0.f);
     // Play the "cam mode changed" sound
     const auto finalMode = GetActiveCam().m_nMode;

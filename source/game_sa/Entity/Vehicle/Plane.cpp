@@ -1452,6 +1452,9 @@ void CPlane::ProcessControlInputs(uint8 playerNum) {
         m_fSteeringUpDown    = ((float)pad->GetSteeringUpDown()    * (1.0f / 128.0f) - m_fSteeringUpDown)    * CTimer::GetTimeStep() * 0.2f + m_fSteeringUpDown;
     };
 
+    // 0x6CB0C7-0x6CB170 / 0x6CB1BD-0x6CB25A: the exe clamp is `!(v > -1) ? -1 : (v >= 1 ? 1 : v)` (fcomp -1 / test ah,0x41 / jne), so a NaN becomes -1.0; std::clamp keeps the NaN
+    const auto ClampUnit = [](float v) { return !(v > -1.0f) ? -1.0f : (v < 1.0f ? v : 1.0f); };
+
     //> 0x6CAE01 - Steering (Pitch/Yaw)
     if (!CCamera::m_bUseMouse3rdPerson || !m_bEnableMouseFlying) {
         UpdateSteeringFromPad();
@@ -1490,8 +1493,8 @@ void CPlane::ProcessControlInputs(uint8 playerNum) {
     }
 
 clampSteering:
-    m_fSteeringLeftRight = std::clamp(m_fSteeringLeftRight, -1.0f, 1.0f);
-    m_fSteeringUpDown    = std::clamp(m_fSteeringUpDown, -1.0f, 1.0f);
+    m_fSteeringLeftRight = ClampUnit(m_fSteeringLeftRight);
+    m_fSteeringUpDown    = ClampUnit(m_fSteeringUpDown);
 
     //> 0x6CB176 - Roll
     float rollChange;
@@ -1505,7 +1508,7 @@ clampSteering:
             rollChange = (lookRight - m_fLeftRightSkid) * CTimer::GetTimeStep();
         }
     }
-    m_fLeftRightSkid = std::clamp(rollChange * 0.2f + m_fLeftRightSkid, -1.0f, 1.0f);
+    m_fLeftRightSkid = ClampUnit(rollChange * 0.2f + m_fLeftRightSkid);
 
     //> 0x6CB260 - Steer angle
     const float speedFactor = std::max(1.0f - forwardSpeed, 0.1f);
@@ -1543,12 +1546,12 @@ clampSteering:
     } else {
         if (m_fLandingGearStatus < 0.0f) { // Extending
             m_fLandingGearStatus = CTimer::GetTimeStep() * 0.02f + m_fLandingGearStatus;
-            if (m_fLandingGearStatus >= 0.0f) {
+            if (!(m_fLandingGearStatus < 0.0f)) { // 0x6CB455: fst / fcomp 0 / test ah,1 / jne skips only an ordered < 0
                 SetGearDown(); // This was inlined
             }
         } else if (m_fLandingGearStatus > 0.0f && m_fLandingGearStatus < 1.0f) { // Retracting
             m_fLandingGearStatus = CTimer::GetTimeStep() * 0.02f + m_fLandingGearStatus;
-            if (m_fLandingGearStatus >= 1.0f) {
+            if (!(m_fLandingGearStatus < 1.0f)) { // 0x6CB4E7: test ah,1 / jne skips only an ordered < 1
                 SetGearUp();
             }
         }

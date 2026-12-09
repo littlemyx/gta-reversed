@@ -1298,11 +1298,12 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEventDraggedOutCar* e, CTask* 
             return new CTaskComplexSmartFleeEntity{ e->m_CarJacker, false, fSafeDistance, 1'000'000, 1'000, NOTSA_GLOBAL_EXPR(0xC18CF0, (float), notsa::shared::EntityPosChangeThreshold) };
         }
 
-        const auto CreateFinalSeq = [&](CTask* response) -> CTask* {
-            const auto leaveCarTask = e->m_Vehicle->IsDriver(m_Ped) || e->m_Vehicle->m_apPassengers[0] == m_Ped // 0x4BCCF2
-                ? new CTaskComplexLeaveCar{ e->m_Vehicle, 0, 0, false, true }
-                : nullptr;
+        // 0x4BCCF2..0x4BCD49: the leave-car task is allocated BEFORE any response task (task pool slot order), the final sequence wrapping is at 0x4BD636
+        const auto leaveCarTask = e->m_Vehicle->IsDriver(m_Ped) || e->m_Vehicle->m_apPassengers[0] == m_Ped
+            ? new CTaskComplexLeaveCar{ e->m_Vehicle, 0, 0, false, true }
+            : nullptr;
 
+        const auto CreateFinalSeq = [&](CTask* response) -> CTask* {
             if (!leaveCarTask) { // 0x4BD636
                 return response; // `response` might be null, that's fine
             }
@@ -1379,7 +1380,21 @@ void CEventHandler::ComputeDraggedOutCarResponse(CEventDraggedOutCar* e, CTask* 
             return CreateFinalSeq(new CTaskComplexDestroyCar{e->m_Vehicle});
         }
         case TASK_COMPLEX_KILL_PED_ON_FOOT: { // 0x4BD1B4
-            assert(e->m_CarJacker); // 0x4BD44D..: the exe dereferences a null jacker's matrix here (reads address 0x14)
+            if (!e->m_CarJacker) { // 0x4BD1B2 -> 0x4BD44D: sequence [heading+fist | pause], no kill task, no Say, then steal back (drag-out of a null jacker for a passenger)
+                const auto s = new CTaskComplexSequence{};
+                if (CGeneral::RandomLowBits1024AtMost512()) { // 0x4BD482: pause branch
+                    s->AddTask(new CTaskSimplePause{CGeneral::GetRandomNumberInRange(500, 1'500)});
+                } else {
+                    assert(false); // 0x4BD497..0x4BD4B3: the exe reads the null jacker's matrix here (address 0x14), i.e. crashes
+                }
+                if (e->m_IsDriverSeat) {
+                    s->AddTask(new CTaskComplexStealCar{e->m_Vehicle});
+                } else {
+                    s->AddTask(new CTaskComplexDragPedFromCar{nullptr}); // 0x4BD5CB
+                    s->AddTask(new CTaskComplexEnterCarAsPassenger{e->m_Vehicle});
+                }
+                return CreateFinalSeq(s);
+            }
             if (IsKillTaskAppropriate(m_Ped, e->m_CarJacker, *e)) { // 0x4BD230: heading/pause, KillPedOnFoot, Say, then steal back (no drag-out)
                 return CreateStealCarBackSeq(false, true);
             }

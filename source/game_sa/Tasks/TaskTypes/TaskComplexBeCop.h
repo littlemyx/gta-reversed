@@ -12,6 +12,9 @@ public:
     };
 
     eTaskType GetTaskType() const override { return Type; }
-    CTask* Clone() const override { return new CTaskComplexBeCop(m_nMoveState, m_nDir, m_pGoToPointAndStandStillTask ? m_pGoToPointAndStandStillTask->Clone() : nullptr); } // 0x499461: the exe clones the go-to task only when there is one
+    CTask* Clone() const override { // 0x499459-0x49946A: the go-to task is cloned (only when there is one) BEFORE the task itself is allocated (push 0x50 / CTaskPool::New), so the pool slots are taken in that order; `new T(args)` allocates first
+        const auto goToClone = m_pGoToPointAndStandStillTask ? m_pGoToPointAndStandStillTask->Clone() : nullptr;
+        return new CTaskComplexBeCop(m_nMoveState, m_nDir, goToClone);
+    }
 };
 VALIDATE_SIZE(CTaskComplexBeCop, 0x50);

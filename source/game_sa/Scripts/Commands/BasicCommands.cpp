@@ -94,7 +94,17 @@ void AddTimedStore(float& lhs, float rhs) {
 //
 template<typename T>
 void AbsStore(T& value) {
-    value = std::abs(value);
+    // ABS_{LVAR,VAR}_FLOAT 0x4674E0 (0x4674AD-0x4674C9): `fcomp 0.0` + `test ah,5` + `jp` skips the `fchs` - only value < 0 is negated, so -0.0 and a NaN
+    // keep their sign bit (std::abs clears it). ABS_*_INT 0x4674A7 (0x467488): `test ecx,ecx / jge / neg ecx` = the same `< 0` test (INT_MIN wraps to itself).
+    if constexpr (std::is_floating_point_v<T>) {
+        if (value < (T)0) {
+            value = -value;
+        }
+    } else {
+        if (value < 0) {
+            value = (T)(0u - (std::make_unsigned_t<T>)value);
+        }
+    }
 }
 
 //

@@ -33,6 +33,9 @@ CTaskInteriorShopKeeper::CTaskInteriorShopKeeper(InteriorGroup_c* intGrp, bool b
 CTaskInteriorShopKeeper::CTaskInteriorShopKeeper(const CTaskInteriorShopKeeper& o) :
     CTaskInteriorShopKeeper{o.m_IntGrp, o.m_bIsSetup}
 {
+    // 0x67571E-0x67572C: the clone also copies +0x18 (m_IntInfo) and +0x1C (m_Int) from the source (they are not reset to null)
+    m_IntInfo = o.m_IntInfo;
+    m_Int     = o.m_Int;
 }
 
 // 0x6756A0

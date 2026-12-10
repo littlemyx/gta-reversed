@@ -99,8 +99,11 @@ CTask* CTaskComplexKillCriminal::CreateSubTask(eTaskType tt, CPed* ped, bool for
 
     switch (tt) {
     case TASK_COMPLEX_KILL_PED_ON_FOOT: {
+        // exe 0x68C361-0x68C37A (and the inlined copies 0x68E26A-0x68E2D5 / 0x68E2C9 in CreateFirstSubTask): the task is
+        // allocated + constructed FIRST (0x620E30), CPed::SetCurrentWeapon(WEAPON_PISTOL) (0x5E6280) runs after it
+        auto* const t = new CTaskComplexKillPedOnFoot{ m_Criminal };
         ped->SetCurrentWeapon(WEAPON_PISTOL);
-        return new CTaskComplexKillPedOnFoot{ m_Criminal };
+        return t;
     }
     case TASK_FINISHED: {
         if (m_Criminal) {

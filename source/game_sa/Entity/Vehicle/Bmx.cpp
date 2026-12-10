@@ -190,9 +190,10 @@ void CBmx::ProcessDrivingAnims(CPed* driver, bool blend) {
     const float leanThreshold = m_fControlPedaling > 5.0f
         ? 0.7f
         : 0.4f;
-    const bool isRiderActive = leanThreshold <= std::abs(m_RideAnimData.LeanAngle)
-        || leanThreshold <= m_RideAnimData.LeanFwd
-        || fwdSpeed <= 0.01f
+    // exe 0x6BFCBD-0x6BFCF6: |LeanAngle| vs thr is `test ah,5 / jp active` (>=, or NaN), thr vs LeanFwd and fwdSpeed vs 0.01 are `test ah,0x41 / jne active` (<=, or NaN): all three take the active arm for NaN
+    const bool isRiderActive = !(std::abs(m_RideAnimData.LeanAngle) < leanThreshold)
+        || !(leanThreshold > m_RideAnimData.LeanFwd)
+        || !(fwdSpeed > 0.01f)
         || drivebyAnim;
 
     if (isRiderActive) {

@@ -1843,7 +1843,8 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoin
             const auto& cp = aAutomobileColPoints[i];
 
             const auto wheelColPtsTouchDist = wheelColPtsTouchDists[i];
-            if (wheelColPtsTouchDist >= 1.f || wheelColPtsTouchDist >= m_fWheelsSuspensionCompression[i]) {
+            // 0x6AD0DC-0x6AD0FE: fcomp 1.0 / test ah,5 / jp skip and fcomp compression / test ah,5 / jp skip: skip for >=, and for NaN (x87 table: `test ah,5 / jp skip` acts on ordered <)
+            if (!(wheelColPtsTouchDist < 1.f) || !(wheelColPtsTouchDist < m_fWheelsSuspensionCompression[i])) {
                 continue;
             }
 
@@ -2038,7 +2039,7 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
         if (!CCamera::m_bUseMouse3rdPerson || !m_bEnableMouseSteering) {
             KeyboardSteer(false);
         } else if (   mouseMovedX != 0.f
-                   || (m_fRawSteerAngle != 0.f && m_nLastControlInput == eControllerType::MOUSE && steerLR == 0)
+                   || (std::abs(m_fRawSteerAngle) > 0.f && m_nLastControlInput == eControllerType::MOUSE && steerLR == 0) // exe 0x6AD7E2-0x6AD7EF: fabs / fcomp 0 / test ah,0x41 / jne -> keyboard arm: needs ordered |raw| > 0 (NaN does not)
         ) { // 0x6AD873
             const auto mouseLook = plyrpad->NewState.m_bVehicleMouseLook != 0;
             if (!mouseLook) {
@@ -2085,14 +2086,15 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
                 m_BrakePedal = 0.f;
             }
         } else if (fwdvel >= 0.f) { // 0x6ADB8B
-            if (gasPedalInput < 0.f) { // Braking by pressing the reverse button
+            // exe 0x6ADBA1-0x6ADBAB: fcomp gas, 0 / test ah,1 / je skip: the brake arm is taken for gas < 0 AND for NaN (x87 table: `test ah,1 / je skip` acts on < or NaN)
+            if (!(gasPedalInput >= 0.f)) { // Braking by pressing the reverse button
                 m_GasPedal   = 0.f;
                 m_BrakePedal = -gasPedalInput;
             } else {
                 m_GasPedal   = gasPedalInput;
                 m_BrakePedal = 0.f;
             }
-        } else if (gasPedalInput >= 0.f && (m_GasPedal <= 0.5f || fwdvel <= -0.15f)) { // 0x6ADBC1 - Apply braking
+        } else if (gasPedalInput >= 0.f && (!(m_GasPedal > 0.5f) || !(fwdvel > -0.15f))) { // 0x6ADBC1 - Apply braking; 0x6ADBCC / 0x6ADBDD: fcomp / test ah,0x41 / jne brake = (<= or NaN), i.e. the regular arm needs ordered gas > 0.5 && fwdvel > -0.15
             m_GasPedal   = 0.f;
             m_BrakePedal = gasPedalInput;
         } else { // Regular go forwards
@@ -2102,12 +2104,14 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
     }
 
     //> 0x6ADC18 and 0x6ADC64 - Check if we can go towards that direction
-    if (m_GasPedal != 0.f && plyrdriver) {
-        if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(
-            plyrdriver,
-            m_GasPedal > 0.f ? GetForward() : -GetForward(),
-            0.f
-        )) {
+    // exe 0x6ADC18-0x6ADC64 (gas > 0: fcomp / test ah,0x41 / jne skip) and 0x6ADC64-0x6ADCDB (gas < 0: test ah,5 / jp skip): two separate ordered tests, NaN takes neither
+    if (m_GasPedal > 0.f && plyrdriver) {
+        if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(plyrdriver, GetForward(), 0.f)) {
+            m_GasPedal = 0.f;
+        }
+    }
+    if (m_GasPedal < 0.f && plyrdriver) {
+        if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(plyrdriver, -GetForward(), 0.f)) {
             m_GasPedal = 0.f;
         }
     }
@@ -2115,7 +2119,8 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
     //> 0x6ADCDB - steer angle: (steeringLock * deg2rad) * signed square of the raw steer (the exe's order of multiplication)
     {
         const float rawSq = m_fRawSteerAngle * m_fRawSteerAngle;
-        m_fSteerAngle = m_pHandlingData->m_fSteeringLock * DEG_TO_RAD * (m_fRawSteerAngle < 0.f ? -rawSq : rawSq);
+        // exe 0x6ADCE1-0x6ADCF8: fcomp raw, 0 / test ah,1 / je skip-fchs: the square is negated for raw < 0 AND NaN
+        m_fSteerAngle = m_pHandlingData->m_fSteeringLock * DEG_TO_RAD * (m_fRawSteerAngle >= 0.f ? rawSq : -rawSq);
     }
 
     //> 0x6ADD28 - Rear wheel steer
@@ -3729,12 +3734,12 @@ void CAutomobile::HydraulicControl() {
                 float angle = X87R(x87::atan2(gunLeftRight, gunUpDown) - DegreesToRadians(45.0f));
                 float change_rear_right = X87R(x87::cos(angle) * jumpFactor);
                 float change_front_right = X87R(x87::sin(angle) * jumpFactor);
-                // exe 0x6A0EC1-0x6A0F03: call 0x420800 with ([esp+4] = x, [esp+8] = 0.0f), which returns (x > 0.0f ? x : 0.0f), so
-                // x == -0.0 (centred stick: -cos * 0) and NaN give +0.0f; CmpMax(0.0f, x) would return x there
-                suspensionChange[CAR_WHEEL_FRONT_LEFT]  = CmpMax(-change_rear_right, 0.0f);
-                suspensionChange[CAR_WHEEL_REAR_LEFT]   = CmpMax(-change_front_right, 0.0f);
-                suspensionChange[CAR_WHEEL_FRONT_RIGHT] = CmpMax(+change_front_right, 0.0f);
-                suspensionChange[CAR_WHEEL_REAR_RIGHT]  = CmpMax(+change_rear_right, 0.0f);
+                // exe 0x6A0EC1-0x6A0F03: x is stored at [esp] and then `push 0` is the LAST push before `call 0x420800` (0x6A0ECA, 0x6A0EE1, 0x6A0EF1, 0x6A0F00),
+                // so arg1 = 0.0f, arg2 = x and the result is (0.0f > x ? 0.0f : x): x == -0.0 and NaN are returned as is (CmpMax(0.0f, x), the original form)
+                suspensionChange[CAR_WHEEL_FRONT_LEFT]  = CmpMax(0.0f, -change_rear_right);
+                suspensionChange[CAR_WHEEL_REAR_LEFT]   = CmpMax(0.0f, -change_front_right);
+                suspensionChange[CAR_WHEEL_FRONT_RIGHT] = CmpMax(0.0f, +change_front_right);
+                suspensionChange[CAR_WHEEL_REAR_RIGHT]  = CmpMax(0.0f, +change_rear_right);
             }
         }
 
@@ -6117,7 +6122,8 @@ void CAutomobile::TankControl()
         m_fDoomHorizontalRotation += ((float)pad->GetCarGunUpDown() * CTimer::GetTimeStep() * 0.005f) / 128.0f;
     } else {
         CVector frontDot = GetMatrix().InverseTransformVector(activeCam.m_vecFront);
-        float doomVerticalRotation   = x87::atan2(-frontDot.x, frontDot.y);
+        // 0x6AEA6F-0x6AEB2F: the fpatan result is never stored as a float, it stays on the FPU stack (unrounded) through the wrap, the difference and the snap
+        x87d doomVerticalRotation   = x87::atan2(-frontDot.x, frontDot.y);
         float doomHorizontalRotation = X87R(x87::atan2(frontDot.z, frontDot.Magnitude2D()) + DegreesToRadians(15));
 
         if (doomVerticalRotation < m_fDoomVerticalRotation - PI)
@@ -6126,11 +6132,12 @@ void CAutomobile::TankControl()
             doomVerticalRotation = doomVerticalRotation - TWO_PI;
 
         // 0x6AEADF-0x6AEB2F: the vertical rotation snaps to the target within one step (like the horizontal one below)
-        const float doomVerticalRotDiff = doomVerticalRotation - m_fDoomVerticalRotation;
+        // x87 table: after `fcompp` (diff vs -step) `test ah,5 / jp` snaps on diff >= -step AND on NaN, so the third arm is `diff < -step` only
+        const x87d doomVerticalRotDiff = doomVerticalRotation - (x87d)m_fDoomVerticalRotation;
         float timeStep = CTimer::GetTimeStep() * 0.015f;
         if (doomVerticalRotDiff > timeStep)
             m_fDoomVerticalRotation += timeStep;
-        else if (doomVerticalRotDiff > -timeStep)
+        else if (!(doomVerticalRotDiff < -timeStep))
             m_fDoomVerticalRotation = (float)doomVerticalRotation;
         else
             m_fDoomVerticalRotation -= timeStep;
@@ -6139,7 +6146,7 @@ void CAutomobile::TankControl()
         timeStep = CTimer::GetTimeStep() * 0.005f;
         if (doomHorizontalRotDiff > timeStep)
             m_fDoomHorizontalRotation += timeStep;
-        else if (doomHorizontalRotDiff >= -timeStep)
+        else if (!(doomHorizontalRotDiff < -timeStep)) // 0x6AEB6A-0x6AEB71: test ah,5 / jp snaps on >= and on NaN
             m_fDoomHorizontalRotation = doomHorizontalRotation;
         else
             m_fDoomHorizontalRotation -= timeStep;
@@ -6158,7 +6165,9 @@ void CAutomobile::TankControl()
     }
     else if (m_fDoomVerticalRotation > DegreesToRadians(90) || m_fDoomVerticalRotation < -DegreesToRadians(90)) {
         // 0x6AEC95-0x6AECDD: std::max(-1.0f, cos * 1.3f) (0x420800) feeds the formula, there is no separate branch for < -1
-        const float cosDoomVerticalRot = std::max(-1.0f, (float)X87R(x87::cos(m_fDoomVerticalRotation) * 1.3f));
+        // 0x420800(-1.0f, x) is `a > b ? a : b` (fcomp / test ah,0x41 / jne returns arg2), so a NaN product stays NaN (std::max(-1.0f, NaN) gave -1)
+        const float cosDoomProduct     = (float)X87R(x87::cos(m_fDoomVerticalRotation) * 1.3f);
+        const float cosDoomVerticalRot = (-1.0f > cosDoomProduct) ? -1.0f : cosDoomProduct;
         const float doomHorizontalRot = (float)(X87R((x87d)DOOM_HORIZONTAL_ROT_MIN - X87R((x87d)cosDoomVerticalRot * (x87d)(-DegreesToRadians(3) - DOOM_HORIZONTAL_ROT_MIN))));
         if (doomHorizontalRot > m_fDoomHorizontalRotation)
             m_fDoomHorizontalRotation = doomHorizontalRot;

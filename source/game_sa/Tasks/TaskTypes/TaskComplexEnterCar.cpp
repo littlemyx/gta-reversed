@@ -487,7 +487,9 @@ CTask* CTaskComplexEnterCar::CreateNextSubTask_AfterSimpleCarAlign(CPed* ped) {
         }
 
         if (m_Car->GetStatus() == STATUS_ABANDONED && m_Car->IsBike()) { // 0x6400C8 - Inverted
-            if (const auto& r = m_Car->GetRight(); r.z >= 0.5f || r.z <= -0.5f || m_Car->GetUp().z <= 0.f) { // 0x6400F3 - Check if the bike is on it's side
+            // 0x6400F3 - Check if the bike is on it's side. exe 0x6400D5-0x640103: right.z vs 0.5 `test ah,5 / jp` (acts on >= and NaN), right.z vs -0.5 and up.z vs 0 `test ah,0x41 / jne` (act on <= and NaN),
+            // so a NaN component picks the bike up (x87 table: C0=C2=1 on unordered); the ordered `>=` / `<=` of the port skipped it
+            if (const auto& r = m_Car->GetRight(); !(r.z < 0.5f) || !(r.z > -0.5f) || !(m_Car->GetUp().z > 0.f)) {
                 return C(TASK_SIMPLE_BIKE_PICK_UP);
             }
             const auto getInSubTask = C(TASK_SIMPLE_CAR_GET_IN); // exe 0x64010D..0x640119: the flag is set after the subtask is created

@@ -1078,7 +1078,7 @@ void CTrain::DoTrainGenerationAndRemoval() {
     auto* const vehiclePool = GetVehiclePool();
     for (auto i = vehiclePool->GetSize(); i-- > 0;) {
         auto* const vehicle = vehiclePool->GetAt(i);
-        if (!vehicle || !vehicle->IsTrain()) {
+        if (!vehicle || !vehicle->IsSubTrain()) { // exe 0x6F7A20: cmp [esi+0x594], 6 = m_nVehicleSubType (IsTrain reads +0x590)
             continue;
         }
         auto* const train = vehicle->AsTrain();

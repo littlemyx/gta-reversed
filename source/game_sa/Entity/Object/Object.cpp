@@ -135,7 +135,7 @@ CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
     if (want121) { // BOOTLOG121: dummy m_matrix / dummy RwFrame (before the copy) and the matrix the object ended up with
         char om121[500]; cm121(m_matrix, om121, sizeof om121); char of121[400]; notsa::rr::BootLog121RwMat(GetModellingMatrix(), of121, sizeof of121);
         std::string ex121 = std::string("dummyMat{") + dm121 + "} dummyFrame{" + df121 + "} objMat{" + om121 + "} objFrame{" + of121 + "}";
-        notsa::rr::BootLog121Row(notsa::rr::BL121_OBJ, "obj.ctor", this, "dummy,dummyHadRw,dummyHasMatrix,objHasMatrix,dummyRwObj", { (const void*)dummyObj, dummyHadRw79, dummyHasMat121, m_matrix ? 1 : 0, (const void*)m_pRwObject }, false, true, ex121.c_str());
+        notsa::rr::BootLog121Row(notsa::rr::BL121_OBJ, "obj.ctor", this, "dummy,dummyHadRw,dummyHasMatrix,objHasMatrix,dummyRwObj", { (const void*)dummyObj, dummyHadRw79, dummyHasMat121, m_matrix ? 1 : 0, (const void*)GetRwObject() }, false, true, ex121.c_str());
     }
     if (notsa::rr::Mr79Want(m_nModelIndex) || notsa::rr::Mr79NAll()) { // BOOTLOG79 (log only, pure reads)
         const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb, db; std::memcpy(&hb, &h, 4); std::memcpy(&db, &dummyHeading79, 4);

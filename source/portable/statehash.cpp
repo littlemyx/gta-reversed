@@ -4606,8 +4606,7 @@ void BootLog121ObjFrameEnd() {
 // NOTSA_BOOT_SIDECAR=<file> (export only, pure reads): ONE line of key=value pairs written at cmd:rr_start BEFORE srand(seed). Integers are decimal, keys ending in .f are float bit patterns (hex).
 // Boot audit (exe120u, m66 boot, rd41 deep stacks; the draws before rr_start = idx 0..count-1): the draws whose result is still alive at rr_start and which a TS boot with a different draw count cannot reproduce are
 //   radio.*  (CAERadioTrackManager::Reset idx 66108 / 66830 = act / req; DoSettingsBeforeStartingAGame idx 67191 = menuStation), weather.* (CWeather::Update: 669 draws over the boot frames),
-//   carctrl.madChase.f (CCarCtrl::Init idx 67192, TimeNextMadDriverChaseCreated), speech.nextPlay (CAEPedSpeechAudioEntity::StaticInitialise 720 draws + Reset 360: gGlobalSpeechContextNextPlayTime), frontend.tuneSeed
-//   (CAEFrontendAudioEntity::Initialise idx 66109), and with NOTSA_BOOT_SIDECAR_SEEDS=1 seed.bld / seed.dummy (CEntity::m_nRandomSeed of every building / dummy object by pool slot: 56k draws of the IPL load; the tree wind
+//   carctrl.madChase.f (CCarCtrl::Init idx 67192, TimeNextMadDriverChaseCreated), speech.nextPlay (CAEPedSpeechAudioEntity::StaticInitialise 720 draws + Reset 360: gGlobalSpeechContextNextPlayTime), and with NOTSA_BOOT_SIDECAR_SEEDS=1 seed.bld / seed.dummy (CEntity::m_nRandomSeed of every building / dummy object by pool slot: 56k draws of the IPL load; the tree wind
 //   offset and other per-entity random state read it). Not exported: the boot population (cars / peds / objects of CPopulation, CCarCtrl, CPopCycle, CPlantMgr, CBirds: ~230k draws of the boot frames, whole entities),
 //   CPostEffects noise raster / heat haze points (render only), CLoadingScreen splash choice (cosmetic), CCamera::Process shake draws (transient), the ped speech / radio sound draws of the boot frames.
 void BootSidecar121(uint32_t seed) {
@@ -4632,7 +4631,6 @@ void BootSidecar121(uint32_t seed) {
     f("weather.extraSunny", CWeather::ExtraSunnyness); f("weather.wetRoads", CWeather::WetRoads); f("weather.sandstorm", CWeather::Sandstorm); f("weather.rainbow", CWeather::Rainbow);
     f("weather.sunGlare", CWeather::SunGlare); f("weather.heatHaze", CWeather::HeatHaze); f("weather.wavyness", CWeather::Wavyness); f("weather.underWaterness", CWeather::UnderWaterness);
     f("carctrl.madChase", CCarCtrl::TimeNextMadDriverChaseCreated);
-    i("frontend.tuneSeed", (long long)AudioEngine.m_FrontendAE.m_nbLoadingTuneSeed);
     std::fprintf(h, " speech.nextPlay=");
     { bool first = true; for (const uint32 t : CAEPedSpeechAudioEntity::gGlobalSpeechContextNextPlayTime) { std::fprintf(h, "%s%u", first ? "" : ",", (unsigned)t); first = false; } }
     i("pool.peds", GetPedPool() ? GetPedPool()->GetNoOfUsedSpaces() : -1); i("pool.vehs", GetVehiclePool() ? GetVehiclePool()->GetNoOfUsedSpaces() : -1);

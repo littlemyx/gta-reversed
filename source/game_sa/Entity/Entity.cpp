@@ -285,6 +285,10 @@ void CEntity::CreateRwObject() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog61Rw('C', this); // BOOTLOG61 (log only, pure reads)
+    if (notsa::rr::BootLog121ObjWant(this)) { // BOOTLOG121 (log only, pure reads): the m30 palm tree, the frame matrix right after the instance was created
+        char mb[400]; notsa::rr::BootLog121RwMat(GetModellingMatrix(), mb, sizeof mb);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_OBJ, "rw.create", this, "rwobj,hasMatrix", { (const void*)m_pRwObject, m_matrix ? 1 : 0 }, false, true, mb);
+    }
     if (notsa::rr::Mr79Want(m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
         const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb; std::memcpy(&hb, &h, 4);
         notsa::rr::BootLog79(m_nModelIndex, "C", "ent=%p type=%d pos=%.3f,%.3f,%.3f heading=%.9g/%08x", (const void*)this, (int)GetType(), p.x, p.y, p.z, h, hb);
@@ -352,6 +356,10 @@ void CEntity::DeleteRwObject() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog61Rw('D', this); // BOOTLOG61 (log only, pure reads)
+    if (notsa::rr::BootLog121ObjWant(this)) { // BOOTLOG121 (log only, pure reads): the m30 palm tree
+        char mb[400]; notsa::rr::BootLog121RwMat(GetModellingMatrix(), mb, sizeof mb);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_OBJ, "rw.delete", this, "rwobj,hasMatrix", { (const void*)m_pRwObject, m_matrix ? 1 : 0 }, false, true, mb);
+    }
     if (notsa::rr::Mr79Want(m_nModelIndex)) { // BOOTLOG79 (log only, pure reads)
         const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb; std::memcpy(&hb, &h, 4);
         notsa::rr::BootLog79(m_nModelIndex, "D", "ent=%p type=%d pos=%.3f,%.3f,%.3f heading=%.9g/%08x", (const void*)this, (int)GetType(), p.x, p.y, p.z, h, hb);
@@ -1474,12 +1482,32 @@ bool CEntity::GetIsBoundingBoxOnScreen() {
 // typically used for trees and other vegetation
 // 0x534E90
 void CEntity::ModifyMatrixForTreeInWind() {
+#ifdef NOTSA_STATEHASH
+    const bool want121 = notsa::rr::BootLog121ObjWant(this) && notsa::rr::BootLog121On(notsa::rr::BL121_OBJ); // BOOTLOG121 (log only, pure reads)
+    int branch121 = 0; // 1 paused, 2 no matrix, 3 wind >= 0.5 (table), 4 sine * 0.008, 5 sine * 0.005
+    float off121 = 0.f, preX121 = 0.f, preY121 = 0.f;
+    char in121[400] = {};
+    if (want121) { notsa::rr::BootLog121RwMat(GetModellingMatrix(), in121, sizeof in121); }
+    const auto row121 = [&](const char* tag) {
+        if (!want121) return;
+        char mb[400]; notsa::rr::BootLog121RwMat(GetModellingMatrix(), mb, sizeof mb);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_OBJ, tag, this, "branch,paused,wind,windDirX,windDirY,seed,tms,off,atXbefMod,atYbefMod,sway2,tree", { branch121, CTimer::GetIsPaused() ? 1 : 0, (float)CWeather::Wind, (float)CWeather::WindDir.x, (float)CWeather::WindDir.y, (int)m_nRandomSeed, (unsigned)CTimer::GetTimeInMS(), off121, preX121, preY121, GetModelInfo()->IsSwayInWind2() ? 1 : 0, 1 }, false, tag[3] == 'i', mb);
+    };
+    struct Out121 { decltype(row121)& r; int& b; ~Out121() { r("mw.out"); } } out121{ row121, branch121 };
+    if (want121) { row121("mw.in"); }
+#endif
     if (CTimer::GetIsPaused()) {
+#ifdef NOTSA_STATEHASH
+        branch121 = 1;
+#endif
         return;
     }
 
     auto parentMatrix = GetModellingMatrix();
     if (!parentMatrix) {
+#ifdef NOTSA_STATEHASH
+        branch121 = 2;
+#endif
         return;
     }
 
@@ -1487,6 +1515,9 @@ void CEntity::ModifyMatrixForTreeInWind() {
 
     float fWindOffset;
     if (!(CWeather::Wind < 0.5F)) { // exe 0x534EDE: `jp` is taken for >= 0.5 and for NaN
+#ifdef NOTSA_STATEHASH
+        branch121 = 3;
+#endif
         auto uiOffset1 = (((m_nRandomSeed + CTimer::GetTimeInMS() * 8) & 0xFFFF) / 4'096) % 16;
         auto uiOffset2 = (uiOffset1 + 1) % 16;
         auto fContrib = static_cast<float>(((m_nRandomSeed + CTimer::GetTimeInMS() * 8) % 4'096)) / 4096.0F;
@@ -1504,11 +1535,20 @@ void CEntity::ModifyMatrixForTreeInWind() {
         constexpr float scalingFactor = 6.28f / 4096.f;
         // exe 0x534EE8-0x534F43: Wind >= 0.2 (or NaN) multiplies the sine by the constant 0.008f (0x863984), once - not 0.005f and then 1.6f
         if (!(CWeather::Wind < 0.2F)) {
+#ifdef NOTSA_STATEHASH
+            branch121 = 4;
+#endif
             fWindOffset = X87R(x87::sin(uiTimeOffset * scalingFactor) * 0.008F);
         } else {
+#ifdef NOTSA_STATEHASH
+            branch121 = 5;
+#endif
             fWindOffset = X87R(x87::sin(uiTimeOffset * scalingFactor) * 0.005F);
         }
     }
+#ifdef NOTSA_STATEHASH
+    off121 = fWindOffset;
+#endif
 
     at->x = fWindOffset;
     if (GetModelInfo()->IsSwayInWind2()) {
@@ -1518,6 +1558,9 @@ void CEntity::ModifyMatrixForTreeInWind() {
     at->y = at->x;
     at->x *= CWeather::WindDir.x;
     at->y *= CWeather::WindDir.y;
+#ifdef NOTSA_STATEHASH
+    preX121 = at->x; preY121 = at->y;
+#endif
 
     CWindModifiers::FindWindModifier(GetPosition(), &at->x, &at->y);
     UpdateRwFrame();

@@ -100,6 +100,18 @@ CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
 #ifdef NOTSA_STATEHASH
     const int dummyHadRw79 = dummyObj->GetRwObject() ? 1 : 0; // BOOTLOG79
     const float dummyHeading79 = dummyObj->GetHeading();       // BOOTLOG79
+    // BOOTLOG121 (log only, pure reads): the m30 palm tree, which matrix is copied
+    const bool want121 = notsa::rr::BootLog121ObjWant(dummyObj) && notsa::rr::BootLog121On(notsa::rr::BL121_OBJ);
+    char dm121[500] = {}, df121[400] = {};
+    const auto cm121 = [](const CMatrix* m, char* b, size_t n) {
+        if (!m) { std::snprintf(b, n, "null"); return; }
+        const auto f = [](float x) { return std::bit_cast<uint32_t>(x); };
+        const auto& r = m->GetRight(); const auto& fw = m->GetForward(); const auto& u = m->GetUp(); const auto& p = m->GetPosition();
+        std::snprintf(b, n, "right=%08x,%08x,%08x fwd/at=%08x,%08x,%08x/%.9g,%.9g,%.9g up=%08x,%08x,%08x/%.9g,%.9g,%.9g pos=%08x,%08x,%08x",
+            f(r.x), f(r.y), f(r.z), f(fw.x), f(fw.y), f(fw.z), (double)fw.x, (double)fw.y, (double)fw.z, f(u.x), f(u.y), f(u.z), (double)u.x, (double)u.y, (double)u.z, f(p.x), f(p.y), f(p.z));
+    };
+    const int dummyHasMat121 = dummyObj->m_matrix ? 1 : 0;
+    if (want121) { cm121(dummyObj->m_matrix, dm121, sizeof dm121); notsa::rr::BootLog121RwMat(dummyObj->GetModellingMatrix(), df121, sizeof df121); }
 #endif
     CEntity::SetModelIndexNoCreate(dummyObj->m_nModelIndex);
     if (dummyObj->GetRwObject())
@@ -120,6 +132,11 @@ CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
         }
     }
 #ifdef NOTSA_STATEHASH
+    if (want121) { // BOOTLOG121: dummy m_matrix / dummy RwFrame (before the copy) and the matrix the object ended up with
+        char om121[500]; cm121(m_matrix, om121, sizeof om121); char of121[400]; notsa::rr::BootLog121RwMat(GetModellingMatrix(), of121, sizeof of121);
+        std::string ex121 = std::string("dummyMat{") + dm121 + "} dummyFrame{" + df121 + "} objMat{" + om121 + "} objFrame{" + of121 + "}";
+        notsa::rr::BootLog121Row(notsa::rr::BL121_OBJ, "obj.ctor", this, "dummy,dummyHadRw,dummyHasMatrix,objHasMatrix,dummyRwObj", { (const void*)dummyObj, dummyHadRw79, dummyHasMat121, m_matrix ? 1 : 0, (const void*)m_pRwObject }, false, true, ex121.c_str());
+    }
     if (notsa::rr::Mr79Want(m_nModelIndex) || notsa::rr::Mr79NAll()) { // BOOTLOG79 (log only, pure reads)
         const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb, db; std::memcpy(&hb, &h, 4); std::memcpy(&db, &dummyHeading79, 4);
         notsa::rr::BootLog79(m_nModelIndex, "N", "obj=%p dummy=%p dummyHadRw=%d pos=%.3f,%.3f,%.3f dummyHeading=%.9g/%08x heading=%.9g/%08x", (const void*)this, (const void*)dummyObj, dummyHadRw79, p.x, p.y, p.z, dummyHeading79, db, h, hb);

@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "PedAttractorManager.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include <TaskTypes/TaskComplexUseAttractor.h>
 #include <TaskTypes/TaskComplexWaitAtAttractor.h>
 #include "Scripted2dEffects.h"
@@ -62,9 +65,32 @@ void CPedAttractorManager::RestoreStuffFromMem() {
 
 // 0x5EFE20
 bool CPedAttractorManager::BroadcastArrival(CPed* ped, CPedAttractor* attractor) {
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG121 (log only, pure reads): m126 ped slot 16. regMask / memMask bit i = the ped is registered with / the attractor is in the array of: Seats, ATMs, Stops, Pizzas, Shelters, TriggerScripts, LookAts, Scripted, Parks, Steps
+    const bool log121 = notsa::rr::BootLog121PedSlot(ped, 16) && notsa::rr::BootLog121On(notsa::rr::BL121_ATTR);
+    if (log121) {
+        int regMask = 0, memMask = 0, bit = 0;
+        const auto per = [&](auto& arr) {
+            if (IsPedRegistered(ped, arr)) regMask |= 1 << bit;
+            if (attractor && rng::any_of(arr, [&](auto* a) { return static_cast<const CPedAttractor*>(a) == attractor; })) memMask |= 1 << bit;
+            bit++;
+        };
+        per(m_Seats); per(m_ATMs); per(m_Stops); per(m_Pizzas); per(m_Shelters); per(m_TriggerScripts); per(m_LookAts); per(m_Scripted); per(m_Parks); per(m_Steps);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "mgr.bcast", ped, "attractor,type,fx,registeredAny,attrRegistered,regMask,memMask", { (const void*)attractor, attractor ? (int)attractor->GetType() : -1, (const void*)(attractor ? attractor->GetEffect() : nullptr),
+            IsPedRegisteredWithEffect(ped) ? 1 : 0, attractor ? (int)attractor->IsRegisteredWithPed(ped) : -1, regMask, memMask }, false, true);
+    }
+    const bool r121 = attractor && IsPedRegisteredWithEffect(ped) && VisitAttractorsOfType(attractor->GetType(), [&](auto&& attractors) {
+        return BroadcastArrival(ped, attractor, attractors);
+    });
+    if (log121) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "mgr.bcast.ret", ped, "ret", { r121 ? 1 : 0 });
+    }
+    return r121;
+#else
     return attractor && IsPedRegisteredWithEffect(ped) && VisitAttractorsOfType(attractor->GetType(), [&](auto&& attractors) {
         return BroadcastArrival(ped, attractor, attractors);
     });
+#endif
 }
 
 // 0x5EC980
@@ -76,14 +102,33 @@ bool CPedAttractorManager::BroadcastDeparture(CPed* ped, CPedAttractor* attracto
 
 // 0x5EC850
 bool CPedAttractorManager::DeRegisterPed(CPed* ped, CPedAttractor* attractor) {
+#ifdef NOTSA_STATEHASH
+    const bool log121 = notsa::rr::BootLog121PedSlot(ped, 16) && notsa::rr::BootLog121On(notsa::rr::BL121_ATTR); // BOOTLOG121 (log only, pure reads)
+    if (log121) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "mgr.dereg", ped, "attractor,type,fx,registeredAny", { (const void*)attractor, attractor ? (int)attractor->GetType() : -1, (const void*)(attractor ? attractor->GetEffect() : nullptr), IsPedRegisteredWithEffect(ped) ? 1 : 0 }, false, true);
+    }
+    const bool r121 = attractor && IsPedRegisteredWithEffect(ped) && VisitAttractorsOfType(attractor->GetType(), [&](auto&& attractors) {
+        return DeRegisterPed(ped, attractor, attractors);
+    });
+    if (log121) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "mgr.dereg.ret", ped, "ret", { r121 ? 1 : 0 });
+    }
+    return r121;
+#else
     return attractor && IsPedRegisteredWithEffect(ped) && VisitAttractorsOfType(attractor->GetType(), [&](auto&& attractors) {
         return DeRegisterPed(ped, attractor, attractors);
     });
+#endif
 }
 
 // 0x5EBA30
 // all xrefs are dead functions
 bool CPedAttractorManager::RemoveEffect(const C2dEffectPedAttractor* fx) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog121On(notsa::rr::BL121_ATTR)) { // BOOTLOG121 (log only, pure reads): no ped here, every call in the window
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "mgr.rmfx", nullptr, "fx,type", { (const void*)fx, fx ? (int)fx->m_nAttractorType : -1 }, false, true);
+    }
+#endif
     return VisitAttractorsOfType(fx->m_nAttractorType, [&](auto&& attractors) {
         return RemoveEffect(fx, attractors);
     });
@@ -187,6 +232,12 @@ const CPedAttractor* CPedAttractorManager::GetRelevantAttractor(const CPed* ped,
 
 // 0x5EFCA0
 CPedAttractor* CPedAttractorManager::RegisterPedWithAttractor(CPed* ped, C2dEffectPedAttractor* fx, CEntity* entity, eMoveState ms) {
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog121PedSlot(ped, 16) && notsa::rr::BootLog121On(notsa::rr::BL121_ATTR)) { // BOOTLOG121 (log only, pure reads)
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "mgr.reg", ped, "fx,fxType,attrType,scriptedIdx,moveState,registeredWithFx", { (const void*)fx, fx ? (int)fx->m_Type : -1, fx ? (int)fx->m_nAttractorType : -1,
+            fx ? CScripted2dEffects::GetIndex(fx) : -1, (int)ms, fx ? (int)IsPedRegisteredWithEffect(ped, fx, entity) : -1 }, false, true, entity ? "entity=set" : "entity=null");
+    }
+#endif
     if (CScripted2dEffects::GetIndex(fx) < 0 && !CEventAttractor::IsEffectActive(entity, fx)) {
         return nullptr;
     }

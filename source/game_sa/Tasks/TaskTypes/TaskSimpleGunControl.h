@@ -57,6 +57,7 @@ public:
 
 private:
     void ForceStopDuckingMove(CPed* const ped);
+    bool ProcessPedImpl(CPed* ped); // NOTSA: the former ProcessPed body (ProcessPed wraps it for the BOOTLOG121 rows)
 
     /// Target's position relative to the ped. False if target's position is invalid.
     bool GetPedToTarget(const CPed* ped, CVector& out);

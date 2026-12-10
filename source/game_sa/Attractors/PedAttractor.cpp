@@ -2,6 +2,11 @@
 
 #include "PedAttractor.h"
 #include "portable/sh13log.h" // SH13 debug logs (NOTSA_STATEHASH only)
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+// BOOTLOG121 (log only, pure reads): m126 ped pool slot 16 attractor rows
+#define ATTR121_ON(ped) (notsa::rr::BootLog121PedSlot(ped, 16) && notsa::rr::BootLog121On(notsa::rr::BL121_ATTR))
+#endif
 
 #include "Tasks/TaskTypes/TaskComplexGoToAttractor.h"
 #include "Tasks/TaskTypes/TaskComplexWaitAtAttractor.h"
@@ -92,6 +97,13 @@ void CPedAttractor::Shutdown() {
 
 // 0x5EECA0
 void CPedAttractor::SetTaskForPed(CPed* ped, CTask* task) {
+#ifdef NOTSA_STATEHASH
+    if (ATTR121_ON(ped)) {
+        const auto it = rng::find(m_PedTaskPairs, ped, &CPedTaskPair::Ped);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "at.settask", ped, "attractor,type,task,taskType,hadPair,oldTask,oldUsed,tasks", { (const void*)this, (int)GetType(), (const void*)task, task ? (int)task->GetTaskType() : -1,
+            it != m_PedTaskPairs.end() ? 1 : 0, (const void*)(it != m_PedTaskPairs.end() ? it->Task : nullptr), it != m_PedTaskPairs.end() ? (int)it->UsedTask : -1, (int)ms_tasks.size() }, false, true);
+    }
+#endif
     if (const auto pair = rng::find(m_PedTaskPairs, ped, &CPedTaskPair::Ped); pair != m_PedTaskPairs.end()) {
         if (!pair->UsedTask && pair->Task) { // 0x5EED79
             // 0x5EED8D: the old, never used task is dropped from `ms_tasks` (only if it is there) and deleted
@@ -110,6 +122,12 @@ void CPedAttractor::SetTaskForPed(CPed* ped, CTask* task) {
 
 // 0x5EEE30
 bool CPedAttractor::RegisterPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    if (ATTR121_ON(ped)) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "at.reg", ped, "attractor,type,fx,attract,arrived,max,inAttract", { (const void*)this, (int)GetType(), (const void*)m_Fx, (int)m_AttractPeds.size(), (int)m_ArrivedPeds.size(), (int)m_MaxNumPeds,
+            rng::contains(m_AttractPeds, ped) ? 1 : 0 }, false, true);
+    }
+#endif
     if (const auto it = rng::find(m_AttractPeds, ped); it != m_AttractPeds.end()) {
         m_AttractPeds.erase(it);
         return false;
@@ -132,6 +150,12 @@ bool CPedAttractor::RegisterPed(CPed* ped) {
 
 // 0x5EC5B0
 bool CPedAttractor::DeRegisterPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    if (ATTR121_ON(ped)) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "at.dereg", ped, "attractor,type,fx,attract,arrived,max,inAttract,inArrived", { (const void*)this, (int)GetType(), (const void*)m_Fx, (int)m_AttractPeds.size(), (int)m_ArrivedPeds.size(), (int)m_MaxNumPeds,
+            rng::contains(m_AttractPeds, ped) ? 1 : 0, rng::contains(m_ArrivedPeds, ped) ? 1 : 0 }, false, true);
+    }
+#endif
     // 0x5EC5C3: the pair is erased only if it exists
     if (const auto pair = rng::find(m_PedTaskPairs, ped, &CPedTaskPair::Ped); pair != m_PedTaskPairs.end()) {
         m_PedTaskPairs.erase(&*pair);
@@ -281,6 +305,14 @@ bool CPedAttractor::BroadcastDeparture(CPed* ped) {
 
 // 0x5EEF80
 bool CPedAttractor::BroadcastArrival(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const bool log121 = ATTR121_ON(ped);
+    int br121 = 0; // 1 = WaitAtAttractor, 2 = UsePairedAttractor, 3 = UseAttractor
+    if (log121) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "at.bcast", ped, "attractor,type,fx,entity,attract,arrived,max,alreadyArrived,inAttract,head,headIsPed,pairs", { (const void*)this, (int)GetType(), (const void*)m_Fx, (const void*)GetEntity(),(int)m_AttractPeds.size(),
+            (int)m_ArrivedPeds.size(), (int)m_MaxNumPeds, rng::contains(m_ArrivedPeds, ped) ? 1 : 0, rng::contains(m_AttractPeds, ped) ? 1 : 0, (const void*)GetHeadOfQueue(), GetHeadOfQueue() == ped ? 1 : 0, (int)m_PedTaskPairs.size() }, false, true);
+    }
+#endif
     if (!rng::contains(m_ArrivedPeds, ped)) {
         m_ArrivedPeds.emplace_back(ped); // 0x5EEFCB
         if (const auto it = rng::find(m_AttractPeds, ped); it != m_AttractPeds.end()) { // 0x5EEFD0 (guarded)
@@ -300,12 +332,27 @@ bool CPedAttractor::BroadcastArrival(CPed* ped) {
     }
 
     if (!IsAtHeadOfQueue(ped)) { // 0x5EF129
+#ifdef NOTSA_STATEHASH
+        br121 = 1;
+#endif
         SetTaskForPed(ped, new CTaskComplexWaitAtAttractor{ this, GetQueueSlot(ped) });
     } else if (GetType() == PED_ATTRACTOR_SCRIPTED) { // 0x5EF0D6 - inverted (!)
+#ifdef NOTSA_STATEHASH
+        br121 = 2;
+#endif
         SetTaskForPed(ped, new CTaskComplexUsePairedAttractor{ this });
     } else { // 0x5EF0FA
+#ifdef NOTSA_STATEHASH
+        br121 = 3;
+#endif
         SetTaskForPed(ped, new CTaskComplexUseAttractor{ this });
     }
+#ifdef NOTSA_STATEHASH
+    if (log121) {
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "at.bcast.ret", ped, "attractor,branch,attract,arrived,head,headIsPed,pairs", { (const void*)this, br121, (int)m_AttractPeds.size(), (int)m_ArrivedPeds.size(), (const void*)GetHeadOfQueue(),
+            GetHeadOfQueue() == ped ? 1 : 0, (int)m_PedTaskPairs.size() }, false, false);
+    }
+#endif
 
     return true;
 }

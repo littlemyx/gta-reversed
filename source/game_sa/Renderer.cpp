@@ -616,7 +616,7 @@ void CRenderer::ProcessLodRenderLists() {
 #define NOTSA_PRE59(list, e) ((void)0)
 #endif
 #ifdef NOTSA_STATEHASH
-#define NOTSA_PRE115(list, e) const notsa::rr::Pre115Scope pre115Scope_{ list, e } // BOOTLOG115 (log only)
+#define NOTSA_PRE115(list, e) notsa::rr::BootLog121ObjList(list, e); const notsa::rr::Pre115Scope pre115Scope_{ list, e } // BOOTLOG115 (log only); BOOTLOG121: the m30 object rows
 #else
 #define NOTSA_PRE115(list, e) ((void)0)
 #endif
@@ -660,6 +660,9 @@ void CRenderer::PreRender() {
     }
     CHeli::SpecialHeliPreRender();
     CShadows::RenderExtraPlayerShadows();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog121ObjFrameEnd(); // BOOTLOG121 (log only, pure reads)
+#endif
 }
 
 // 0x553A10

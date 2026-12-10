@@ -673,6 +673,41 @@ void BootLog116Row(const char* tag, const CEntity* a, const CEntity* b, const ch
 void BootLog114Frame();
 void BootLog114Task(const char* tag, const CPed* ped);
 void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other = nullptr, const char* names = nullptr, std::initializer_list<float> v = {}, bool callers = false);
+//! BOOTLOG121 (log only, off by default, pure reads). One row layout for three files, `K rec fc seq rand lcg now tag [ent] names=hex/dec.. [callers=..] [extra]`; rec = recorded frame (-1 = boot), fc = frame
+//! counter, rand = gameplay rand count, lcg = RngState(), now = CTimer ms, ent = type / pool slot / model / pos. Ints print as %lld, floats as bits/%.9g. callers = Sh12Stack (offsets for rd44b.py).
+//!   NOTSA_BOOTLOG_GUNCTL=<file> (+ _REC, default 14630-14672): m11 ped slot 38 gun control. "gc.new" (CTaskSimpleGunControl ctor, EVERY ped, no REC filter, callers), "gc.first" (first ProcessPed of a task of slot 38,
+//!   no REC filter, ped task chains), "gc.proc" (after every CTaskSimpleGunControl::ProcessPed: GunControl fields before / after, the ret value, the CTaskSimpleUseGun child, the weapon, task chains),
+//!   "wp.upd" (every CWeapon::Update of the ped: state / clip / total / nextShot before and after, chg = something changed).
+//!   NOTSA_BOOTLOG_ATTR=<file> (+ _REC, default 1290-1301): m126 ped slot 16 attractors. "mgr.bcast" (CPedAttractorManager::BroadcastArrival entry: attractor ptr / type / effect, the ped's registration in each
+//!   manager array, membership of the attractor in its array) and "mgr.bcast.ret"; "at.bcast" / "at.bcast.ret" (CPedAttractor::BroadcastArrival = also the CPedTriggerScriptAttractor one: queue / arrived /
+//!   attract counts, head of queue, the branch + task type that SetTaskForPed gets); "at.reg" / "at.dereg" / "at.settask" (+ ret); "mgr.reg" / "mgr.dereg" / "mgr.rmfx"; all with callers.
+//!   NOTSA_BOOTLOG_OBJ=<file> (+ _REC, default 7440-7451): m30 palm tree (model 717, within 2 m of 1500.289,-1418.703): "pr.list" (the CRenderer::PreRender list l/v/s/i/a/u the entity is in), "pr.end" (once per frame: every
+//!   dummy and object of that model and whether a pr.list row was seen), "mw.in" / "mw.out" (every CEntity::ModifyMatrixForTreeInWind with the matrix of the RwFrame before / after in hex, and the early-exit branch),
+//!   "rw.create" / "rw.delete" (CEntity::CreateRwObject / DeleteRwObject with callers), "obj.ctor" (CObject(CDummyObject*): the dummy's m_matrix, its RwFrame matrix, the matrix copied into the object, hex).
+//!   NOTSA_BOOT_SIDECAR=<file>: ONE line `key=value ...` written at cmd:rr_start before srand(seed) (nothing without the env). Keys: lcg (RngState before srand), count (gameplay rand count so far), radio.act / radio.req
+//!   (CAERadioTrackManager active / requested StationID), radio.mode, radio.menuStation (FrontEndMenuManager.m_nRadioStation), radio.autoSelect, radio.savedSt, radio.savedMs, plus the keys of the boot audit (see statehash.cpp
+//!   BootSidecar121). Export only, nothing is pinned.
+struct Bl121V {
+    long long i{}; float f{}; bool isF{};
+    Bl121V(int v) : i(v) {}
+    Bl121V(unsigned v) : i(v) {}
+    Bl121V(long long v) : i(v) {}
+    Bl121V(unsigned long long v) : i((long long)v) {}
+    Bl121V(float v) : f(v), isF(true) {}
+    Bl121V(const void* p) : i((long long)(intptr_t)p) {}
+};
+enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2 };
+bool BootLog121On(int which, bool always = false);
+void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always = false, bool callers = false, const char* extra = nullptr);
+bool BootLog121PedSlot(const CEntity* e, int slot);
+bool BootLog121ObjWant(const CEntity* e);
+//! the ped's task trees ("p[i]=type>type.. s[i]=..") into buf
+void BootLog121Chains(const CPed* ped, char* buf, size_t n);
+//! the 3 x 3 floats + pos of an RwMatrix (hex), into buf
+void BootLog121RwMat(const void* rwMatrix, char* buf, size_t n);
+void BootLog121ObjList(const char* list, const CEntity* e);
+void BootLog121ObjFrameEnd();
+void BootSidecar121(uint32_t seed);
 struct Ld99Scope {
     explicit Ld99Scope(const char* fn);
     ~Ld99Scope();

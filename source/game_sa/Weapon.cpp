@@ -1203,6 +1203,19 @@ void CWeapon::DoDriveByAutoAiming(CEntity* owner, CVehicle* vehicle, CVector* st
 
 // 0x73DB40
 void CWeapon::Update(CPed* owner) {
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG121 (log only, pure reads): m11 ped slot 38, every Update with the weapon fields before / after
+    struct Wp121 {
+        CWeapon* w; CPed* o; int state; unsigned clip, total, next; bool on;
+        ~Wp121() {
+            if (!on) return;
+            const int st = (int)w->m_State; const unsigned c = (unsigned)w->m_AmmoInClip, t = (unsigned)w->m_TotalAmmo, n = (unsigned)w->m_TimeForNextShotMs;
+            notsa::rr::BootLog121Row(notsa::rr::BL121_GUNCTL, "wp.upd", o, "type,stateIn,state,clipIn,clip,totalIn,total,nextIn,next,chg,prevMs",
+                { (int)w->m_Type, state, st, clip, c, total, t, next, n, (state != st || clip != c || total != t || next != n) ? 1 : 0, (unsigned)CTimer::GetPreviousTimeInMS() });
+        }
+    } wp121{ this, owner, (int)m_State, (unsigned)m_AmmoInClip, (unsigned)m_TotalAmmo, (unsigned)m_TimeForNextShotMs,
+        notsa::rr::BootLog121PedSlot(owner, 38) && notsa::rr::BootLog121On(notsa::rr::BL121_GUNCTL) };
+#endif
     const auto wi = &GetWeaponInfo(owner);
     const auto ao = &wi->GetAimingOffset();
 

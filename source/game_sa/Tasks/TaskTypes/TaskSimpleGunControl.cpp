@@ -2,6 +2,9 @@
 #include "TaskSimpleGunControl.h"
 #include "TaskSimpleUseGun.h"
 #include "TaskSimpleDuck.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskSimpleGunControl::InjectHooks() {
     RH_ScopedVirtualClass(CTaskSimpleGunControl, 0x86d76c, 9);
@@ -32,6 +35,11 @@ CTaskSimpleGunControl::CTaskSimpleGunControl(CEntity* targetEntity, CVector cons
     m_attackIntervalMult{1.f}
 {
     CEntity::SafeRegisterRef(m_targetEntity);
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG121 (log only, pure reads): every CTaskSimpleGunControl creation, no REC filter
+    notsa::rr::BootLog121Row(notsa::rr::BL121_GUNCTL, "gc.new", m_targetEntity, "this,firingTask,burst,leisure,tx,ty,tz,mx,my,mz", { (const void*)this, (int)m_firingTask, (int)m_burstAmmoCnt, m_leisureDurMs,
+        m_targetPos.x, m_targetPos.y, m_targetPos.z, m_moveTarget.x, m_moveTarget.y, m_moveTarget.z }, true, true);
+#endif
 }
 
 CTaskSimpleGunControl::CTaskSimpleGunControl(const CTaskSimpleGunControl& o) :
@@ -80,6 +88,42 @@ bool CTaskSimpleGunControl::MakeAbortable(CPed* ped, eAbortPriority priority, CE
 
 // 0x625270
 bool CTaskSimpleGunControl::ProcessPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG121 (log only, pure reads): m11 ped slot 38, GunControl + UseGun child + weapon after every ProcessPed
+    if (!notsa::rr::BootLog121PedSlot(ped, 38)) {
+        return ProcessPedImpl(ped);
+    }
+    static std::vector<const void*> s_first121;
+    if (std::find(s_first121.begin(), s_first121.end(), (const void*)this) == s_first121.end() && notsa::rr::BootLog121On(notsa::rr::BL121_GUNCTL, true)) {
+        s_first121.push_back(this);
+        char ch[600]; notsa::rr::BootLog121Chains(ped, ch, sizeof ch);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_GUNCTL, "gc.first", ped, "this,firingTask,burst,leisure,nextAtk,finished,tgt", { (const void*)this, (int)m_firingTask, (int)m_burstAmmoCnt, m_leisureDurMs, m_nextAtkTimeMs, m_isFinished ? 1 : 0, (const void*)m_targetEntity }, true, true, ch);
+    }
+    if (!notsa::rr::BootLog121On(notsa::rr::BL121_GUNCTL)) {
+        return ProcessPedImpl(ped);
+    }
+    const int      leisure0 = m_leisureDurMs;
+    const int      firing0  = (int)m_firingTask;
+    const unsigned next0    = m_nextAtkTimeMs;
+    const int      fin0     = m_isFinished ? 1 : 0;
+    const int      burst0   = (int)m_burstAmmoCnt;
+    const bool     ret      = ProcessPedImpl(ped);
+    auto* const    ug       = ped->GetIntelligence()->GetTaskUseGun();
+    const auto&    w        = ped->GetActiveWeapon();
+    char ch[600]; notsa::rr::BootLog121Chains(ped, ch, sizeof ch);
+    notsa::rr::BootLog121Row(notsa::rr::BL121_GUNCTL, "gc.proc", ped,
+        "this,ret,leisureIn,leisure,firingIn,firing,burstIn,burst,nextAtkIn,nextAtk,finIn,fin,first,los,aimImm,tsMs,prevMs,ug,ugFin,ugHasFired,ugLast,ugNext,ugCountDown,ugBurstLen,ugBurstShots,ugInCtl,ugRHand,ugLHand,wType,wState,wClip,wTotal,wNextShot",
+        { (const void*)this, ret ? 1 : 0, leisure0, m_leisureDurMs, firing0, (int)m_firingTask, burst0, (int)m_burstAmmoCnt, next0, m_nextAtkTimeMs, fin0, m_isFinished ? 1 : 0, m_isFirstTime ? 1 : 0, m_isLOSBlocked ? 1 : 0, m_aimImmidiately ? 1 : 0,
+          (float)CTimer::GetTimeStepInMS(), (unsigned)CTimer::GetPreviousTimeInMS(),
+          (const void*)ug, ug ? (int)ug->m_IsFinished : -1, ug ? (int)ug->m_HasFiredGun : -1, ug ? (int)ug->m_LastCmd : -1, ug ? (int)ug->m_NextCmd : -1, ug ? (int)ug->m_CountDownFrames : -1, ug ? (int)ug->m_BurstLength : -1, ug ? (int)ug->m_BurstShots : -1,
+          ug ? (int)ug->m_IsInControl : -1, ug ? (int)ug->m_IsFiringGunRightHandThisFrame : -1, ug ? (int)ug->m_IsFiringGunLeftHandThisFrame : -1,
+          (int)w.m_Type, (int)w.m_State, (unsigned)w.m_AmmoInClip, (unsigned)w.m_TotalAmmo, (unsigned)w.m_TimeForNextShotMs },
+        false, false, ch);
+    return ret;
+}
+
+bool CTaskSimpleGunControl::ProcessPedImpl(CPed* ped) {
+#endif
     if (m_isFinished) {
         if (const auto useGun = ped->GetIntelligence()->GetTaskUseGun()) {
             useGun->m_CountDownFrames = std::min<uint8>(useGun->m_CountDownFrames, 4u);

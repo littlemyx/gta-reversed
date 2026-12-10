@@ -68,6 +68,10 @@
 #include "Weather.h"
 #include "Clock.h"
 #include "MenuManager.h"
+#include "AERadioTrackManager.h" // BOOTLOG121 sidecar
+#include "AudioEngine.h"
+#include "AEPedSpeechAudioEntity.h"
+#include "AEFrontendAudioEntity.h"
 #include "AnimBlendAssociation.h"
 #include "Animation/AnimBlendFrameData.h" // BOOTLOG96
 #include "IplStore.h" // BOOTLOG79 W rows
@@ -644,6 +648,7 @@ void Record() {
 }
 
 void StartRecording(uint32_t seed) {
+    BootSidecar121(seed); // BOOTLOG121 (NOTSA_BOOT_SIDECAR, export only): the boot state that rand() decided, BEFORE srand(seed)
     if (g_recording) CloseTrace();
     const auto& path = Cfg().trace;
     if (path.empty()) { NOTSA_LOG_WARN("rr_start: NOTSA_RR_TRACE is not set, nothing is recorded"); return; }
@@ -4516,6 +4521,131 @@ void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std:
         }
     }
     std::fprintf(h, "\n"); std::fflush(h);
+}
+
+// BOOTLOG121 (log only, off by default, pure reads). See statehash.h.
+static FILE* Bl121File(int which) {
+    static FILE* f[3] = {}; static bool init[3] = {};
+    static const char* const envs[3] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ" };
+    return Boot8File(envs[which], f[which], init[which]);
+}
+bool BootLog121On(int which, bool always) {
+    if (!Bl121File(which)) return false;
+    if (always) return true;
+    static const char* const recs[3] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC" };
+    static const char* const defs[3] = { "14630-14672", "1290-1301", "7440-7451" };
+    static std::vector<std::pair<int, int>> ranges[3]; static bool rinit[3] = {};
+    if (!rinit[which]) { rinit[which] = true; ranges[which] = Boot30Ranges(recs[which], defs[which]); }
+    return g_recording && Boot30In(ranges[which], LoadLogRecFrame());
+}
+bool BootLog121PedSlot(const CEntity* e, int slot) {
+    return e && e->GetIsTypePed() && (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e))) == slot;
+}
+bool BootLog121ObjWant(const CEntity* e) {
+    if (!e || e->m_nModelIndex != 717) return false;
+    const auto& p = e->GetPosition();
+    return std::fabs(p.x - 1500.289f) < 2.f && std::fabs(p.y + 1418.703f) < 2.f;
+}
+void BootLog121Chains(const CPed* ped, char* b, size_t n) {
+    size_t o = 0; b[0] = 0; if (!ped) return;
+    auto& tm = const_cast<CPed*>(ped)->GetIntelligence()->GetTaskManager();
+    auto chain = [&](CTask* t) { for (int d = 0; t && d < 8 && o + 16 < n; t = t->GetSubTask(), d++) o += (size_t)std::snprintf(b + o, n - o, "%s%d", d ? ">" : "", (int)t->GetTaskType()); };
+    for (int i = 0; i < TASK_PRIMARY_MAX; i++) if (tm.m_aPrimaryTasks[i] && o + 16 < n) { o += (size_t)std::snprintf(b + o, n - o, " p%d=", i); chain(tm.m_aPrimaryTasks[i]); }
+    for (int i = 0; i < TASK_SECONDARY_MAX; i++) if (tm.m_aSecondaryTasks[i] && o + 16 < n) { o += (size_t)std::snprintf(b + o, n - o, " s%d=", i); chain(tm.m_aSecondaryTasks[i]); }
+}
+void BootLog121RwMat(const void* rwMatrix, char* b, size_t n) {
+    if (!rwMatrix) { std::snprintf(b, n, "null"); return; }
+    const auto* m = static_cast<const RwMatrix*>(rwMatrix);
+    const auto f = [](float x) { return std::bit_cast<uint32_t>(x); };
+    std::snprintf(b, n, "right=%08x,%08x,%08x up=%08x,%08x,%08x/%.9g,%.9g,%.9g at=%08x,%08x,%08x/%.9g,%.9g,%.9g pos=%08x,%08x,%08x flags=%x",
+        f(m->right.x), f(m->right.y), f(m->right.z), f(m->up.x), f(m->up.y), f(m->up.z), (double)m->up.x, (double)m->up.y, (double)m->up.z,
+        f(m->at.x), f(m->at.y), f(m->at.z), (double)m->at.x, (double)m->at.y, (double)m->at.z, f(m->pos.x), f(m->pos.y), f(m->pos.z), (unsigned)m->flags);
+}
+void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always, bool callers, const char* extra) {
+    if (!BootLog121On(which, always)) return;
+    FILE* h = Bl121File(which);
+    static unsigned lastFc[3] = { ~0u, ~0u, ~0u }; static int seq[3] = {};
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc[which]) { lastFc[which] = fc; seq[which] = 0; }
+    std::fprintf(h, "K rec=%d fc=%u seq=%d rand=%llu lcg=%08x now=%u %s", g_recording ? LoadLogRecFrame() : -1, fc, seq[which]++, (unsigned long long)RandCount(), (unsigned)RngState(), (unsigned)CTimer::GetTimeInMS(), tag);
+    if (e) Ug114Ent(h, "e", e);
+    if (names) {
+        const char* nm = names;
+        for (const Bl121V& x : v) {
+            const char* en = nm; while (*en && *en != ',') en++;
+            if (x.isF) std::fprintf(h, " %.*s=%08x/%.9g", (int)(en - nm), nm, std::bit_cast<uint32_t>(x.f), (double)x.f);
+            else       std::fprintf(h, " %.*s=%lld", (int)(en - nm), nm, x.i);
+            nm = *en ? en + 1 : en;
+        }
+    }
+    if (callers) { char st[300]; Sh12Stack(st, sizeof st, 1); std::fprintf(h, " callers=%s", st); }
+    if (extra && extra[0]) std::fprintf(h, " %s", extra);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+// m30: the CRenderer::PreRender lists, per frame
+static std::vector<const CEntity*> s_obj121Seen;
+void BootLog121ObjList(const char* list, const CEntity* e) {
+    if (!BootLog121On(BL121_OBJ) || !BootLog121ObjWant(e)) return;
+    s_obj121Seen.push_back(e);
+    BootLog121Row(BL121_OBJ, "pr.list", e, "rw,visible,offscreen,preRenderFx", { e->GetRwObject() ? 1 : 0, (int)e->m_bIsVisible, (int)e->m_bOffscreen, (int)e->m_bHasPreRenderEffects }, false, false, list);
+}
+void BootLog121ObjFrameEnd() {
+    if (!BootLog121On(BL121_OBJ)) { s_obj121Seen.clear(); return; }
+    const auto scan = [](auto* pool, const char* kind) {
+        if (!pool) return;
+        for (int i = 0; i < pool->GetSize(); i++) {
+            const CEntity* e = pool->GetAt(i);
+            if (!e || !BootLog121ObjWant(e)) continue;
+            const bool seen = std::find(s_obj121Seen.begin(), s_obj121Seen.end(), e) != s_obj121Seen.end();
+            BootLog121Row(BL121_OBJ, "pr.end", e, "slot,seen,rw,visible,offscreen,preRenderFx", { i, seen ? 1 : 0, e->GetRwObject() ? 1 : 0, (int)e->m_bIsVisible, (int)e->m_bOffscreen, (int)e->m_bHasPreRenderEffects }, false, false, kind);
+        }
+    };
+    scan(GetDummyPool(), "dummy"); scan(GetObjectPool(), "object");
+    s_obj121Seen.clear();
+}
+
+// NOTSA_BOOT_SIDECAR=<file> (export only, pure reads): ONE line of key=value pairs written at cmd:rr_start BEFORE srand(seed). Integers are decimal, keys ending in .f are float bit patterns (hex).
+// Boot audit (exe120u, m66 boot, rd41 deep stacks; the draws before rr_start = idx 0..count-1): the draws whose result is still alive at rr_start and which a TS boot with a different draw count cannot reproduce are
+//   radio.*  (CAERadioTrackManager::Reset idx 66108 / 66830 = act / req; DoSettingsBeforeStartingAGame idx 67191 = menuStation), weather.* (CWeather::Update: 669 draws over the boot frames),
+//   carctrl.madChase.f (CCarCtrl::Init idx 67192, TimeNextMadDriverChaseCreated), speech.nextPlay (CAEPedSpeechAudioEntity::StaticInitialise 720 draws + Reset 360: gGlobalSpeechContextNextPlayTime), frontend.tuneSeed
+//   (CAEFrontendAudioEntity::Initialise idx 66109), and with NOTSA_BOOT_SIDECAR_SEEDS=1 seed.bld / seed.dummy (CEntity::m_nRandomSeed of every building / dummy object by pool slot: 56k draws of the IPL load; the tree wind
+//   offset and other per-entity random state read it). Not exported: the boot population (cars / peds / objects of CPopulation, CCarCtrl, CPopCycle, CPlantMgr, CBirds: ~230k draws of the boot frames, whole entities),
+//   CPostEffects noise raster / heat haze points (render only), CLoadingScreen splash choice (cosmetic), CCamera::Process shake draws (transient), the ped speech / radio sound draws of the boot frames.
+void BootSidecar121(uint32_t seed) {
+    const char* p = std::getenv("NOTSA_BOOT_SIDECAR");
+    if (!p || !p[0]) return;
+    FILE* h = std::fopen(p, "w");
+    if (!h) return;
+    const auto f = [&](const char* k, float v) { std::fprintf(h, " %s.f=%08x", k, std::bit_cast<uint32_t>(v)); };
+    const auto i = [&](const char* k, long long v) { std::fprintf(h, " %s=%lld", k, v); };
+    std::fprintf(h, "seed=%u", seed);
+    i("lcg", (long long)RngState()); i("count", (long long)RandCount());
+    i("fc", (long long)CTimer::GetFrameCounter()); i("ms", (long long)CTimer::GetTimeInMS());
+    auto& rm = AERadioTrackManager;
+    i("radio.act", (long long)rm.m_ActiveSettings.StationID); i("radio.req", (long long)rm.m_RequestedSettings.StationID); i("radio.mode", (long long)rm.m_nMode);
+    i("radio.menuStation", (long long)FrontEndMenuManager.m_nRadioStation); i("radio.autoSelect", (long long)rm.m_bRadioAutoSelect);
+    i("radio.savedSt", (long long)rm.m_nSavedRadioStationId); i("radio.savedMs", (long long)rm.m_nSavedTimeMs);
+    i("weather.old", (long long)CWeather::OldWeatherType); i("weather.new", (long long)CWeather::NewWeatherType); i("weather.inList", (long long)CWeather::WeatherTypeInList);
+    i("weather.forced", (long long)CWeather::ForcedWeatherType); i("weather.region", (long long)CWeather::WeatherRegion);
+    f("weather.interp", CWeather::InterpolationValue); f("weather.wind", CWeather::Wind); f("weather.windClipped", CWeather::WindClipped);
+    f("weather.windDirX", CWeather::WindDir.x); f("weather.windDirY", CWeather::WindDir.y); f("weather.windDirZ", CWeather::WindDir.z);
+    f("weather.rain", CWeather::Rain); f("weather.cloud", CWeather::CloudCoverage); f("weather.foggy", CWeather::Foggyness); f("weather.foggySF", CWeather::Foggyness_SF);
+    f("weather.extraSunny", CWeather::ExtraSunnyness); f("weather.wetRoads", CWeather::WetRoads); f("weather.sandstorm", CWeather::Sandstorm); f("weather.rainbow", CWeather::Rainbow);
+    f("weather.sunGlare", CWeather::SunGlare); f("weather.heatHaze", CWeather::HeatHaze); f("weather.wavyness", CWeather::Wavyness); f("weather.underWaterness", CWeather::UnderWaterness);
+    f("carctrl.madChase", CCarCtrl::TimeNextMadDriverChaseCreated);
+    i("frontend.tuneSeed", (long long)AudioEngine.m_FrontendAE.m_nbLoadingTuneSeed);
+    std::fprintf(h, " speech.nextPlay=");
+    { bool first = true; for (const uint32 t : CAEPedSpeechAudioEntity::gGlobalSpeechContextNextPlayTime) { std::fprintf(h, "%s%u", first ? "" : ",", (unsigned)t); first = false; } }
+    i("pool.peds", GetPedPool() ? GetPedPool()->GetNoOfUsedSpaces() : -1); i("pool.vehs", GetVehiclePool() ? GetVehiclePool()->GetNoOfUsedSpaces() : -1);
+    i("pool.objs", GetObjectPool() ? GetObjectPool()->GetNoOfUsedSpaces() : -1); i("pool.dummies", GetDummyPool() ? GetDummyPool()->GetNoOfUsedSpaces() : -1); i("pool.blds", GetBuildingPool() ? GetBuildingPool()->GetNoOfUsedSpaces() : -1);
+    if (const char* s = std::getenv("NOTSA_BOOT_SIDECAR_SEEDS"); s && *s == '1') {
+        const auto seeds = [&](const char* k, auto* pool) {
+            std::fprintf(h, " %s=", k);
+            if (!pool) return;
+            for (int n = 0; n < pool->GetSize(); n++) { const CEntity* e = pool->GetAt(n); std::fprintf(h, "%s%d", n ? "," : "", e ? (int)e->m_nRandomSeed : -1); }
+        };
+        seeds("seed.bld", GetBuildingPool()); seeds("seed.dummy", GetDummyPool());
+    }
+    std::fprintf(h, "\n"); std::fclose(h);
 }
 
 // BOOTLOG29 (log only, off by default). See statehash.h.

@@ -1751,7 +1751,7 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent* e, CTask* tactive, CTask
         m_Ped->physicalFlags.bSubmergedInWater = true;
         m_Ped->physicalFlags.bTouchingWater = true;
 
-        if (m_Ped->m_fHealth <= 0.f) {
+        if (!(m_Ped->m_fHealth > 0.f)) { // 0x4BA419..0x4BA424: fcomp 0 / test ah,0x41 / jne -> Die arm, taken for health <= 0 AND NaN; InAirAndLand only for ordered > 0
             m_EventResponseTask = new CTaskComplexDie{ (eWeaponType)(int8)ko->m_knockOffType, ANIM_GROUP_DEFAULT, anim, 4.f };
         } else {
             m_EventResponseTask = new CTaskComplexInAirAndLand{ false, false };
@@ -1764,7 +1764,7 @@ void CEventHandler::ComputeKnockOffBikeResponse(CEvent* e, CTask* tactive, CTask
         return;
     }
 
-    if (m_Ped->m_fHealth > 0.f) {
+    if (!(m_Ped->m_fHealth <= 0.f)) { // 0x4BA4C0..0x4BA4C5: fcomp 0 / test ah,0x41 / jp -> alive arm for ordered > 0 AND NaN (C0 and C3 both set); the dead arm only for ordered <= 0
         if (ko->m_knockOffType != KNOCK_OFF_TYPE_NONE) {
             m_EventResponseTask = new CTaskComplexFallAndGetUp{ anim, ANIM_GROUP_DEFAULT, (int32)time };
 

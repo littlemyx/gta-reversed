@@ -242,14 +242,23 @@ bool CQuadBike::ProcessAI(uint32& extraHandlingFlags) {
 
             float fTurnForcePerTimeStep = 0.0f;
             const float fLeanDirection = DotProduct(m_vecTurnSpeed, m_matrix->GetRight());
-            if (m_sRideAnimData.LeanFwd >= 0.0f || fLeanDirection >= m_pHandling->m_fLeanBakCOM) {
+            // 0x6CE5B6-0x6CE5DE: the lean-back arm is entered only for ordered `LeanFwd < 0 && fLeanDirection < LeanBakCOM`
+            // (fcomp 0.0 / test ah,5 / jp -> forward arm; fcom [bike+0xC] / test ah,5 / jp -> forward arm; x87 table row `test ah,5 / jp`:
+            // acts on ordered), so NaN in either operand takes the forward arm; the port's `>=` pair sent NaN to lean-back.
+            // 0x6CE629-0x6CE643 / 0x6CE73C-0x6CE751: the speed cap is `mag > 0.1 ? 0.1 : mag` (fcomp 0.1 / test ah,0x41 / jne -> mag),
+            // so a NaN speed stays NaN; std::min(0.1f, NaN) gave 0.1f.
+            const auto MinSpeedCap = [&] {
+                const float mag = m_vecMoveSpeed.Magnitude();
+                return mag > 0.1f ? 0.1f : mag;
+            };
+            if (!(m_sRideAnimData.LeanFwd < 0.0f && fLeanDirection < m_pHandling->m_fLeanBakCOM)) {
                 // Lean forward
                 if (m_sRideAnimData.LeanFwd > 0.0f) {
                     if (fLeanDirection > -m_pHandling->m_fLeanFwdCOM) {
                         if (m_nNumContactWheels) {
                             if (m_BrakePedal > 0.0f) {
                                 fTurnForcePerTimeStep =
-                                    m_pHandling->m_fLeanFwdForce * m_fTurnMass * m_sRideAnimData.LeanFwd * std::min(0.1f, m_vecMoveSpeed.Magnitude());
+                                    m_pHandling->m_fLeanFwdForce * m_fTurnMass * m_sRideAnimData.LeanFwd * MinSpeedCap();
                             }
                         } else {
                             fTurnForcePerTimeStep = m_fTurnMass * m_sRideAnimData.LeanFwd * 0.0015f;
@@ -263,7 +272,7 @@ bool CQuadBike::ProcessAI(uint32& extraHandlingFlags) {
                 if (m_nNumContactWheels) {
                     if (m_BrakePedal == 0.0f && !vehicleFlags.bIsHandbrakeOn) {
                         fTurnForcePerTimeStep =
-                            m_pHandling->m_fLeanBakForce * m_fTurnMass * m_sRideAnimData.LeanFwd * std::min(0.1f, m_vecMoveSpeed.Magnitude());
+                            m_pHandling->m_fLeanBakForce * m_fTurnMass * m_sRideAnimData.LeanFwd * MinSpeedCap();
                     }
                 } else {
                     fTurnForcePerTimeStep = m_fTurnMass * m_sRideAnimData.LeanFwd * 0.0015f;

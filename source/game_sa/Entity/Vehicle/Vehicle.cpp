@@ -3568,7 +3568,7 @@ void CVehicle::ProcessWheel(CVector& wheelFwd, CVector& wheelRight,
     if (bDriving) {
         fwd = thrust;
         if (right > 0.0) {
-            if (!(right <= adhesion)) {
+            if (right > adhesion) { // 0x6D6DD0..0x6D6DD9: fcom adhesion / test ah,0x41 / jne -> keeps right for <, == AND NaN adhesion; only an ordered > clamps
                 right = adhesion;
             }
         } else {

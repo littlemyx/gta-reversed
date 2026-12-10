@@ -5312,7 +5312,9 @@ CObject* CAutomobile::SpawnFlyingComponent(eCarNodes nodeIndex, uint32 collision
     // 0x6A88D5-0x6A8931: the third test is the NODE (windscreen), not collision type 18; the car must be upright (up.z > 0.0, a double compare), not flipped
     const bool isBonnetBootOrWindscreen = collisionType == 3 || collisionType == 4 || nodeIndex == eCarNodes::CAR_WINDSCREEN;
     const auto GetMoveSpeedZ = [&, this] {
-        if (m_vecMoveSpeed.z <= 0.f) {
+        // 0x6A88D5-0x6A88E3: fcomp 0.0 / test ah,0x41 / jne -> the `* 1.5` arm only for ordered z > 0 (x87 row `test ah,0x41 / jne skip`: acts on `>`),
+        // NaN takes the `<= 0` arm; the port tested `z <= 0` and sent NaN to the `* 1.5` arm.
+        if (!(m_vecMoveSpeed.z > 0.f)) {
             if (m_matrix->GetUp().z > 0.0f && isBonnetBootOrWindscreen) {
                 return 0.04f - m_vecMoveSpeed.z * 1.5f;
             }
@@ -6836,11 +6838,13 @@ void CAutomobile::FireTruckControl(CFire* fire) {
 
         float doomVerticalRotDiff = doomVerticalRotation - m_fDoomVerticalRotation;
         float timeStep = CTimer::GetTimeStep() * ExeRecip(100.0f);
-        if (std::fabs(doomVerticalRotDiff) >= timeStep) {
-            if (doomVerticalRotDiff <= 0.0f)
-                m_fDoomVerticalRotation -= timeStep;
-            else
+        // 0x729F28-0x729F5C: fabs(diff) vs T is fcomp / test ah,5 / jnp -> the snap needs an ordered |diff| < T (a NaN diff takes the step arm), then the
+        // step is test ah,0x41 / jne over `diff > 0` (ordered): R += T, anything else (<= 0 or NaN) R -= T
+        if (!(std::fabs(doomVerticalRotDiff) < timeStep)) {
+            if (doomVerticalRotDiff > 0.0f)
                 m_fDoomVerticalRotation += timeStep;
+            else
+                m_fDoomVerticalRotation -= timeStep;
         } else {
             m_fDoomVerticalRotation = doomVerticalRotation; // 0x729F5E: within one step: snap to the target (the port left it unchanged)
         }
@@ -6853,7 +6857,8 @@ void CAutomobile::FireTruckControl(CFire* fire) {
         {
             CPad* pad = CPad::GetPad();
             m_fDoomVerticalRotation   -= ((float)pad->GetCarGunLeftRight() * CTimer::GetTimeStep() * ExeRecip(20.0f)) / 128.0f;
-            m_fDoomHorizontalRotation += ((float)pad->GetCarGunUpDown()    * CTimer::GetTimeStepInSeconds()) / 128.0f;
+            // 0x729D63-0x729D79: fild * ts, * 0.02f (0x872A4C), * (1/128): the 0.02 scale is applied after the stick*ts product (GetTimeStepInSeconds() would round ts*0.02 first)
+            m_fDoomHorizontalRotation += (((float)pad->GetCarGunUpDown() * CTimer::GetTimeStep()) * ExeRecip(50.0f)) / 128.0f;
         }
         else {
             CVector frontDot = GetMatrix().InverseTransformVector(activeCam.m_vecFront);

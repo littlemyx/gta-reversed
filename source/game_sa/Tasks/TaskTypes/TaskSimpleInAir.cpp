@@ -102,7 +102,9 @@ bool CTaskSimpleInAir::ProcessPed(CPed* ped)
     {
         ped->ApplyMoveForce(0.0F, 0.0F, CTimer::GetTimeStep() * ped->m_fMass * 0.35F * GAME_GRAVITY);
     }
-    else if (ped->m_vecMoveSpeed.z > 0.0F && !ped->m_vecMoveSpeed.IsZero()
+    // 0x68087D-0x6808BB: fld z / fcomp 0.0 / test ah,0x41 / jnp -> the zero-test arm is skipped only for ordered `z <= 0` (x87 row `test ah,0x41 / jnp`: exactly one of C0/C3),
+    // so NaN z enters it; the port's `z > 0.0F` skipped it for NaN
+    else if (!(ped->m_vecMoveSpeed.z <= 0.0F) && !ped->m_vecMoveSpeed.IsZero()
         || !m_bUsingFallGlide && (ped->m_nPedState == PEDSTATE_DIE || ped->m_nPedState == PEDSTATE_DEAD)
         )
     {
@@ -122,7 +124,10 @@ bool CTaskSimpleInAir::ProcessPed(CPed* ped)
     }
     else
     {
-        m_fMinZSpeed = std::min(ped->m_vecMoveSpeed.z, m_fMinZSpeed);
+        // 0x6809AF-0x6809BF: fld z / fcomp minZ / test ah,5 / jp -> the store happens only for ordered `z < minZ`; std::min(z, minZ) assigned z when either was NaN
+        if (ped->m_vecMoveSpeed.z < m_fMinZSpeed) {
+            m_fMinZSpeed = ped->m_vecMoveSpeed.z;
+        }
 
         bool bStopFalling = ped->bIsStanding;
         if (!bStopFalling)

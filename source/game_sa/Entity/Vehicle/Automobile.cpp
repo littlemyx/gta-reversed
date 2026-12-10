@@ -6075,7 +6075,8 @@ void CAutomobile::TankControl()
         m_fDoomHorizontalRotation += ((float)pad->GetCarGunUpDown() * CTimer::GetTimeStep() * 0.005f) / 128.0f;
     } else {
         CVector frontDot = GetMatrix().InverseTransformVector(activeCam.m_vecFront);
-        float doomVerticalRotation   = x87::atan2(-frontDot.x, frontDot.y);
+        // 0x6AEA6F-0x6AEB2F: the fpatan result is never stored as a float, it stays on the FPU stack (unrounded) through the wrap, the difference and the snap
+        x87d doomVerticalRotation   = x87::atan2(-frontDot.x, frontDot.y);
         float doomHorizontalRotation = X87R(x87::atan2(frontDot.z, frontDot.Magnitude2D()) + DegreesToRadians(15));
 
         if (doomVerticalRotation < m_fDoomVerticalRotation - PI)
@@ -6084,11 +6085,12 @@ void CAutomobile::TankControl()
             doomVerticalRotation = doomVerticalRotation - TWO_PI;
 
         // 0x6AEADF-0x6AEB2F: the vertical rotation snaps to the target within one step (like the horizontal one below)
-        const float doomVerticalRotDiff = doomVerticalRotation - m_fDoomVerticalRotation;
+        // x87 table: after `fcompp` (diff vs -step) `test ah,5 / jp` snaps on diff >= -step AND on NaN, so the third arm is `diff < -step` only
+        const x87d doomVerticalRotDiff = doomVerticalRotation - (x87d)m_fDoomVerticalRotation;
         float timeStep = CTimer::GetTimeStep() * 0.015f;
         if (doomVerticalRotDiff > timeStep)
             m_fDoomVerticalRotation += timeStep;
-        else if (doomVerticalRotDiff > -timeStep)
+        else if (!(doomVerticalRotDiff < -timeStep))
             m_fDoomVerticalRotation = (float)doomVerticalRotation;
         else
             m_fDoomVerticalRotation -= timeStep;
@@ -6097,7 +6099,7 @@ void CAutomobile::TankControl()
         timeStep = CTimer::GetTimeStep() * 0.005f;
         if (doomHorizontalRotDiff > timeStep)
             m_fDoomHorizontalRotation += timeStep;
-        else if (doomHorizontalRotDiff >= -timeStep)
+        else if (!(doomHorizontalRotDiff < -timeStep)) // 0x6AEB6A-0x6AEB71: test ah,5 / jp snaps on >= and on NaN
             m_fDoomHorizontalRotation = doomHorizontalRotation;
         else
             m_fDoomHorizontalRotation -= timeStep;
@@ -6116,7 +6118,9 @@ void CAutomobile::TankControl()
     }
     else if (m_fDoomVerticalRotation > DegreesToRadians(90) || m_fDoomVerticalRotation < -DegreesToRadians(90)) {
         // 0x6AEC95-0x6AECDD: std::max(-1.0f, cos * 1.3f) (0x420800) feeds the formula, there is no separate branch for < -1
-        const float cosDoomVerticalRot = std::max(-1.0f, (float)X87R(x87::cos(m_fDoomVerticalRotation) * 1.3f));
+        // 0x420800(-1.0f, x) is `a > b ? a : b` (fcomp / test ah,0x41 / jne returns arg2), so a NaN product stays NaN (std::max(-1.0f, NaN) gave -1)
+        const float cosDoomProduct     = (float)X87R(x87::cos(m_fDoomVerticalRotation) * 1.3f);
+        const float cosDoomVerticalRot = (-1.0f > cosDoomProduct) ? -1.0f : cosDoomProduct;
         const float doomHorizontalRot = (float)(X87R((x87d)DOOM_HORIZONTAL_ROT_MIN - X87R((x87d)cosDoomVerticalRot * (x87d)(-DegreesToRadians(3) - DOOM_HORIZONTAL_ROT_MIN))));
         if (doomHorizontalRot > m_fDoomHorizontalRotation)
             m_fDoomHorizontalRotation = doomHorizontalRot;

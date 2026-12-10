@@ -124,7 +124,10 @@ bool CTaskSimpleInAir::ProcessPed(CPed* ped)
     }
     else
     {
-        m_fMinZSpeed = std::min(ped->m_vecMoveSpeed.z, m_fMinZSpeed);
+        // 0x6809AF-0x6809BF: fld z / fcomp minZ / test ah,5 / jp -> the store happens only for ordered `z < minZ`; std::min(z, minZ) assigned z when either was NaN
+        if (ped->m_vecMoveSpeed.z < m_fMinZSpeed) {
+            m_fMinZSpeed = ped->m_vecMoveSpeed.z;
+        }
 
         bool bStopFalling = ped->bIsStanding;
         if (!bStopFalling)

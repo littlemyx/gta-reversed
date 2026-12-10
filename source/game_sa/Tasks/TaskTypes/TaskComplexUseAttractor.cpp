@@ -11,6 +11,9 @@
 #include "TaskComplexUseScriptedAttractor.h"
 #include "TaskComplexSunbathe.h"
 #include "InterestingEvents.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskComplexUseAttractor::InjectHooks() {
     RH_ScopedVirtualClass(CTaskComplexUseAttractor, 0x86e134, 11);
@@ -110,6 +113,19 @@ CTask* CTaskComplexUseAttractor::CreateFirstSubTask(CPed* ped) {
         }
     }();
 
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog121PedSlot(ped, 16)) { // BOOTLOG121 NOTSA_BOOTLOG_ATTR2 (log only, pure reads; the branch code mirrors the PED_ATTRACTOR_TRIGGER_SCRIPT case above)
+        CEntity* const en = m_attractor->m_Entity;
+        const bool trig = m_attractor->GetType() == PED_ATTRACTOR_TRIGGER_SCRIPT;
+        const bool loaded = trig && CTheScripts::ScriptsForBrains.HasAttractorScriptBrainWithThisNameLoaded(m_attractor->m_ScriptName);
+        int br = 0; // 0 not a trigger-script attractor, 1 ped has a brain (null), 2 brain not loaded (null), 3 attractor entity null (null), 4 entity not object -> brain started + task, 5 object with bEnableDisabledAttractors -> brain started + task, 6 object without it -> Clear + task only
+        if (trig) {
+            br = ped->bHasAScriptBrain ? 1 : !loaded ? 2 : !en ? 3 : !en->GetIsTypeObject() ? 4 : en->AsObject()->objectFlags.bEnableDisabledAttractors ? 5 : 6;
+        }
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "ua.first", ped, "task,attractor,type,hasBrain,loaded,entity,entType,entModel,fx,branch,retNull,taskType", { (const void*)this, (const void*)m_attractor, (int)m_attractor->GetType(), ped->bHasAScriptBrain ? 1 : 0,
+            loaded ? 1 : 0, (const void*)en, en ? (int)en->GetType() : -1, en ? (int)en->m_nModelIndex : -1, (const void*)m_attractor->GetEffect(), br, task ? 0 : 1, task ? (int)task->GetTaskType() : -1 }, false, true);
+    }
+#endif
     if (!task) {
         GetPedAttractorManager()->BroadcastDeparture(ped, m_attractor);
     }

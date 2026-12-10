@@ -6,6 +6,9 @@
 
 #include "EventPedCollisionWithPed.h"
 #include "Scripted2dEffects.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskComplexUseEffect::InjectHooks() {
     RH_ScopedVirtualClass(CTaskComplexUseEffect, 0x86e0d8, 11);
@@ -84,6 +87,12 @@ CTask* CTaskComplexUseEffect::CreateNextSubTask(CPed* ped) {
 // 0x632460
 CTask* CTaskComplexUseEffect::CreateFirstSubTask(CPed* ped) {
     CEntity::ChangeEntityReference(m_Ped, ped);
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog121PedSlot(ped, 16)) { // BOOTLOG121 NOTSA_BOOTLOG_ATTR2 (log only, pure reads)
+        notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "ue.first", ped, "task,fx,fxIndex,entity,entType,entModel,abort,moveState,havePedAttr", { (const void*)this, (const void*)m_2dFx, CScripted2dEffects::GetIndex(m_2dFx),
+            (const void*)m_Entity, m_Entity ? (int)m_Entity->GetType() : -1, m_Entity ? (int)m_Entity->m_nModelIndex : -1, m_bAbort ? 1 : 0, (int)m_MoveState, m_PedAttractor ? 1 : 0 }, false, true);
+    }
+#endif
     // 0x6324A3..0x6324CC: register when `!abort && (entity || GetIndex(fx) >= 0)` (the port needed the entity AND a valid index)
     m_PedAttractor = !m_bAbort && (m_Entity || CScripted2dEffects::GetIndex(m_2dFx) >= 0)
         ? GetPedAttractorManager()->RegisterPedWithAttractor(ped, m_2dFx, m_Entity, m_MoveState)

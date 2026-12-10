@@ -828,7 +828,8 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed* player) {
     // Moves `current` towards `target` by at most `step`
     const auto MoveTowards = [step](float& current, float target) {
         const float diff = target - current;
-        if (std::abs(diff) <= step) {
+        // exe 0x6879E2-0x6879EB / 0x687A2C-0x687A35: fabs(diff) / fcomp step / test ah,0x41 / jne assign -> assigns `target` unless ordered |diff| > step (NaN assigns) (uncompiled)
+        if (!(std::abs(diff) > step)) {
             current = target;
         } else if (diff <= 0.f) {
             current = current - step;
@@ -864,7 +865,7 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed* player) {
         if (doSprintCmds) {
             if (pad->GetSprint()) {
                 fight->ControlFight(nullptr, 0x11);
-            } else if (y >= -0.5f) {
+            } else if (!(y < -0.5f)) { // exe 0x687B07-0x687B16: fcomp -0.5 / test ah,5 / jp -> 0xF; 0x10 only for ordered y < -0.5 (NaN -> 0xF) (uncompiled)
                 fight->ControlFight(nullptr, 0xF);
             } else {
                 fight->ControlFight(nullptr, 0x10);
@@ -902,7 +903,8 @@ void CTaskSimplePlayerOnFoot::PlayerControlFighter(CPlayerPed* player) {
             m_nTimer = 0;
         }
 
-        if (!pad->GetSprint() && !pad->GetDuck() && !isArmed && y <= 0.f) {
+        // exe 0x687935-0x687944: fcomp 0 / test ah,0x41 / je 0x687967 -> enters the timer test for y <= 0 or NaN (uncompiled)
+        if (!pad->GetSprint() && !pad->GetDuck() && !isArmed && !(y > 0.f)) {
             if ((float)(uint32)m_nTimer < 2000.f) {
                 goto MovementCommands;
             }

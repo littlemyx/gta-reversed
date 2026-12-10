@@ -10,6 +10,9 @@
 #include "tBinaryIplFile.h"
 #include "TheCarGenerators.h"
 #include "portable/sh12log.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 using IplTreeNode  = CQuadTreeNode<IplDef*>;
 #ifdef NOTSA_PORTABLE
@@ -495,6 +498,23 @@ bool CIplStore::LoadIplBoundingBox(int32 iplSlotIndex, char* data, int32 dataSiz
  * @addr 0x405170
  */
 void CIplStore::LoadIpls(CVector posn, bool bAvoidLoadInPlayerVehicleMovingDirection) {
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG121 NOTSA_BOOTLOG_IPL (log only, pure reads): stream IPL slot 77
+    constexpr int kIpl121 = 77;
+    const bool ipl121 = notsa::rr::BootLog121On(notsa::rr::BL121_IPL) && ms_pPool && ms_pPool->GetAt(kIpl121);
+    const auto Ipl121 = [&](const char* tag, const char* names, std::initializer_list<notsa::rr::Bl121V> extra, const char* ex = nullptr) {
+        if (!ipl121) return;
+        const IplDef* d = ms_pPool->GetAt(kIpl121);
+        const CVector2D p2{ posn.x, posn.y };
+        std::vector<notsa::rr::Bl121V> v{ d->bb.left, d->bb.bottom, d->bb.right, d->bb.top, (int)d->loaded, d->loadRequested ? 1 : 0, (int)d->ignoreWhenDeleted, d->disableDynamicStreaming ? 1 : 0, d->isInterior ? 1 : 0,
+            d->bb.IsPointInside(p2, -140.f) ? 1 : 0, d->bb.IsPointInside(p2, -160.f) ? 1 : 0, d->bb.IsPointInside(p2, -190.f) ? 1 : 0, d->bb.IsPointInside(p2) ? 1 : 0, (int)CStreaming::IsModelLoaded(IPLToModelId(kIpl121)), (int)CStreaming::GetInfo(IPLToModelId(kIpl121)).m_LoadState };
+        v.insert(v.end(), extra.begin(), extra.end());
+        const std::string nm = std::string("bbL,bbB,bbR,bbT,loaded,loadRequested,ignoreWhenDeleted,disableDyn,isInterior,in140,in160,in190,in0,modelLoaded,loadState,") + names;
+        notsa::rr::BootLog121RowV(notsa::rr::BL121_IPL, tag, nm.c_str(), v, tag[4] == 'i' /*ipl.in: callers*/, ex);
+    };
+    Ipl121("ipl.in", "px,py,pz,avoidVeh,disableStreaming,currArea,gbNeeded,needX,needY,needZ,playerVeh,pool77id", { posn.x, posn.y, posn.z, bAvoidLoadInPlayerVehicleMovingDirection ? 1 : 0, CStreaming::ms_disableStreaming ? 1 : 0, (int)CGame::currArea,
+        gbIplsNeededAtPosn ? 1 : 0, gvecIplsNeededAtPosn.x, gvecIplsNeededAtPosn.y, gvecIplsNeededAtPosn.z, FindPlayerVehicle() ? 1 : 0, (int)IPLToModelId(kIpl121) });
+#endif
     if (CStreaming::ms_disableStreaming) {
         return;
     }
@@ -513,19 +533,44 @@ void CIplStore::LoadIpls(CVector posn, bool bAvoidLoadInPlayerVehicleMovingDirec
     }
 
     SetIplsRequired(posn);
+#ifdef NOTSA_STATEHASH
+    Ipl121("ipl.req1", "areaCode", { (int)ms_currentIPLAreaCode });
+#endif
     if (gbIplsNeededAtPosn) {
         SetIplsRequired(gvecIplsNeededAtPosn, CGame::currArea);
     }
+#ifdef NOTSA_STATEHASH
+    Ipl121("ipl.req2", "areaCode,usedNeeded", { (int)ms_currentIPLAreaCode, gbIplsNeededAtPosn ? 1 : 0 });
+#endif
 
-    const auto ProcessEntity = [](CPhysical* e) {
+    const auto ProcessEntity = [&](CPhysical* e) {
+#ifdef NOTSA_STATEHASH
+        if (ipl121) {
+            const CVector2D ep = e->GetPosition2D();
+            const bool skip = e->m_pAttachedTo || e->physicalFlags.bDontApplySpeed || e->physicalFlags.bDontLoadCollision;
+            Ipl121("ipl.mce.entity", "ex,ey,ez,areaCode,attachedTo,dontApplySpeed,dontLoadCollision,skipped,entInBb160", { e->GetPosition().x, e->GetPosition().y, e->GetPosition().z, (int)e->GetAreaCode(), e->m_pAttachedTo ? 1 : 0,
+                e->physicalFlags.bDontApplySpeed ? 1 : 0, e->physicalFlags.bDontLoadCollision ? 1 : 0, skip ? 1 : 0, ms_pPool->GetAt(kIpl121)->bb.IsPointInside(ep, -160.f) ? 1 : 0 });
+        }
+#endif
         if (e->m_pAttachedTo || e->physicalFlags.bDontApplySpeed || e->physicalFlags.bDontLoadCollision) {
             return;
         }
         ms_currentIPLAreaCode = e->GetAreaCode();
         ms_pQuadTree->ForAllMatching(e->GetPosition2D(), SetIfIplIsRequiredReducedBB);
+#ifdef NOTSA_STATEHASH
+        Ipl121("ipl.mce.after", "areaCode", { (int)ms_currentIPLAreaCode });
+#endif
     };
 
     for (auto& mce : CTheScripts::MissionCleanUp.m_Objects) {
+#ifdef NOTSA_STATEHASH
+        if (ipl121) {
+            int found = 0, st = -1; float px = 0.f, py = 0.f, pz = 0.f;
+            if (mce.type == MISSION_CLEANUP_ENTITY_TYPE_PED) { if (const auto p = GetPedPool()->GetAtRef(mce.handle)) { found = 1; st = (int)p->m_nPedState; px = p->GetPosition().x; py = p->GetPosition().y; pz = p->GetPosition().z; } }
+            else if (mce.type == MISSION_CLEANUP_ENTITY_TYPE_VEHICLE) { if (const auto v = GetVehiclePool()->GetAtRef(mce.handle)) { found = 1; st = (int)v->GetStatus(); px = v->GetPosition().x; py = v->GetPosition().y; pz = v->GetPosition().z; } }
+            Ipl121("ipl.mce", "type,handle,found,pedStateOrVehStatus,x,y,z", { (int)mce.type, (int)mce.handle, found, st, px, py, pz });
+        }
+#endif
         switch (mce.type) {
         case MISSION_CLEANUP_ENTITY_TYPE_PED: {
             const auto ped = GetPedPool()->GetAtRef(mce.handle);
@@ -561,6 +606,11 @@ void CIplStore::LoadIpls(CVector posn, bool bAvoidLoadInPlayerVehicleMovingDirec
         if (!def || def->disableDynamicStreaming) {
             continue;
         }
+#ifdef NOTSA_STATEHASH
+        if (ipl121 && slot == kIpl121) {
+            Ipl121("ipl.dec", "decision1request2clearOnly3remove0none", { def->loadRequested ? (def->loaded ? 2 : 1) : (def->loaded ? 3 : 0) });
+        }
+#endif
         if (def->loadRequested) {
             if (!def->loaded) {
                 CStreaming::RequestModel(IPLToModelId(slot), STREAMING_PRIORITY_REQUEST | STREAMING_KEEP_IN_MEMORY);

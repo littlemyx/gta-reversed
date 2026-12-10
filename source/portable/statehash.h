@@ -701,7 +701,12 @@ struct Bl121V {
 //!   impactDir, ped mass), "vd.out" (health before / after = health loss). Pair it with NOTSA_BOOTLOG_COL29 (_MODEL=420, same _REC): ApplyCollision / ApplyCollisionAlt rows with speeds, masses, intensities.
 //!   NOTSA_BOOTLOG_EXPCHK=<file> (no REC filter, rec -1 = boot): "ex.nonveh" = CExplosion::AddExplosion's car / quick car branch reached with a victim that is NOT a vehicle (the engine dummy lookup reads vehicle model info
 //!   of a ped / object model): explosion type, victim type / slot / model, the model info type, has RwObject, callers. Run it over all refs; an empty file = never happens.
-enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5, BL121_GCCC = 6 };
+enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5, BL121_GCCC = 6, BL121_IPL = 7 };
+//!   NOTSA_BOOTLOG_IPL=<file> (+ _REC, default 2160-2162): CIplStore::LoadIpls, stream IPL slot 77 (id 25332): "ipl.in" (point, avoidVeh flag, ms_disableStreaming, currArea, gbIplsNeededAtPosn + point, the slot's bbox
+//!   (left,bottom,right,top), loaded / loadRequested / ignoreWhenDeleted / disableDynamicStreaming / isInterior, point-in-bbox at margin -140 / -160 / -190 / 0, streaming load state), "ipl.req1" / "ipl.req2" = after SetIplsRequired
+//!   (point / needed point), "ipl.mce" = each CTheScripts::MissionCleanUp entity (type, handle, entity found, ped state / vehicle status, pos, area code, skip reason or processed, its pos in the bbox at -160,
+//!   loadRequested after), "ipl.dec" = the final decision of the slot loop (request / clear / remove / none).
+void BootLog121RowV(int which, const char* tag, const char* names, const std::vector<Bl121V>& v, bool callers = false, const char* extra = nullptr);
 //!   NOTSA_BOOTLOG_GCCC=<file> (+ _REC, default 11080-11082): CCarCtrl::GenerateCarCreationCoors2. "gccc.in" = every call's inputs (posn, radius, arg3 = dir.y, arg4, arg5, arg6, arg7, arg12, arg13); "gccc.cand" = every candidate that reached the
 //!   dead-end / direction tests (node addresses, node positions, origin, fraction, m_onDeadEnd of both, ThisNodeWillLeadIntoADeadEnd, arg12, deadEndLeadReject, ox/oy, dot (float + exact double bits), dot > arg4, arg3, radius, arg4,
 //!   arg5, wrongSideReject); "gccc.out" = return value, hops, reason (ok / dead_end_lead / wrong_side / dist_230 / dead_end / 30_nodes ...). Every float as hex bits / %.9g. Needs no other env.

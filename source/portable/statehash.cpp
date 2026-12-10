@@ -4526,16 +4526,16 @@ void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std:
 
 // BOOTLOG121 (log only, off by default, pure reads). See statehash.h.
 static FILE* Bl121File(int which) {
-    static FILE* f[7] = {}; static bool init[7] = {};
-    static const char* const envs[7] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM", "NOTSA_BOOTLOG_GCCC" };
+    static FILE* f[8] = {}; static bool init[8] = {};
+    static const char* const envs[8] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM", "NOTSA_BOOTLOG_GCCC", "NOTSA_BOOTLOG_IPL" };
     return Boot8File(envs[which], f[which], init[which]);
 }
 bool BootLog121On(int which, bool always) {
     if (!Bl121File(which)) return false;
     if (always) return true;
-    static const char* const recs[7] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC", "NOTSA_BOOTLOG_GCCC_REC" };
-    static const char* const defs[7] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162", "11080-11082" };
-    static std::vector<std::pair<int, int>> ranges[7]; static bool rinit[7] = {};
+    static const char* const recs[8] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC", "NOTSA_BOOTLOG_GCCC_REC", "NOTSA_BOOTLOG_IPL_REC" };
+    static const char* const defs[8] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162", "11080-11082", "2160-2162" };
+    static std::vector<std::pair<int, int>> ranges[8]; static bool rinit[8] = {};
     if (!rinit[which]) { rinit[which] = true; ranges[which] = Boot30Ranges(recs[which], defs[which]); }
     return g_recording && Boot30In(ranges[which], LoadLogRecFrame());
 }
@@ -4562,16 +4562,24 @@ void BootLog121RwMat(const void* rwMatrix, char* b, size_t n) {
         f(m->right.x), f(m->right.y), f(m->right.z), f(m->up.x), f(m->up.y), f(m->up.z), (double)m->up.x, (double)m->up.y, (double)m->up.z,
         f(m->at.x), f(m->at.y), f(m->at.z), (double)m->at.x, (double)m->at.y, (double)m->at.z, f(m->pos.x), f(m->pos.y), f(m->pos.z), (unsigned)m->flags);
 }
+static void Bl121Emit(int which, const char* tag, const CEntity* e, const char* names, const Bl121V* vb, const Bl121V* ve, bool always, bool callers, const char* extra);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always, bool callers, const char* extra) {
+    Bl121Emit(which, tag, e, names, v.begin(), v.end(), always, callers, extra);
+}
+void BootLog121RowV(int which, const char* tag, const char* names, const std::vector<Bl121V>& v, bool callers, const char* extra) {
+    Bl121Emit(which, tag, nullptr, names, v.data(), v.data() + v.size(), false, callers, extra);
+}
+static void Bl121Emit(int which, const char* tag, const CEntity* e, const char* names, const Bl121V* vb, const Bl121V* ve, bool always, bool callers, const char* extra) {
     if (!BootLog121On(which, always)) return;
     FILE* h = Bl121File(which);
-    static unsigned lastFc[7] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[7] = {};
+    static unsigned lastFc[8] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[8] = {};
     const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc[which]) { lastFc[which] = fc; seq[which] = 0; }
     std::fprintf(h, "K rec=%d fc=%u seq=%d rand=%llu lcg=%08x now=%u %s", g_recording ? LoadLogRecFrame() : -1, fc, seq[which]++, (unsigned long long)RandCount(), (unsigned)RngState(), (unsigned)CTimer::GetTimeInMS(), tag);
     if (e) Ug114Ent(h, "e", e);
     if (names) {
         const char* nm = names;
-        for (const Bl121V& x : v) {
+        for (const Bl121V* px = vb; px != ve; ++px) {
+            const Bl121V& x = *px;
             const char* en = nm; while (*en && *en != ',') en++;
             if (x.isF) std::fprintf(h, " %.*s=%08x/%.9g", (int)(en - nm), nm, std::bit_cast<uint32_t>(x.f), (double)x.f);
             else       std::fprintf(h, " %.*s=%lld", (int)(en - nm), nm, x.i);

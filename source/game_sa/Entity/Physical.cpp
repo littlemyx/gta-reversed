@@ -2520,30 +2520,20 @@ void CPhysical::ApplySpeed()
         float fTimeStepX = 1000.0f;
         float fTimeStepY = 1000.0f;
         float fNewPositionX = fOldTimeStep * m_vecMoveSpeed.x + GetPosition().x;
-        if (fNewPositionX <= CWorld::SnookerTableMax.x || m_vecMoveSpeed.x <= 0.0f)
-        {
-            if (fNewPositionX >= CWorld::SnookerTableMin.x || m_vecMoveSpeed.x >= 0.0f) {
-                // nothing
-            }
-            else{
-             fTimeStepX = (CWorld::SnookerTableMin.x - GetPosition().x) / m_vecMoveSpeed.x;
-            }
-        }
-        else {
+        // 0x547BB1..0x547C94: the max arm needs an ORDERED newPos > Max (`fcom / test ah,0x41 / jne`) and an ordered speed > 0 (`fcomp 0 / test ah,0x41 / jne`),
+        // the min arm an ordered newPos < Min (`fcomp / test ah,5 / jp`) and an ordered speed < 0; any NaN falls through to "nothing" (the old `<=` / `>=` form took the arm for NaN)
+        if (fNewPositionX > CWorld::SnookerTableMax.x && m_vecMoveSpeed.x > 0.0f) {
             fTimeStepX = (CWorld::SnookerTableMax.x - GetPosition().x) / m_vecMoveSpeed.x;
+        } else if (fNewPositionX < CWorld::SnookerTableMin.x && m_vecMoveSpeed.x < 0.0f) {
+            fTimeStepX = (CWorld::SnookerTableMin.x - GetPosition().x) / m_vecMoveSpeed.x;
         }
 
         float fNewPositionY = CTimer::GetTimeStep() * m_vecMoveSpeed.y + GetPosition().y;
-        if (fNewPositionY <= CWorld::SnookerTableMax.y || m_vecMoveSpeed.y <= 0.0f) {
-            if (fNewPositionY >= CWorld::SnookerTableMin.y || m_vecMoveSpeed.y >= 0.0f) {
-                // nothing
-            }
-            else {
-                fTimeStepY = (CWorld::SnookerTableMin.y - GetPosition().y) / m_vecMoveSpeed.y;
-            }
-        }
-        else {
+        // 0x547CA4..0x547CF4: same ordered tests as the X axis
+        if (fNewPositionY > CWorld::SnookerTableMax.y && m_vecMoveSpeed.y > 0.0f) {
             fTimeStepY = (CWorld::SnookerTableMax.y - GetPosition().y) / m_vecMoveSpeed.y;
+        } else if (fNewPositionY < CWorld::SnookerTableMin.y && m_vecMoveSpeed.y < 0.0f) {
+            fTimeStepY = (CWorld::SnookerTableMin.y - GetPosition().y) / m_vecMoveSpeed.y;
         }
 
         bool bTableWidthIsLessThanHeight = true;
@@ -2557,15 +2547,16 @@ void CPhysical::ApplySpeed()
         if (fTimeStepX < fTimeStepY && fTimeStepX < 1000.0f) {
             fNormalX = -1.0f;
             fAbsoluteMoveSpeed = fabs(m_vecMoveSpeed.x);
-            if (m_vecMoveSpeed.x <= 0.0f)
+            if (!(m_vecMoveSpeed.x > 0.0f)) // 0x547D72..0x547D7D: fcomp 0 / test ah,0x41 / je skip: <= 0 OR NaN flips the normal
                 fNormalX = 1.0f;
             CTimer::UpdateTimeStep(fTimeStepX);
             ApplyMoveSpeed();
             ApplyTurnSpeed();
             float fTableY = (CWorld::SnookerTableMin.y + CWorld::SnookerTableMax.y) * 0.5f;
-            if (CWorld::SnookerTableMax.y - 0.06f >= GetPosition().y
-                && CWorld::SnookerTableMin.y + 0.06f <= GetPosition().y
-                && (bTableWidthIsLessThanHeight || fTableY - 0.06f >= GetPosition().y || GetPosition().y >= fTableY + 0.06f)) {
+            // 0x547DA0..0x547E0B: "pocket" (the else arm) iff an ORDERED Max.y-0.06 < y, or 0.06+Min.y > y, or (!bTable.. && tableY-0.06 < y < tableY+0.06); a NaN y bounces
+            if (!(CWorld::SnookerTableMax.y - 0.06f < GetPosition().y
+                  || 0.06f + CWorld::SnookerTableMin.y > GetPosition().y
+                  || (!bTableWidthIsLessThanHeight && fTableY - 0.06f < GetPosition().y && GetPosition().y < fTableY + 0.06f))) {
                 m_vecMoveSpeed.x = m_vecMoveSpeed.x * -1.0f;
                 fNewTimeStep = fOldTimeStep - fTimeStepX;
             }
@@ -2573,7 +2564,7 @@ void CPhysical::ApplySpeed()
             {
                 physicalFlags.bApplyGravity = true;
                 float fTimeStepMoveSpeedX = fOldTimeStep * m_vecMoveSpeed.x;
-                if (fTimeStepMoveSpeedX <= 0.03f) {
+                if (!(fTimeStepMoveSpeedX > 0.03f)) { // 0x547E1D..0x547E28: fcom 0.03 / test ah,0x41 / jne -> the `<=` arm also for NaN
                     if (fTimeStepMoveSpeedX < -0.03f)
                         m_vecMoveSpeed.x = -(0.03f / fOldTimeStep);
                     fNewTimeStep = fOldTimeStep - fTimeStepX;
@@ -2588,7 +2579,7 @@ void CPhysical::ApplySpeed()
         if (!bApplyFriction && fTimeStepY < 1000.0f) {
             fNormalY = -1.0f;
             fAbsoluteMoveSpeed = fabs(m_vecMoveSpeed.y);
-            if (m_vecMoveSpeed.y <= 0.0f)
+            if (!(m_vecMoveSpeed.y > 0.0f)) // 0x547EB6..0x547EC1: fcomp 0 / test ah,0x41 / je skip: <= 0 OR NaN flips the normal
                 fNormalY = 1.0f;
             CTimer::UpdateTimeStep(fTimeStepY);
             ApplyMoveSpeed();
@@ -2599,7 +2590,7 @@ void CPhysical::ApplySpeed()
                 || bTableWidthIsLessThanHeight &&  fTableX - 0.06f < GetPosition().x && GetPosition().x < fTableX + 0.06f) {
                 physicalFlags.bApplyGravity = true;
                 float fTimeStepMoveSpeedY = fOldTimeStep * m_vecMoveSpeed.y;
-                if (fTimeStepMoveSpeedY <= 0.03f) {
+                if (!(fTimeStepMoveSpeedY > 0.03f)) { // 0x547F64..0x547F6F: fcom 0.03 / test ah,0x41 / jne -> the `<=` arm also for NaN
                     if (fTimeStepMoveSpeedY < -0.03f) {
                         m_vecMoveSpeed.y = -(0.03f / fOldTimeStep);
                     }
@@ -2638,7 +2629,7 @@ void CPhysical::ApplySpeed()
         return;
     }
 
-    if (!physicalFlags.bDisableMoveForce || !GetIsTypeObject() || object->m_fDoorStartAngle <= -1000.0f) {
+    if (!physicalFlags.bDisableMoveForce || !GetIsTypeObject() || !(object->m_fDoorStartAngle > -1000.0f)) { // 0x5480EF..0x548100: fcomp -1000 / test ah,0x41 / jne -> plain apply for <= -1000 AND NaN
         ApplyMoveSpeed();
         ApplyTurnSpeed();
         CTimer::UpdateTimeStep(fOldTimeStep);
@@ -2647,12 +2638,11 @@ void CPhysical::ApplySpeed()
 
     float fDoorStartAngle = object->m_fDoorStartAngle;
     float fHeading = GetHeading();
-    if (fDoorStartAngle + PI >= fHeading) {
-        if (fDoorStartAngle - PI > fHeading)
-            fHeading += PI * 2;
-    }
-    else {
+    // 0x54812A..0x54816A: `fcomp heading / test ah,5 / jp` skips the subtraction for >= AND NaN, `test ah,0x41 / jne` skips the addition for <= AND NaN
+    if (fDoorStartAngle + PI < fHeading) {
         fHeading -= PI * 2;
+    } else if (fDoorStartAngle - PI > fHeading) {
+        fHeading += PI * 2;
     }
 
     // The exe reads the 108 degree limit from a .data float (0x8CD7E8 = 0x3FF1463B), which is NOT bit-identical to DegreesToRadians(108.0f) (0x3FF14639)
@@ -2660,16 +2650,14 @@ void CPhysical::ApplySpeed()
     float fNewTimeStep = -1000.0f;
     float fTheDoorAngle  = DOOR_MAX_OPEN_ANGLE + fDoorStartAngle;
     float fHeadingTimeStep = CTimer::GetTimeStep() * m_vecTurnSpeed.z + fHeading;
-    if (m_vecTurnSpeed.z <= 0.0f || fHeadingTimeStep <= DOOR_MAX_OPEN_ANGLE + fDoorStartAngle) {
-        if (m_vecTurnSpeed.z < 0.0f) {
-            float fTheDoorAngle = fDoorStartAngle - DOOR_MAX_OPEN_ANGLE; // todo: shadow var
-            if (fHeadingTimeStep < fTheDoorAngle)
-                fNewTimeStep = (fTheDoorAngle - fHeading) / m_vecTurnSpeed.z;
-        }
-    }
-    else
-    {
+    // 0x548179..0x5481F2: the positive arm needs ordered tz > 0 (`fcomp 0 / test ah,0x41 / jne`) and ordered heading' > door+max (`fcomp / test ah,0x41 / jne`);
+    // otherwise the negative arm needs ordered tz < 0 and heading' < door-max (`test ah,5 / jp` twice); a NaN in any of them leaves newTimeStep = -1000
+    if (m_vecTurnSpeed.z > 0.0f && fHeadingTimeStep > DOOR_MAX_OPEN_ANGLE + fDoorStartAngle) {
         fNewTimeStep = (fTheDoorAngle - fHeading) / m_vecTurnSpeed.z;
+    } else if (m_vecTurnSpeed.z < 0.0f) {
+        const float fTheDoorAngleMin = fDoorStartAngle - DOOR_MAX_OPEN_ANGLE;
+        if (fHeadingTimeStep < fTheDoorAngleMin)
+            fNewTimeStep = (fTheDoorAngleMin - fHeading) / m_vecTurnSpeed.z;
     }
     if (-CTimer::GetTimeStep() <= fNewTimeStep) {
         CTimer::UpdateTimeStep(fNewTimeStep);
@@ -2682,17 +2670,18 @@ void CPhysical::ApplySpeed()
     ApplyTurnSpeed();
     CTimer::UpdateTimeStep(fOldTimeStep);
     if (object->objectFlags.bIsDoorMoving) {
-        float fNewHeading = GetHeading();
-        if (fNewHeading + PI >= fDoorStartAngle) {
-            if (fNewHeading - PI > fDoorStartAngle)
-                fNewHeading -= PI * 2;
-        }
-        else {
-            fNewHeading += PI * 2;
+        // 0x54826E..0x5482B5: CPlaceable::GetHeading (0x441DB0) returns the FPATAN result UNROUNDED in ST0; the wrap tests / adds round once (fadd / fsub at PC=24) and the final `fsub door`
+        // rounds once more, the port rounded the heading to float first. `test ah,5 / jp` skips the +2PI for >= AND NaN, `test ah,0x41 / jne` skips the -2PI for <= AND NaN
+        const double headingExt = GetHeadingExt();
+        double       newHeadingExt = headingExt;
+        if (X87R(headingExt + (double)PI) < (double)fDoorStartAngle) {
+            newHeadingExt = X87R(headingExt + (double)(PI * 2));
+        } else if (X87R(headingExt - (double)PI) > (double)fDoorStartAngle) {
+            newHeadingExt = X87R(headingExt - (double)(PI * 2));
         }
 
         fHeading -= fDoorStartAngle;
-        fNewHeading -= fDoorStartAngle;
+        float fNewHeading = (float)X87R(newHeadingExt - (double)fDoorStartAngle);
         if (fabs(fHeading) < 0.001f)
             fHeading = 0.0f;
         if (fabs(fNewHeading) < 0.001f)

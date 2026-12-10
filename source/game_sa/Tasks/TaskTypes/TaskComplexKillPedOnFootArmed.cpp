@@ -726,8 +726,11 @@ CTask* CTaskComplexKillPedOnFootArmed::ControlSubTask(CPed* ped) {
             }
         }
     } else {
-        if ((uint32)CGeneral::GetRandomNumberInRange(0, 100) < m_duckChancePerc) { // ASM-S05e: exe 0x62CDC0
-            if (targetToOurPedDistSq < sq(20.f)) { // ASM-S05e: exe 0x62CDB3 `fcomp 400; jp` => strictly less
+        // ASM76: exe 0x62CDB3-0x62CDC4: `fcomp 400 / test ah,5 / jp 0x62CDE5` skips the rand() call entirely unless the
+        // squared distance is an ordered < 400 (C0 only => PF clear; NaN => C0|C2 => PF set => skip), so the rand is consumed
+        // only inside the range check. The port rolled the dice first, consuming a rand() when the target was >= 20 away.
+        if (targetToOurPedDistSq < sq(20.f)) {
+            if ((uint32)CGeneral::GetRandomNumberInRange(0, 100) < m_duckChancePerc) { // exe 0x62CDC0
                 ped->GetIntelligence()->SetTaskDuckSecondary((uint16)m_lengthOfDuck);
             }
         }

@@ -1636,7 +1636,8 @@ bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float&
     CVector vecMoveDirection = colPoint.m_vecNormal;
     // 0x544EF9..0x544F2A: (n.x*s.x + n.z*s.z) + n.y*s.y (the 1st block above, 0x544DA5, is z,y,x = DotProduct)
     float fSpeedDotProduct = (float)(((x87d)vecMoveDirection.x * vecSpeed.x + (x87d)vecMoveDirection.z * vecSpeed.z) + (x87d)vecMoveDirection.y * vecSpeed.y);
-    if (fSpeedDotProduct >= 0.0f)
+    // 0x544F2A..0x544F39: fcomp 0 / test ah,5 / jp -> return false: the collision goes on only for an ordered dot < 0 (a NaN dot leaves, `>= 0` let it through)
+    if (!(fSpeedDotProduct < 0.0f))
     {
         return false;
     }
@@ -1737,9 +1738,10 @@ bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float&
         }
         else
         {
-            if (fabs(m_vecMoveSpeed.x) >= fMoveSpeedLimit
-                || fabs(m_vecMoveSpeed.y) >= fMoveSpeedLimit
-                || fMoveSpeedLimit + fMoveSpeedLimit <= fabs(m_vecMoveSpeed.z))
+            // 0x54515D..0x54519E: the resting arm needs ordered |x| < L (test ah,5 / jp), |y| < L (jp) and 2L > |z| (fcompp / test ah,0x41 / jne), anything else (NaN too) takes the elasticity arm
+            if (!(fabs(m_vecMoveSpeed.x) < fMoveSpeedLimit)
+                || !(fabs(m_vecMoveSpeed.y) < fMoveSpeedLimit)
+                || !(fMoveSpeedLimit + fMoveSpeedLimit > fabs(m_vecMoveSpeed.z)))
             {
                 bUseElasticity = true;
             }
@@ -1755,7 +1757,7 @@ bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float&
     {
         float fElasticity = m_fElasticity + m_fElasticity;
         if (!GetIsTypeVehicle() || !vehicle->IsBoat()
-            || colPoint.m_nSurfaceTypeB != SURFACE_WOOD_SOLID && vecMoveDirection.z >= 0.5f)
+            || colPoint.m_nSurfaceTypeB != SURFACE_WOOD_SOLID && !(vecMoveDirection.z < 0.5f)) // 0x54513B..0x54514A: fcomp 0.5 / test ah,5 / jp -> plain elasticity for normal.z >= 0.5 or NaN; the doubling needs an ordered < 0.5
         {
             fElasticity = m_fElasticity;
         }
@@ -1774,7 +1776,8 @@ bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float&
         CVector vecSpeed = vecMoveSpeed * (1.0f / m_fMass);                                                   // todo: shadow var; 0x4119D0: operator/ multiplies by the reciprocal
         if (GetIsTypeVehicle())
         {
-            if (!GetHasHitWall() || m_vecMoveSpeed.SquaredMagnitude() <= 0.1f
+            // 0x54531F..0x54532F: SquaredMagnitude() vs 0.1 is fcomp / test ah,0x41 / je skip: the 'not > 0.1' arm (<= or NaN) is the one that checks building / bDisableCollisionForce
+            if (!GetHasHitWall() || !(m_vecMoveSpeed.SquaredMagnitude() > 0.1f)
                 && (entity->GetIsTypeBuilding() || entity->physicalFlags.bDisableCollisionForce))
             {
                 outVecMoveSpeed += vecSpeed * 1.2f;

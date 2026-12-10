@@ -2484,9 +2484,12 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector posn, float radius, float arg3,
     // SH5 NOTSA_SH_WALKLOG (see statehash.cpp): one W row per call, H rows per hop, an X row with the return reason at exit
     struct WalkLog {
         FILE* f = notsa::rr::WalkLogFile(); const char* why = "?"; int hops = 0; float* accum = nullptr;
-        ~WalkLog() { if (f) { std::fprintf(f, "%d %llu X hops=%d accum=%.9g reason=%s\n", notsa::rr::LoadLogRecFrame(), (unsigned long long)notsa::rr::RandCountNow(), hops, accum ? (double)*accum : 0.0, why); std::fflush(f); } }
+        ~WalkLog() {
+            notsa::rr::BootLog121Row(notsa::rr::BL121_GCCC, "gccc.out", nullptr, "ret,hops,accum", { !std::strcmp(why, "ok") ? 1 : 0, hops, accum ? *accum : 0.f }, false, false, why);
+            if (f) { std::fprintf(f, "%d %llu X hops=%d accum=%.9g reason=%s\n", notsa::rr::LoadLogRecFrame(), (unsigned long long)notsa::rr::RandCountNow(), hops, accum ? (double)*accum : 0.0, why); std::fflush(f); } }
     } walkLog;
     walkLog.accum = &accumDist;
+    notsa::rr::BootLog121Row(notsa::rr::BL121_GCCC, "gccc.in", nullptr, "posnx,posny,posnz,radius,arg3,arg4,arg5,arg6,arg7,arg12,arg13", { posn.x, posn.y, posn.z, radius, arg3, arg4, arg5 ? 1 : 0, arg6, arg7, arg12 ? 1 : 0, arg13 ? 1 : 0 }); // BOOTLOG121 NOTSA_BOOTLOG_GCCC (log only)
 #define WALK_RET(tok, v) do { walkLog.why = tok; return v; } while (0)
     // SH25: per-link detail rows (L): every candidate link of every hop with the reject reason
 #define WALK_L(...) do { if (walkLog.f) { std::fprintf(walkLog.f, "%d %llu L hop=%d ", notsa::rr::LoadLogRecFrame(), (unsigned long long)notsa::rr::RandCountNow(), walkLog.hops + 1); std::fprintf(walkLog.f, __VA_ARGS__); std::fprintf(walkLog.f, "\n"); } } while (0)
@@ -2764,6 +2767,21 @@ bool CCarCtrl::GenerateCarCreationCoors2(CVector posn, float radius, float arg3,
                     // Dead ends
                     auto& nodeA = ThePaths.m_pPathNodes[pNodeAddress1->m_wAreaId][pNodeAddress1->m_wNodeId];
                     auto& nodeB = ThePaths.m_pPathNodes[pNodeAddress12->m_wAreaId][pNodeAddress12->m_wNodeId];
+#ifdef NOTSA_STATEHASH
+                    if (notsa::rr::BootLog121On(notsa::rr::BL121_GCCC)) { // BOOTLOG121 NOTSA_BOOTLOG_GCCC (log only, pure reads; ThisNodeWillLeadIntoADeadEnd has no side effects)
+                        const bool lead = nodeB.m_onDeadEnd && ThePaths.ThisNodeWillLeadIntoADeadEnd(&nodeB, &nodeA);
+                        const auto pa = nodeA.GetPosition(), pb = nodeB.GetPosition();
+                        const x87d ox_ = (x87d)pOrigin->x - posn.x, oy_ = (x87d)pOrigin->y - posn.y;
+                        const x87d inv_ = (x87d)1.0 / std::sqrt(oy_ * oy_ + ox_ * ox_);
+                        const x87d dot_ = inv_ * oy_ * arg3 + inv_ * ox_ * radius;
+                        const bool wrong = arg5 ? !(dot_ > arg4) : !(dot_ <= arg4);
+                        notsa::rr::BootLog121Row(notsa::rr::BL121_GCCC, "gccc.cand", nullptr, "cur,next,n1,n12,nodeAx,nodeAy,nodeBx,nodeBy,originx,originy,originz,fraction,onDeadEndB,onDeadEndA,leadsToDeadEnd,arg12,deadEndLeadReject,ox,oy,dotF,dotGtArg4,arg3,radius,arg4,arg5,wrongSideReject,dotBitsHi,dotBitsLo",
+                            { (cur.m_wAreaId << 16) | cur.m_wNodeId, (next.m_wAreaId << 16) | next.m_wNodeId, (pNodeAddress1->m_wAreaId << 16) | pNodeAddress1->m_wNodeId, (pNodeAddress12->m_wAreaId << 16) | pNodeAddress12->m_wNodeId,
+                              pa.x, pa.y, pb.x, pb.y, pOrigin->x, pOrigin->y, pOrigin->z, *arg11, nodeB.m_onDeadEnd ? 1 : 0, nodeA.m_onDeadEnd ? 1 : 0, lead ? 1 : 0, arg12 ? 1 : 0, (lead && arg12) ? 1 : 0,
+                              (float)ox_, (float)oy_, (float)dot_, dot_ > arg4 ? 1 : 0, arg3, radius, arg4, arg5 ? 1 : 0, wrong ? 1 : 0,
+                              (unsigned)(std::bit_cast<unsigned long long>((double)dot_) >> 32), (unsigned)std::bit_cast<unsigned long long>((double)dot_) }, false, false, "dir: dot=(1/len)*oy*arg3+(1/len)*ox*radius");
+                    }
+#endif
                     if (nodeB.m_onDeadEnd && ThePaths.ThisNodeWillLeadIntoADeadEnd(&nodeB, &nodeA) && arg12) { // 0x44D310
                         WALK_RET("dead_end_lead", false);
                     }

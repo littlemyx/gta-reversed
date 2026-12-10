@@ -3108,7 +3108,8 @@ void CPed::PlayFootSteps() {
         }
     }
 
-    if (!walkAssoc || walkBlendTotal <= 0.5f || idleBlendTotal >= 1.0f) {
+    // 0x5E58FB: fcomp 0.5 / test ah,0x41 / jne skip (skips on <= or NaN); 0x5E5910: fcomp 1.0 / test ah,5 / jp skip (skips on >= or NaN)
+    if (!walkAssoc || !(walkBlendTotal > 0.5f) || !(idleBlendTotal < 1.0f)) {
         SH27_FOOT(this, "PFS-skip-noWalk", walkBlendTotal, idleBlendTotal, 0, 0, walkAssoc ? (int)walkAssoc->m_AnimId : -1);
         ProcessLanding();
         return;
@@ -3196,7 +3197,8 @@ void CPed::PlayFootSteps() {
         return;
     }
 
-    if (minAnimTime > curTime || curTime - timeStep >= minAnimTime) {
+    // 0x5E5B50: fcom min vs curTime / test ah,0x41 / jp -> right (min > curTime or NaN); 0x5E5B66: fcomp (curTime - timeStep) vs min / test ah,5 / jp -> right (>= or NaN); left only on ordered min <= curTime && curTime - timeStep < min
+    if (!(minAnimTime <= curTime) || !(curTime - timeStep < minAnimTime)) {
         // Right foot
         if (curTime >= maxAnimTime && curTime - timeStep < maxAnimTime) {
             DoFootStepAE(AE_PED_FOOTSTEP_RIGHT);
@@ -3212,7 +3214,7 @@ void CPed::PlayFootSteps() {
             float volume{};
             bool  makeSound{};
             if (m_nMoveState == PEDMOVE_JOG || m_nMoveState == PEDMOVE_RUN) {
-                if (ratio >= 2.0f) {
+                if (!(ratio < 2.0f)) { // 0x5E5BE0: fcomp 2.0 / test ah,5 / jp -> full volume (>= or NaN)
                     volume    = wearingBalaclava ? 55.0f : 45.0f;
                     makeSound = true;
                 } else {

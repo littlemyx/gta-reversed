@@ -710,6 +710,9 @@ bool CStreaming::ConvertBufferToObject(uint8* fileBuffer, int32 modelId) {
     if (!streamingInfo.IsLoadingFinishing()) {
         streamingInfo.m_LoadState = LOADSTATE_LOADED;
         ms_memoryUsedBytes += bufferSize;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog121Mem("conv", modelId, (long long)bufferSize);
+#endif
     }
     return true;
 }
@@ -1663,6 +1666,9 @@ void CStreaming::FinishLoadingLargeFile(uint8* pFileBuffer, int32 modelId) {
 
         streamingInfo.m_LoadState = LOADSTATE_LOADED;
         ms_memoryUsedBytes += bufferSize;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog121Mem("large", modelId, (long long)bufferSize);
+#endif
         if (!bLoaded) {
             RemoveModel(modelId);
             RequestModel(modelId, streamingInfo.GetFlags());
@@ -2602,6 +2608,9 @@ void CStreaming::RemoveModel(int32 modelId) {
         }
         }
         ms_memoryUsedBytes -= STREAMING_SECTOR_SIZE * streamingInfo.GetCdSize();
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog121Mem("remove", modelId, -(long long)(STREAMING_SECTOR_SIZE * streamingInfo.GetCdSize()));
+#endif
     }
 
     if (streamingInfo.InList()) {
@@ -3957,6 +3966,9 @@ void CStreaming::StreamZoneModels_Gangs(const CVector& unused) {
 
 // 0x40E670
 void CStreaming::Update() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog121Mem("frame", -1, 0);
+#endif
     ZoneScoped;
     LD99("Update");
     NOTSA_LOADLOG("STREAMING_UPDATE");

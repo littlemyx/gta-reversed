@@ -4526,16 +4526,16 @@ void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std:
 
 // BOOTLOG121 (log only, off by default, pure reads). See statehash.h.
 static FILE* Bl121File(int which) {
-    static FILE* f[5] = {}; static bool init[5] = {};
-    static const char* const envs[5] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK" };
+    static FILE* f[6] = {}; static bool init[6] = {};
+    static const char* const envs[6] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM" };
     return Boot8File(envs[which], f[which], init[which]);
 }
 bool BootLog121On(int which, bool always) {
     if (!Bl121File(which)) return false;
     if (always) return true;
-    static const char* const recs[5] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC" };
-    static const char* const defs[5] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999" };
-    static std::vector<std::pair<int, int>> ranges[5]; static bool rinit[5] = {};
+    static const char* const recs[6] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC" };
+    static const char* const defs[6] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162" };
+    static std::vector<std::pair<int, int>> ranges[6]; static bool rinit[6] = {};
     if (!rinit[which]) { rinit[which] = true; ranges[which] = Boot30Ranges(recs[which], defs[which]); }
     return g_recording && Boot30In(ranges[which], LoadLogRecFrame());
 }
@@ -4565,7 +4565,7 @@ void BootLog121RwMat(const void* rwMatrix, char* b, size_t n) {
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always, bool callers, const char* extra) {
     if (!BootLog121On(which, always)) return;
     FILE* h = Bl121File(which);
-    static unsigned lastFc[5] = { ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[5] = {};
+    static unsigned lastFc[6] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[6] = {};
     const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc[which]) { lastFc[which] = fc; seq[which] = 0; }
     std::fprintf(h, "K rec=%d fc=%u seq=%d rand=%llu lcg=%08x now=%u %s", g_recording ? LoadLogRecFrame() : -1, fc, seq[which]++, (unsigned long long)RandCount(), (unsigned)RngState(), (unsigned)CTimer::GetTimeInMS(), tag);
     if (e) Ug114Ent(h, "e", e);
@@ -4610,6 +4610,13 @@ static void BootLog121AttrFrame() {
             BootLog121Row(BL121_ATTR, "at.watch", nullptr, "slot,attractor,type,fx,entity,oldEntity,isNew", { i, (const void*)a, (int)a->GetType(), (const void*)a->GetEffect(), (const void*)en, it == s_attr121Last.end() ? (const void*)nullptr : (const void*)it->second, it == s_attr121Last.end() ? 1 : 0 });
     }
     s_attr121Last = std::move(now);
+}
+void BootLog121Mem(const char* tag, int id, long long delta) {
+    if (!BootLog121On(BL121_MEM)) return;
+    const unsigned after = (unsigned)CStreaming::ms_memoryUsedBytes;
+    char nm[96] = "-"; unsigned cd = 0; int st = -1;
+    if (id >= 0) { Sh12Name(id, nm, sizeof nm); cd = (unsigned)CStreaming::GetInfo(id).GetCdSize(); st = (int)CStreaming::GetInfo(id).m_LoadState; }
+    BootLog121Row(BL121_MEM, tag, nullptr, "id,delta,before,after,cdSectors,cdBytes,state", { id, (long long)delta, (unsigned)(after - (unsigned)delta), after, cd, cd * 2048u, st }, false, id >= 0, nm);
 }
 void BootLog121ObjFrameEnd() {
     BootLog121AttrFrame();

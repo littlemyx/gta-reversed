@@ -701,12 +701,16 @@ struct Bl121V {
 //!   impactDir, ped mass), "vd.out" (health before / after = health loss). Pair it with NOTSA_BOOTLOG_COL29 (_MODEL=420, same _REC): ApplyCollision / ApplyCollisionAlt rows with speeds, masses, intensities.
 //!   NOTSA_BOOTLOG_EXPCHK=<file> (no REC filter, rec -1 = boot): "ex.nonveh" = CExplosion::AddExplosion's car / quick car branch reached with a victim that is NOT a vehicle (the engine dummy lookup reads vehicle model info
 //!   of a ped / object model): explosion type, victim type / slot / model, the model info type, has RwObject, callers. Run it over all refs; an empty file = never happens.
-enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4 };
+enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5 };
 bool BootLog121On(int which, bool always = false);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always = false, bool callers = false, const char* extra = nullptr);
 bool BootLog121PedSlot(const CEntity* e, int slot);
 //! ATTR watcher (NOTSA_BOOTLOG_ATTR window): "at.watch" once per frame per CPedAttractor whose m_Entity changed (or is new); "at.resolved" when CEntity::ResolveReferences nulls an attractor's m_Entity (entity model / type, callers)
 bool BootLog121AttrWatched(const void* refAddr);
+//! NOTSA_BOOTLOG_MEM=<file> (+ _REC, default 2160-2162): every change of CStreaming::ms_memoryUsedBytes, called right AFTER the change. Row "mem" tag=conv (ConvertBufferToObject +cd*2048) / large
+//! (FinishLoadingLargeFile +) / remove (RemoveModel -): id, kind (Sh12Name: dff / txd / col / ifp ...), delta (signed bytes), before, after, cdSize (sectors), cdSize*2048, load state, callers.
+//! tag=frame = one row at the start of every CStreaming::Update (id -1, delta 0, before = after = ms_memoryUsedBytes).
+void BootLog121Mem(const char* tag, int id, long long delta);
 bool BootLog121ObjWant(const CEntity* e);
 //! the ped's task trees ("p[i]=type>type.. s[i]=..") into buf
 void BootLog121Chains(const CPed* ped, char* buf, size_t n);

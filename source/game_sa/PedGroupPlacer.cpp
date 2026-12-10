@@ -128,7 +128,8 @@ bool CPedGroupPlacer::PlaceFormationGroup(ePedType type, uint32 numOfPeds, const
     if (!foundGround) {
         return false;
     }
-    const auto z = groundZ >= origin.z ? groundZ : origin.z;
+    // exe 0x5FCAB5-0x5FCACA: fcom ST0=groundZ vs origin.z / test ah,5 / jp: jp (C0==C2: not ordered '<', and NaN) keeps groundZ, only an ordered groundZ < origin.z takes origin.z
+    const auto z = groundZ < origin.z ? origin.z : groundZ;
 
     const auto model = CPopulation::ChooseGangOccupation((eGangID)((int32)type - 7));
     if (!CModelInfo::GetModelInfo(model)->GetRwObject()) {
@@ -159,12 +160,14 @@ bool CPedGroupPlacer::PlaceFormationGroup(ePedType type, uint32 numOfPeds, const
         const auto pedPos = ped->GetPosition();
         bool       foundPedGround{};
         auto       pedGroundZ = CWorld::FindGroundZFor3DCoord(CVector{ pedPos.x, pedPos.y, pedPos.z + 1.0f }, &foundPedGround, nullptr) + 1.0f;
-        const auto pedZ       = pedPos.z <= pedGroundZ ? pedGroundZ : pedPos.z;
+        // exe 0x5FCC8B-0x5FCCA7: fcomp ST0=pedZ vs ST1=groundZ / test ah,0x41 / jne -> groundZ: C0 (<), C3 (==) and NaN (all three set) take groundZ, only an ordered pedZ > groundZ keeps pedZ
+        const auto pedZ       = pedPos.z > pedGroundZ ? pedPos.z : pedGroundZ;
         if (!foundPedGround) {
             CPopulation::RemovePed(ped);
             continue;
         }
-        if (!(std::abs(pedZ - leader->GetPosition().z) <= 1.0f)) {
+        // exe 0x5FCCD7-0x5FCCE2: fcomp |dz| vs 1.0 / test ah,0x41 / jne -> LOS check: C0 (<), C3 (==) and NaN continue, only an ordered |dz| > 1.0 removes the ped
+        if (std::abs(pedZ - leader->GetPosition().z) > 1.0f) {
             CPopulation::RemovePed(ped);
             continue;
         }

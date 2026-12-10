@@ -72,7 +72,10 @@ CVector TransformPointX87(const CMatrix& m, const CVector& v) {
 // The exe's idiom: `(int)((rand() & 0xFFFF) * (1 / 32768.f) * range)` (0x858B14), evaluated exactly (x87).
 // NOT the same as `CGeneral::GetRandomNumberInRange` (that one divides by RAND_MAX, and is exclusive of `max`)
 int32 RandomScaled(int32 range) {
-    return (int32)(((uint32)CGeneral::GetRandomNumber() & 0xFFFF) * (uint32)range) >> 15;
+    // exe 0x677799-0x6777B7 / 0x6777C6-0x6777E4 / 0x6777FA-0x677831 / 0x677897-0x6778B5: fild r / fmul 1/32768 (exact) / fmul range / _ftol (0x821B40).
+    // The 2nd fmul rounds to float (PC=24). For range <= 3000 the product is exact, but for 5000 (r*5000/32768 up to 9999.8 needs up to 26 bits) it rounds
+    // (ties-to-even), e.g. 4095/4096 below an integer rounds up to that integer, so an exact integer `(r*range)>>15` is 1 too small for those r.
+    return (int32)((float)((uint32)CGeneral::GetRandomNumber() & 0xFFFF) * (1.0f / 32768.0f) * (float)range);
 }
 }
 

@@ -2627,7 +2627,9 @@ bool CAutomobile::IsRoomForPedToLeaveCar(uint32 arg0, CVector* arg1) {
 // 0x6A65D0
 void CAutomobile::SetupSuspensionLines() {
     const auto& mi = *GetVehicleModelInfo();
-          auto& cm = *mi.GetColModel();
+    // 0x6A65E8: the exe calls CEntity::GetColModel (0x535300) on `this`, which returns the vehicle's special col model
+    // (m_aSpecialColModel[m_vehicleSpecialColIndex], byte at +0x48B > -1) before falling back to the model info's col model
+          auto& cm = *GetColModel();
           auto& cd = *cm.m_pColData;
 
     // 0x6A65FB
@@ -2707,11 +2709,13 @@ void CAutomobile::SetupSuspensionLines() {
             const auto sphBottomZ = sph.m_vecCenter.z - sph.m_fRadius;
             if (sphBottomZ < sphBottomMinZ) {
                 if (sph.m_fRadius > 0.4f) {
-                    // 0x6A6958-0x6A6987: the radius becomes max(0.4, centre.z - minBottom), the centre is minBottom + radius
+                    // 0x6A6958-0x6A6976: the radius becomes max(0.4, centre.z - minBottom)
                     const auto newRadius = sph.m_vecCenter.z - sphBottomMinZ;
                     sph.m_fRadius = newRadius >= 0.4f ? newRadius : 0.4f;
-                    sph.m_vecCenter.z = sphBottomMinZ + sph.m_fRadius;
                 }
+                // 0x6A6979-0x6A6987: the centre is lifted to minBottom + radius for EVERY sphere below the clearance: the `radius > 0.4` test
+                // (0x6A6956 `jne 0x6A6979`) only skips the radius change above, not this store
+                sph.m_vecCenter.z = sphBottomMinZ + sph.m_fRadius;
             }
         }
     }

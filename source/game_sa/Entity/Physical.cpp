@@ -4775,8 +4775,19 @@ bool CPhysical::ProcessCollisionSectorList_SimpleCar(CRepeatSector* repeatSector
     const auto ProcessSectorList = [&]<typename PtrListType>(PtrListType& list) -> CPhysical* {
         for (auto* const entity : list) {
             bool isLampTouchingGround = false;
-            if (entity->GetIsTypeObject() && entity->AsObject()->IsFallenLampPost())
-                isLampTouchingGround = true;
+            if (entity->GetIsTypeObject()) {
+                auto* const obj = entity->AsObject();
+                if (obj->objectFlags.bIsLampPost) {
+                    // ASM76: exe 0x54D0A0-0x54D0BA: a lamp post without a matrix gets one allocated and built from its
+                    // placement (AllocateMatrix 0x54F560 + CSimpleTransform::UpdateMatrix 0x54F1B0) before the up.z read;
+                    // IsFallenLampPost() dereferenced the null m_matrix. 0x54D0C0 `fcomp 0.66 / test ah,5 / jp`: ordered <.
+                    if (!obj->m_matrix) {
+                        obj->AllocateMatrix();
+                        obj->m_placement.UpdateMatrix(obj->m_matrix);
+                    }
+                    isLampTouchingGround = obj->m_matrix->GetUp().z < 0.66F;
+                }
+            }
 
             if (entity != this
                 && !isLampTouchingGround

@@ -3762,7 +3762,8 @@ void CVehicle::ProcessBikeWheel(CVector& wheelFwd, CVector& wheelRight, CVector&
     const float adhesionSq = adhesion * adhesion;
     const x87d sumSq     = right * right + (x87d)fwdOut * fwdOut;
     const float  sumSqF    = (float)sumSq;
-    if (!(sumSq <= adhesionSq)) {
+    // 0x6D776F-0x6D7778: fcomp adhesionSq / test ah,0x41 / jne -> the destabilised arm; the skid arm is only the ordered `>` (x87 table: `test ah,0x41 / jne skip` acts on ordered >), a NaN sum goes to the else arm
+    if (sumSq > adhesionSq) {
         if (*wheelState != WHEEL_STATE_FIXED) {
             *wheelState = (bDriving && contactSpeedFwd < 0.1f) ? WHEEL_STATE_SPINNING : WHEEL_STATE_SKIDDING;
         }

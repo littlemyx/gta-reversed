@@ -133,7 +133,8 @@ void CMonsterTruck::ProcessSuspension() {
     }
 
     for (auto i = 0; i < 4; i++) {
-        if (m_fWheelsSuspensionCompression[i] >= 1.0f) {
+        // 0x6C8702..0x6C870F: fcomp 1.0 / test ah,5 / jp skip -> the spring is applied only for an ordered compression < 1.0 (a NaN compression is skipped, `>= 1.0f` let it through)
+        if (!(m_fWheelsSuspensionCompression[i] < 1.0f)) {
             continue;
         }
 

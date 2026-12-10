@@ -5283,7 +5283,9 @@ CObject* CAutomobile::SpawnFlyingComponent(eCarNodes nodeIndex, uint32 collision
     // 0x6A88D5-0x6A8931: the third test is the NODE (windscreen), not collision type 18; the car must be upright (up.z > 0.0, a double compare), not flipped
     const bool isBonnetBootOrWindscreen = collisionType == 3 || collisionType == 4 || nodeIndex == eCarNodes::CAR_WINDSCREEN;
     const auto GetMoveSpeedZ = [&, this] {
-        if (m_vecMoveSpeed.z <= 0.f) {
+        // 0x6A88D5-0x6A88E3: fcomp 0.0 / test ah,0x41 / jne -> the `* 1.5` arm only for ordered z > 0 (x87 row `test ah,0x41 / jne skip`: acts on `>`),
+        // NaN takes the `<= 0` arm; the port tested `z <= 0` and sent NaN to the `* 1.5` arm.
+        if (!(m_vecMoveSpeed.z > 0.f)) {
             if (m_matrix->GetUp().z > 0.0f && isBonnetBootOrWindscreen) {
                 return 0.04f - m_vecMoveSpeed.z * 1.5f;
             }

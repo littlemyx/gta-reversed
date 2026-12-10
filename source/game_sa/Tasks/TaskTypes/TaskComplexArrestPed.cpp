@@ -70,7 +70,10 @@ bool IsPedCloseEnoughToArrest(const CPed* target, const CPed* ped) {
         return false;
     }
     diff.z = 0.f;
-    return diff.SquaredMagnitude() <= sq(3.f);
+    // exe 0x69052F-0x690536 / 0x690673-0x69067A (3 copies): fld 3.0 / fmul 3.0 / fcompp (ST0=9 vs ST1=sqmag) / test ah,5 / jnp|jp.
+    // C0 (9 < sqmag) = bit 0, C2 = bit 2; "close" is the PF-set arm = C0 == C2: sqmag <= 9, and NaN (NaN sets C0, C2, C3 all, even parity) is also "close"
+    // (the not-close arm needs exactly C0 set). `<=` is false for NaN, hence the negated `>`.
+    return !(diff.SquaredMagnitude() > sq(3.f));
 }
 }
 

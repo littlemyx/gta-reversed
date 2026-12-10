@@ -454,7 +454,10 @@ CTaskAllocator* CGroupEventHandler::ComputeResponseLeaderEnteredCar(const CEvent
         } else {
             // Just enter the car
             const auto forceFrontSeat = ShouldForceFrontSeat(ped);
-            intel.SetTask(ped, CTaskComplexEnterCarAsPassengerWait{ veh, prevPed, forceFrontSeat, PEDMOVE_RUN }, intel.GetPedTaskPairs());
+            // exe 0x5F8C4C..0x5F8E6A: the stack task lives until after the drive-sequence block (its destructor 0x63B3C0 at 0x5F8E6A, after the sequence's 0x6389F0),
+            // not just for the SetTask call: the order of the CReference frees/allocs of its veh / prevPed refs against the sequence's tasks
+            const CTaskComplexEnterCarAsPassengerWait enterTask{ veh, prevPed, forceFrontSeat, PEDMOVE_RUN };
+            intel.SetTask(ped, enterTask, intel.GetPedTaskPairs());
 
             // Make the ped drive (Once they're in the car)
             if (!ped->bHasGroupDriveTask) {

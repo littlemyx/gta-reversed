@@ -511,7 +511,8 @@ void CExplosion::Update() {
                     CVector rndOffset = {rndX, rndY, 0.0f};
                     rndOffset.Normalise();
                     rndOffset *= CGeneral::GetRandomNumberInRange(1.0f, 2.0f);
-                    CVector firePos = exp.m_vecPosition + rndOffset;
+                    // 0x737785-0x737797: `rndOffset += <victim position>` (CVector::operator+= 0x411A00 with the VICTIM's matrix/placement position, not the explosion's)
+                    CVector firePos = exp.m_pVictim->GetPosition() + rndOffset;
                     firePos.z += 2.0f;
                     CCreepingFire::TryToStartFireAtCoors(firePos, 0, true, false, 10.0f);
                 }

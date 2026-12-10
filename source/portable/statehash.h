@@ -705,6 +705,8 @@ enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EX
 bool BootLog121On(int which, bool always = false);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always = false, bool callers = false, const char* extra = nullptr);
 bool BootLog121PedSlot(const CEntity* e, int slot);
+//! ATTR watcher (NOTSA_BOOTLOG_ATTR window): "at.watch" once per frame per CPedAttractor whose m_Entity changed (or is new); "at.resolved" when CEntity::ResolveReferences nulls an attractor's m_Entity (entity model / type, callers)
+bool BootLog121AttrWatched(const void* refAddr);
 bool BootLog121ObjWant(const CEntity* e);
 //! the ped's task trees ("p[i]=type>type.. s[i]=..") into buf
 void BootLog121Chains(const CPed* ped, char* buf, size_t n);

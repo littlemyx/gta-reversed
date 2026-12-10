@@ -1819,6 +1819,11 @@ void CEntity::ResolveReferences() {
 #endif
     for (auto ref = m_pReferences; ref; ref = ref->m_pNext) {
         if (*ref->m_ppEntity == this) { // 0x571A53: no null check of ppEntity in the exe either (a node on an entity's list always holds a pointer)
+#ifdef NOTSA_STATEHASH
+            if (notsa::rr::BootLog121AttrWatched(ref->m_ppEntity)) { // BOOTLOG121 NOTSA_BOOTLOG_ATTR (log only, pure reads)
+                notsa::rr::BootLog121Row(notsa::rr::BL121_ATTR, "at.resolved", this, "refAddr", { (const void*)ref->m_ppEntity }, false, true);
+            }
+#endif
             *ref->m_ppEntity = nullptr;
         }
     }

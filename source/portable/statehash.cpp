@@ -37,6 +37,7 @@
 #include <cstring>
 
 #include "Pools/Pools.h"
+#include "Attractors/PedAttractor.h"
 #include "Game.h"
 #include "Camera.h"
 #include "Draw.h"
@@ -4588,7 +4589,30 @@ void BootLog121ObjList(const char* list, const CEntity* e) {
     s_obj121Seen.push_back(e);
     BootLog121Row(BL121_OBJ, "pr.list", e, "rw,visible,offscreen,preRenderFx", { e->GetRwObject() ? 1 : 0, (int)e->m_bIsVisible, (int)e->m_bOffscreen, (int)e->m_bHasPreRenderEffects }, false, false, list);
 }
+// ATTR watcher: every frame inside the ATTR _REC window, every CPedAttractor of the pool whose (pointer, m_Entity) changed since the last frame (or is new): "at.watch".
+// BootLog121AttrWatched = the address of an attractor's m_Entity (CEntity::ResolveReferences nulls it: row "at.resolved" with the callers).
+static std::vector<std::pair<const CPedAttractor*, const CEntity*>> s_attr121Last;
+bool BootLog121AttrWatched(const void* refAddr) {
+    if (!BootLog121On(BL121_ATTR)) return false;
+    auto* pool = GetPedAttractorPool(); if (!pool) return false;
+    for (int i = 0; i < (int)pool->GetSize(); i++) { const CPedAttractor* a = pool->GetAt(i); if (a && (const void*)std::addressof(a->m_Entity) == refAddr) return true; }
+    return false;
+}
+static void BootLog121AttrFrame() {
+    if (!BootLog121On(BL121_ATTR)) { s_attr121Last.clear(); return; }
+    auto* pool = GetPedAttractorPool(); if (!pool) return;
+    std::vector<std::pair<const CPedAttractor*, const CEntity*>> now;
+    for (int i = 0; i < (int)pool->GetSize(); i++) {
+        const CPedAttractor* a = pool->GetAt(i); if (!a) continue;
+        const CEntity* en = a->GetEntity(); now.emplace_back(a, en);
+        const auto it = std::find_if(s_attr121Last.begin(), s_attr121Last.end(), [&](auto& p) { return p.first == a; });
+        if (it == s_attr121Last.end() || it->second != en)
+            BootLog121Row(BL121_ATTR, "at.watch", nullptr, "slot,attractor,type,fx,entity,oldEntity,isNew", { i, (const void*)a, (int)a->GetType(), (const void*)a->GetEffect(), (const void*)en, it == s_attr121Last.end() ? (const void*)nullptr : (const void*)it->second, it == s_attr121Last.end() ? 1 : 0 });
+    }
+    s_attr121Last = std::move(now);
+}
 void BootLog121ObjFrameEnd() {
+    BootLog121AttrFrame();
     if (!BootLog121On(BL121_OBJ)) { s_obj121Seen.clear(); return; }
     const auto scan = [](auto* pool, const char* kind) {
         if (!pool) return;

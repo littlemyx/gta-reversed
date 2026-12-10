@@ -824,7 +824,9 @@ void CBoat::PreRender() {
                 RwV3dAssign(RwMatrixGetPos(splashMat), RwMatrixGetPos(RwFrameGetLTM(prop)));
                 RwMatrixUpdate(splashMat);
                 splashFx->SetMatrix(splashMat);
-                auto fTime = std::min(1.0F, fSpeed * 2.0F);
+                // 0x6F16C2-0x6F16E7: `fld 1.0 / fcomp 2*speed / test ah,5 / jp` takes 1.0 only for an ordered 1.0 < 2*speed, NaN stays NaN (std::min(1.0f, NaN) yields 1.0)
+                const float fSpeed2 = fSpeed * 2.0F;
+                const float fTime   = (1.0F < fSpeed2) ? 1.0F : fSpeed2;
                 splashFx->SetConstTime(true, fTime);
             } else if (splashFx->GetPlayStatus() == eFxSystemPlayStatus::FX_PLAYING) {
                 splashFx->Stop();

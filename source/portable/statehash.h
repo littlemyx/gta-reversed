@@ -696,7 +696,12 @@ struct Bl121V {
     Bl121V(float v) : f(v), isF(true) {}
     Bl121V(const void* p) : i((long long)(intptr_t)p) {}
 };
-enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2 };
+//!   NOTSA_BOOTLOG_VDMG=<file> (+ _REC, default 8860-8862): m121 taxi (vehicle pool slot 10, model 420) CAutomobile::VehicleDamage: "vd.in" (arguments, health, m_fDamageIntensity, m_pDamageEntity type / slot / model,
+//!   last impact velocity, forward . impact velocity, mass), "vd.mid" (after the damage-entity adjustment: calcDmgIntensity, minDmgIntensity, collForceMult; for a ped damager also ped.bIsStanding, anim moving shift y,
+//!   impactDir, ped mass), "vd.out" (health before / after = health loss). Pair it with NOTSA_BOOTLOG_COL29 (_MODEL=420, same _REC): ApplyCollision / ApplyCollisionAlt rows with speeds, masses, intensities.
+//!   NOTSA_BOOTLOG_EXPCHK=<file> (no REC filter, rec -1 = boot): "ex.nonveh" = CExplosion::AddExplosion's car / quick car branch reached with a victim that is NOT a vehicle (the engine dummy lookup reads vehicle model info
+//!   of a ped / object model): explosion type, victim type / slot / model, the model info type, has RwObject, callers. Run it over all refs; an empty file = never happens.
+enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4 };
 bool BootLog121On(int which, bool always = false);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always = false, bool callers = false, const char* extra = nullptr);
 bool BootLog121PedSlot(const CEntity* e, int slot);

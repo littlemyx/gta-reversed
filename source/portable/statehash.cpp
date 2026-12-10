@@ -4525,16 +4525,16 @@ void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std:
 
 // BOOTLOG121 (log only, off by default, pure reads). See statehash.h.
 static FILE* Bl121File(int which) {
-    static FILE* f[3] = {}; static bool init[3] = {};
-    static const char* const envs[3] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ" };
+    static FILE* f[5] = {}; static bool init[5] = {};
+    static const char* const envs[5] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK" };
     return Boot8File(envs[which], f[which], init[which]);
 }
 bool BootLog121On(int which, bool always) {
     if (!Bl121File(which)) return false;
     if (always) return true;
-    static const char* const recs[3] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC" };
-    static const char* const defs[3] = { "14630-14672", "1290-1301", "7440-7451" };
-    static std::vector<std::pair<int, int>> ranges[3]; static bool rinit[3] = {};
+    static const char* const recs[5] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC" };
+    static const char* const defs[5] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999" };
+    static std::vector<std::pair<int, int>> ranges[5]; static bool rinit[5] = {};
     if (!rinit[which]) { rinit[which] = true; ranges[which] = Boot30Ranges(recs[which], defs[which]); }
     return g_recording && Boot30In(ranges[which], LoadLogRecFrame());
 }
@@ -4564,7 +4564,7 @@ void BootLog121RwMat(const void* rwMatrix, char* b, size_t n) {
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always, bool callers, const char* extra) {
     if (!BootLog121On(which, always)) return;
     FILE* h = Bl121File(which);
-    static unsigned lastFc[3] = { ~0u, ~0u, ~0u }; static int seq[3] = {};
+    static unsigned lastFc[5] = { ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[5] = {};
     const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc[which]) { lastFc[which] = fc; seq[which] = 0; }
     std::fprintf(h, "K rec=%d fc=%u seq=%d rand=%llu lcg=%08x now=%u %s", g_recording ? LoadLogRecFrame() : -1, fc, seq[which]++, (unsigned long long)RandCount(), (unsigned)RngState(), (unsigned)CTimer::GetTimeInMS(), tag);
     if (e) Ug114Ent(h, "e", e);

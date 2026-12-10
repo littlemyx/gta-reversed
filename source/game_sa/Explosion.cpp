@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "Explosion.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "CreepingFire.h"
 #include "FireManager.h"
 #include "InterestingEvents.h"
@@ -298,6 +301,11 @@ void CExplosion::AddExplosion(CEntity* victim, CEntity* creator, eExplosionType 
         // 0x736F09-0x736F63: no victim -> no fx for the car explosions. With a victim the fx is NOT created at `pos - victimPos` (the other types do that),
         // its offset is the victim model's engine dummy (`modelInfo[+0x5C] (m_pVehicleStruct) + 0x54` = m_avDummyPos[DUMMY_ENGINE]) in the victim's frame (uncompiled)
         if (exp->m_pVictim) {
+#ifdef NOTSA_STATEHASH
+            if (!exp->m_pVictim->GetIsTypeVehicle()) { // BOOTLOG121 NOTSA_BOOTLOG_EXPCHK (log only, pure reads): the car explosion reads vehicle model info of a non-vehicle victim
+                notsa::rr::BootLog121Row(notsa::rr::BL121_EXPCHK, "ex.nonveh", exp->m_pVictim, "type,miType,hasRw", { (int)type, (int)CModelInfo::GetModelInfo(exp->m_pVictim->m_nModelIndex)->GetModelType(), exp->m_pVictim->GetRwObject() ? 1 : 0 }, true, true);
+            }
+#endif
             FxSystem_c* fx{};
             if (exp->m_pVictim->GetRwObject()) {
                 if (RwMatrix* matrix = exp->m_pVictim->GetModellingMatrix()) {

@@ -2915,6 +2915,21 @@ int32 CAutomobile::GetNumContactWheels() {
 // 0x6A7650
 void CAutomobile::VehicleDamage(float damageIntensity, eVehicleCollisionComponent collisionComponent, CEntity* damager, CVector* vecCollisionCoors, CVector* vecCollisionDirection, eWeaponType weapon) {
     assert(this);
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG121 NOTSA_BOOTLOG_VDMG (log only, pure reads): m121 taxi, vehicle pool slot 10
+    const bool vd121 = notsa::rr::BootLog121On(notsa::rr::BL121_VDMG) && GetVehiclePool()->GetIndex(this) == 10;
+    struct Vd121 {
+        CAutomobile* v; bool on; float health0;
+        ~Vd121() { if (on) notsa::rr::BootLog121Row(notsa::rr::BL121_VDMG, "vd.out", v, "health0,health,loss,dmgIntensity", { health0, v->m_fHealth, health0 - v->m_fHealth, v->m_fDamageIntensity }); }
+    } vdScope121{ this, vd121, m_fHealth };
+    if (vd121) {
+        const auto* de = m_pDamageEntity;
+        notsa::rr::BootLog121Row(notsa::rr::BL121_VDMG, "vd.in", this, "arg,comp,weapon,canBeDamaged,health,dmgIntensity,mass,lastVx,lastVy,lastVz,fwdx,fwdy,fwdz,pieceType,dmgEntType,dmgEntModel,dmgEntSlot,argDamager,argDamagerType",
+            { damageIntensity, (int)collisionComponent, (int)weapon, vehicleFlags.bCanBeDamaged ? 1 : 0, m_fHealth, m_fDamageIntensity, m_fMass, m_vecLastCollisionImpactVelocity.x, m_vecLastCollisionImpactVelocity.y, m_vecLastCollisionImpactVelocity.z,
+              m_matrix ? m_matrix->GetForward().x : 0.f, m_matrix ? m_matrix->GetForward().y : 0.f, m_matrix ? m_matrix->GetForward().z : 0.f, (int)m_nPieceType,
+              de ? (int)de->GetType() : -1, de ? (int)de->m_nModelIndex : -1, de && de->GetIsTypePed() ? (int)GetPedPool()->GetIndex(const_cast<CPed*>(de->AsPed())) : -1, (const void*)damager, damager ? (int)damager->GetType() : -1 }, false, true);
+    }
+#endif
 
     if (!vehicleFlags.bCanBeDamaged) {
         return;
@@ -3016,6 +3031,18 @@ void CAutomobile::VehicleDamage(float damageIntensity, eVehicleCollisionComponen
         // 0x6A7BF7: nothing is stored here - the exe keeps the initial minDmgIntensity (25.0f) and collForceMult (0.333f) of this branch
     }
 
+#ifdef NOTSA_STATEHASH
+    if (vd121) { // BOOTLOG121 (log only, pure reads)
+        const auto* de = m_pDamageEntity;
+        float impactDir = 0.f, pedMass = 0.f, shiftY = 0.f; int standing = -1;
+        if (de && de->GetIsTypePed()) {
+            const auto& ped = *de->AsPed();
+            standing = ped.bIsStanding ? 1 : 0; shiftY = ped.m_vecAnimMovingShift.y; pedMass = ped.m_fMass;
+            impactDir = DotProduct(ped.m_matrix->GetForward() * ped.m_vecAnimMovingShift.y, m_vecLastCollisionImpactVelocity);
+        }
+        notsa::rr::BootLog121Row(notsa::rr::BL121_VDMG, "vd.mid", this, "calcDmg,minDmg,collForceMult,zeroArg,standing,shiftY,pedMass,impactDir", { calcDmgIntensity, minDmgIntensity, collForceMult, damageIntensity == 0.f ? 1 : 0, standing, shiftY, pedMass, impactDir });
+    }
+#endif
     // 0x6A78F0
     if (   damager && damager->GetIsTypeBuilding()
         && (m_matrix->GetUp().z * vecCollisionDirection->z + m_matrix->GetUp().y * vecCollisionDirection->y) + vecCollisionDirection->x * m_matrix->GetUp().x > 0.6f // In front - (-66, 66) deg; 0x6A78FD: z, y, x sum

@@ -4772,7 +4772,8 @@ void CPed::MakeTyresMuddySectorList(PtrListType& ptrList)
         }
 
         // Skip slow vehicles
-        if (veh->m_vecMoveSpeed.x * veh->m_vecMoveSpeed.x + veh->m_vecMoveSpeed.y * veh->m_vecMoveSpeed.y <= 0.05f) {
+        // 0x6AE22B..0x6AE23A: fcomp 0.05 / test ah,0x41 / jne skip -> the vehicle is processed only on an ordered sum > 0.05 (a NaN speed is skipped; `<=` let NaN through)
+        if (!(veh->m_vecMoveSpeed.x * veh->m_vecMoveSpeed.x + veh->m_vecMoveSpeed.y * veh->m_vecMoveSpeed.y > 0.05f)) {
             continue;
         }
 

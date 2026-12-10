@@ -1820,7 +1820,8 @@ int32 CAutomobile::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoin
             const auto& cp = aAutomobileColPoints[i];
 
             const auto wheelColPtsTouchDist = wheelColPtsTouchDists[i];
-            if (wheelColPtsTouchDist >= 1.f || wheelColPtsTouchDist >= m_fWheelsSuspensionCompression[i]) {
+            // 0x6AD0DC-0x6AD0FE: fcomp 1.0 / test ah,5 / jp skip and fcomp compression / test ah,5 / jp skip: skip for >=, and for NaN (x87 table: `test ah,5 / jp skip` acts on ordered <)
+            if (!(wheelColPtsTouchDist < 1.f) || !(wheelColPtsTouchDist < m_fWheelsSuspensionCompression[i])) {
                 continue;
             }
 

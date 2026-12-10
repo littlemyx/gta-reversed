@@ -39,11 +39,11 @@ bool NoPedOrNoHp(CPed* ped) {
     return !ped || ped->m_fHealth <= 0.f;
 }
 
-// 0x68E5F4..0x68E633 / 0x68E7CE..0x68E80D: `(a - b).SquaredMagnitude() <= 25^2` with the exe's CVector::SquaredMagnitude (0x406DA0) order (z^2 + y^2) + x^2;
+// 0x68E5F4..0x68E633 / 0x68E7CE..0x68E80D: `(a - b).SquaredMagnitude() <= 25^2` with the exe's CVector::SquaredMagnitude (0x406DA0: fld z,y,x; x*x, y*y, faddp, z*z, faddp) order (x^2 + y^2) + z^2 (was z,y,x);
 // the branch is taken for NaN as well (`fcomp 625; test ah, 0x41; jne`)
 static bool IsWithin25ZYX(const CVector& a, const CVector& b) {
     const auto d = a - b;
-    return !((d.z * d.z + d.y * d.y) + d.x * d.x > 625.f);
+    return !((d.x * d.x + d.y * d.y) + d.z * d.z > 625.f);
 }
 
 // 0x68BE70

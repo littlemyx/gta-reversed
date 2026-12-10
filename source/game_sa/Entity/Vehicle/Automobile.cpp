@@ -2014,7 +2014,7 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
         if (!CCamera::m_bUseMouse3rdPerson || !m_bEnableMouseSteering) {
             KeyboardSteer(false);
         } else if (   mouseMovedX != 0.f
-                   || (m_fRawSteerAngle != 0.f && m_nLastControlInput == eControllerType::MOUSE && steerLR == 0)
+                   || (std::abs(m_fRawSteerAngle) > 0.f && m_nLastControlInput == eControllerType::MOUSE && steerLR == 0) // exe 0x6AD7E2-0x6AD7EF: fabs / fcomp 0 / test ah,0x41 / jne -> keyboard arm: needs ordered |raw| > 0 (NaN does not)
         ) { // 0x6AD873
             const auto mouseLook = plyrpad->NewState.m_bVehicleMouseLook != 0;
             if (!mouseLook) {
@@ -2061,14 +2061,15 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
                 m_BrakePedal = 0.f;
             }
         } else if (fwdvel >= 0.f) { // 0x6ADB8B
-            if (gasPedalInput < 0.f) { // Braking by pressing the reverse button
+            // exe 0x6ADBA1-0x6ADBAB: fcomp gas, 0 / test ah,1 / je skip: the brake arm is taken for gas < 0 AND for NaN (x87 table: `test ah,1 / je skip` acts on < or NaN)
+            if (!(gasPedalInput >= 0.f)) { // Braking by pressing the reverse button
                 m_GasPedal   = 0.f;
                 m_BrakePedal = -gasPedalInput;
             } else {
                 m_GasPedal   = gasPedalInput;
                 m_BrakePedal = 0.f;
             }
-        } else if (gasPedalInput >= 0.f && (m_GasPedal <= 0.5f || fwdvel <= -0.15f)) { // 0x6ADBC1 - Apply braking
+        } else if (gasPedalInput >= 0.f && (!(m_GasPedal > 0.5f) || !(fwdvel > -0.15f))) { // 0x6ADBC1 - Apply braking; 0x6ADBCC / 0x6ADBDD: fcomp / test ah,0x41 / jne brake = (<= or NaN), i.e. the regular arm needs ordered gas > 0.5 && fwdvel > -0.15
             m_GasPedal   = 0.f;
             m_BrakePedal = gasPedalInput;
         } else { // Regular go forwards
@@ -2078,12 +2079,14 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
     }
 
     //> 0x6ADC18 and 0x6ADC64 - Check if we can go towards that direction
-    if (m_GasPedal != 0.f && plyrdriver) {
-        if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(
-            plyrdriver,
-            m_GasPedal > 0.f ? GetForward() : -GetForward(),
-            0.f
-        )) {
+    // exe 0x6ADC18-0x6ADC64 (gas > 0: fcomp / test ah,0x41 / jne skip) and 0x6ADC64-0x6ADCDB (gas < 0: test ah,5 / jp skip): two separate ordered tests, NaN takes neither
+    if (m_GasPedal > 0.f && plyrdriver) {
+        if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(plyrdriver, GetForward(), 0.f)) {
+            m_GasPedal = 0.f;
+        }
+    }
+    if (m_GasPedal < 0.f && plyrdriver) {
+        if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(plyrdriver, -GetForward(), 0.f)) {
             m_GasPedal = 0.f;
         }
     }
@@ -2091,7 +2094,8 @@ void CAutomobile::ProcessControlInputs(uint8 playerNum) {
     //> 0x6ADCDB - steer angle: (steeringLock * deg2rad) * signed square of the raw steer (the exe's order of multiplication)
     {
         const float rawSq = m_fRawSteerAngle * m_fRawSteerAngle;
-        m_fSteerAngle = m_pHandlingData->m_fSteeringLock * DEG_TO_RAD * (m_fRawSteerAngle < 0.f ? -rawSq : rawSq);
+        // exe 0x6ADCE1-0x6ADCF8: fcomp raw, 0 / test ah,1 / je skip-fchs: the square is negated for raw < 0 AND NaN
+        m_fSteerAngle = m_pHandlingData->m_fSteeringLock * DEG_TO_RAD * (m_fRawSteerAngle >= 0.f ? rawSq : -rawSq);
     }
 
     //> 0x6ADD28 - Rear wheel steer

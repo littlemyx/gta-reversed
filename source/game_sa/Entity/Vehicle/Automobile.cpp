@@ -2684,9 +2684,10 @@ void CAutomobile::SetupSuspensionLines() {
             const auto sphBottomZ = sph.m_vecCenter.z - sph.m_fRadius;
             if (sphBottomZ < sphBottomMinZ) {
                 if (sph.m_fRadius > 0.4f) {
-                    // 0x6A6958-0x6A6976: the radius becomes max(0.4, centre.z - minBottom)
+                    // 0x6A6958-0x6A6976: the radius becomes max(0.4, centre.z - minBottom). 0x6A695F `fld 0.4 / fcomp st(1) / test ah,0x41 /
+                    // jne 0x6A6976` keeps newRadius for 0.4 < newRadius, == and NaN; only an ordered newRadius < 0.4 stores 0.4
                     const auto newRadius = sph.m_vecCenter.z - sphBottomMinZ;
-                    sph.m_fRadius = newRadius >= 0.4f ? newRadius : 0.4f;
+                    sph.m_fRadius = newRadius < 0.4f ? 0.4f : newRadius;
                 }
                 // 0x6A6979-0x6A6987: the centre is lifted to minBottom + radius for EVERY sphere below the clearance: the `radius > 0.4` test
                 // (0x6A6956 `jne 0x6A6979`) only skips the radius change above, not this store

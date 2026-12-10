@@ -2229,7 +2229,7 @@ bool CPhysical::ProcessShiftSectorList(int32 sectorX, int32 sectorY)
                                     fMaxColPointDepth = std::max(fMaxColPointDepth, colPoint->m_fDepth);
                                 } else {
                                     if (!GetIsTypePed() || !entity->GetIsTypeObject() || !entity->AsPhysical()->physicalFlags.bDisableMoveForce ||
-                                        fabs(colPoint->m_vecNormal.z) <= 0.1f) {
+                                        !(fabs(colPoint->m_vecNormal.z) > 0.1f)) { // 0x5469CD-0x5469DC: fabs / fcomp 0.1 / test ah,0x41 / je skip: skips on ordered > only, NaN adds the normal
                                         vecShift += colPoint->m_vecNormal;
                                         fMaxColPointDepth = std::max(fMaxColPointDepth, colPoint->m_fDepth);
                                     }
@@ -2261,7 +2261,7 @@ bool CPhysical::ProcessShiftSectorList(int32 sectorX, int32 sectorY)
     }
 
     CVector& vecEntityPosition = GetPosition();
-    if (vecShift.z >= -0.5f) {
+    if (!(vecShift.z < -0.5f)) { // 0x546AA3-0x546AB0: fcomp -0.5 / test ah,5 / jp -> the >= branch (>= or NaN), the 0.75 branch only on ordered <
         if (!GetIsTypePed()) {
             vecEntityPosition += vecShift * fMaxColPointDepth * 1.5f;
         } else {

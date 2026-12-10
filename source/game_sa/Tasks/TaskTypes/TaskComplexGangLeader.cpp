@@ -502,14 +502,17 @@ void CTaskComplexGangLeader::ScanForStuff(CPed* ped) {
             // If scanned ped has no group try to add them to this gang
             if (!scannedPedGrp && m_gang->GetMembership().CountMembersExcludingLeader() < TOTAL_PED_GROUP_FOLLOWERS) { // 0x65E4EA (0x5F6AA0 `< 7`)
                 // 0x65E551 - NOTE: The event is added to the SCANNED ped's event group (not the gang's)
-                scannedPed.GetEventGroup().Add(
-                    CEventScriptCommand{
+                // 0x65E58A: the stack event (and with it the original `new`-ed task, a task pool free) is destroyed only AFTER `Process` (0x65E582 call 0x4B0A50),
+                // so it has to outlive AddFollower/Process (a temporary would free the task's pool slot before them and change which slot their allocations get)
+                {
+                    CEventScriptCommand beInGroupEvent{
                         TASK_PRIMARY_PRIMARY,
                         new CTaskComplexBeInGroup{m_gang->GetId()}
-                    }
-                );
-                m_gang->GetMembership().AddFollower(&scannedPed);
-                m_gang->Process(); // 0x65E57D
+                    };
+                    scannedPed.GetEventGroup().Add(&beInGroupEvent);
+                    m_gang->GetMembership().AddFollower(&scannedPed);
+                    m_gang->Process(); // 0x65E57D
+                }
             }
 
             // Find a member close enough to the scanned ped, and make them partners

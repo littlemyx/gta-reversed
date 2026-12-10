@@ -2602,7 +2602,9 @@ bool CAutomobile::IsRoomForPedToLeaveCar(uint32 arg0, CVector* arg1) {
 // 0x6A65D0
 void CAutomobile::SetupSuspensionLines() {
     const auto& mi = *GetVehicleModelInfo();
-          auto& cm = *mi.GetColModel();
+    // 0x6A65E8: the exe calls CEntity::GetColModel (0x535300) on `this`, which returns the vehicle's special col model
+    // (m_aSpecialColModel[m_vehicleSpecialColIndex], byte at +0x48B > -1) before falling back to the model info's col model
+          auto& cm = *GetColModel();
           auto& cd = *cm.m_pColData;
 
     // 0x6A65FB

@@ -1,4 +1,5 @@
 #include "StdInc.h"
+#include "portable/statehash.h"
 
 void CStreamingInfo::InjectHooks() {
     RH_ScopedClass(CStreamingInfo);

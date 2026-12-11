@@ -150,12 +150,16 @@ uint64_t              g_vStartNs = 1'000'000'000'000ull;
 // rounding-level drift between x87 and SSE/NEON float shows up in `e` only and a real behavioural divergence in both).
 constexpr uint64_t kFnvOff = 0xcbf29ce484222325ull, kFnvPrime = 0x100000001b3ull;
 
+// HASH147: every NaN float is canonicalised to 0x7FC00000 before hashing / printing (NaN sign and payload depend on compiled operand order, not on game behaviour); non-NaN, inf and -0.0 unchanged.
+inline float    CanonF(float f) { return f != f ? std::bit_cast<float>(0x7FC00000u) : f; }
+inline uint32_t CanonBits(float f) { return std::bit_cast<uint32_t>(CanonF(f)); }
+
 struct Acc {
     uint64_t e = kFnvOff, q = kFnvOff;
     static void Feed(uint64_t& h, uint32_t v) { for (int i = 0; i < 4; i++) { h ^= (v >> (8 * i)) & 0xFF; h *= kFnvPrime; } }
     void U(uint32_t v) { Feed(e, v); Feed(q, v); }
     void F(float f) {
-        Feed(e, std::bit_cast<uint32_t>(f));
+        Feed(e, CanonBits(f));
         Feed(q, std::isfinite(f) && std::fabs(f) < 8e6f ? (uint32_t)(int32_t)std::lround(f * 256.0f) : 0x7FFFFFFFu);
     }
     void Mix(const Acc& o) { Feed(e, (uint32_t)o.e); Feed(e, (uint32_t)(o.e >> 32)); Feed(q, (uint32_t)o.q); Feed(q, (uint32_t)(o.q >> 32)); }
@@ -170,7 +174,7 @@ struct Sink {
     void Row(const char* n, const char* val) { *dump += pfx; *dump += ' '; *dump += n; *dump += ' '; *dump += val; *dump += '\n'; }
     void U(const char* n, uint32_t v) { acc.U(v); if (det) { char b[48]; std::snprintf(b, sizeof b, " %s=%x", n, v); *det += b; } if (dump) { char b[24]; std::snprintf(b, sizeof b, "u:%x", v); Row(n, b); } }
     void I(const char* n, int32_t v) { U(n, (uint32_t)v); }
-    void F(const char* n, float v) { acc.F(v); if (det) { char b[48]; std::snprintf(b, sizeof b, " f.%s=%08x", n, std::bit_cast<uint32_t>(v)); *det += b; } if (dump) { char b[48]; std::snprintf(b, sizeof b, "f:%08x:%.9g", std::bit_cast<uint32_t>(v), (double)v); Row(n, b); } }
+    void F(const char* n, float v0) { const float v = CanonF(v0); acc.F(v); if (det) { char b[48]; std::snprintf(b, sizeof b, " f.%s=%08x", n, std::bit_cast<uint32_t>(v)); *det += b; } if (dump) { char b[48]; std::snprintf(b, sizeof b, "f:%08x:%.9g", std::bit_cast<uint32_t>(v), (double)v); Row(n, b); } }
     void V(const char* n, const CVector& v) { char b[16]; std::snprintf(b, sizeof b, "%sx", n); F(b, v.x); std::snprintf(b, sizeof b, "%sy", n); F(b, v.y); std::snprintf(b, sizeof b, "%sz", n); F(b, v.z); }
 };
 
@@ -308,7 +312,7 @@ struct Obx15LineAdapter {
     std::string& out;
     void U(const char* n, uint32_t v) { char b[64]; std::snprintf(b, sizeof b, " %s=%x", n, v); out += b; }
     void I(const char* n, int32_t v) { char b[64]; std::snprintf(b, sizeof b, " %s=%d", n, v); out += b; }
-    void F(const char* n, float v) { char b[64]; std::snprintf(b, sizeof b, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(v), (double)v); out += b; }
+    void F(const char* n, float v0) { const float v = CanonF(v0); char b[64]; std::snprintf(b, sizeof b, " %s=%08x/%.9g", n, std::bit_cast<uint32_t>(v), (double)v); out += b; }
 };
 
 struct Result { uint32_t n = 0; Acc acc; };
@@ -662,7 +666,7 @@ void StartRecording(uint32_t seed) {
     RngSeed(seed);
     if (!ShCfg().file.empty()) {
         g_sh = std::fopen(ShCfg().file.c_str(), "w");
-        if (g_sh) { std::fprintf(g_sh, "#SH 1 build=%s seed=%u gprand=%d subsys=tm,ck,rng,pop,pl,cam,pd,vh,ob,all%s\n", Cfg().tag.empty() ? "unset" : Cfg().tag.c_str(), seed, GpRand() ? 1 : 0, ShCfg().parity ? ",sc" : ""); std::fflush(g_sh); }
+        if (g_sh) { std::fprintf(g_sh, "#SH 2 nan=canon build=%s seed=%u gprand=%d subsys=tm,ck,rng,pop,pl,cam,pd,vh,ob,all%s\n", Cfg().tag.empty() ? "unset" : Cfg().tag.c_str(), seed, GpRand() ? 1 : 0, ShCfg().parity ? ",sc" : ""); std::fflush(g_sh); }
         else { NOTSA_LOG_ERR("rr_start: cannot open NOTSA_SH_FILE '{}'", ShCfg().file); }
     }
     BootLogRow('S'); // SH5 NOTSA_SH_BOOTLOG: the state at the rr_start pump

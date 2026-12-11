@@ -4135,8 +4135,11 @@ void CAutomobile::SetRandomDamage(bool bRemoveStuff) {
             NOTSA_UNREACHABLE_RET(n); // This is reached if the first `ncomps` bits are all set - Should never happen
         };
 
+        // 0x6A2662 (doors: `mov ecx, 6 / sub ecx, i`) and 0x6A2722 (panels: starts at 4, decremented per pick): the pick is drawn among the
+        // components that are still unpicked (total - initially picked - i), NOT among `numToDmg - i`
+        const auto numPickable = (int32)numTotal - (int32)std::popcount(pickedbs);
         for (size_t i = 0u; i < numToDmg; i++) {
-            const auto pick = GetNthUnpicked((size_t)CGeneral::GetRandomNumberInRange(0, (int32)(numToDmg - i)));
+            const auto pick = GetNthUnpicked((size_t)CGeneral::GetRandomNumberInRange(0, (int32)(numPickable - (int32)i)));
             pickedbs |= 1 << pick; // We mark here for simplicity
             if (!IsDamStateOk(pick)) {
                 continue;
@@ -4152,6 +4155,10 @@ void CAutomobile::SetRandomDamage(bool bRemoveStuff) {
 
     //> Doors
     const auto numDoorsToDmg = FixedRandom(0, bRemoveStuff ? MAX_DOORS : 1);
+    // 0x6A2571..0x6A263C: both counts are drawn BEFORE any component is picked (door count, then panel count, then the door picks, then the panel picks)
+    const auto numPanelsToDmg = numDoorsToDmg == 0
+        ? bRemoveStuff ? FixedRandom(1, 4) : 1 // The 4 here and below comes from MAX_PANELS - 3 (As 3 panels are never damaged, see below)
+        : FixedRandom(0, bRemoveStuff ? 4 : 1);
     Process(
         0,
         numDoorsToDmg,
@@ -4162,16 +4169,13 @@ void CAutomobile::SetRandomDamage(bool bRemoveStuff) {
     );
 
     //> Panels (With a few exceptions)
-    const auto numPanelsToDmg = numDoorsToDmg == 0
-        ? bRemoveStuff ? FixedRandom(1, 4) : 1 // The 4 here and below comes from MAX_PANELS - 3 (As 3 panels are never damaged, see below)
-        : FixedRandom(0, bRemoveStuff ? 4 : 1);
     Process(
         1 << REAR_LEFT_PANEL | 1 << REAR_RIGHT_PANEL | 1 << WINDSCREEN_PANEL, // These are never damaged
         numPanelsToDmg,
         MAX_PANELS,
         [](auto i)     { return CDamageManager::GetCarNodeIndexFromPanel((ePanels)i); },
         [this](auto i) { return m_damageManager.GetPanelStatus((ePanels)i) == DAMSTATE_OK; },
-        [this](auto i) { return m_damageManager.SetPanelStatus((ePanels)i, DAMSTATE_DAMAGED); }
+        [this](auto i) { return m_damageManager.SetPanelStatus((ePanels)i, DAMSTATE_OPENED); } // 0x6A27AD: `push 1` (the panel "damaged" value; DAMSTATE_DAMAGED is 2 and is the door one)
     );
 }
 

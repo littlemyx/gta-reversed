@@ -5390,6 +5390,61 @@ static void BootLogRefsFrame() {
     int n = 0; for (auto* r = CReferences::pEmptyList; r && n <= MAX_NUM_REFERENCES; r = r->m_pNext) n++;
     std::fprintf(h, "%d %d\n", LoadLogRecFrame(), MAX_NUM_REFERENCES - n); std::fflush(h);
 }
+// REFSITES2 (log only, BOOTLOG148): NOTSA_BOOTLOG_REFSITES2=<file> (+ NOTSA_BOOTLOG_REFSITES2_REC="lo-hi,lo-hi,..", default "500,3000,12000,35000"). CEntity::RegisterReference (Entity.cpp, #ifdef NOTSA_STATEHASH) calls BootLog148Take(node) when it takes a node: a SIDE table indexed by node slot (aRefs[i]) keeps 3 return addresses (bt[0] = inside the function that called RegisterReference, bt[1], bt[2] its callers), module-relative RVAs. Entries are overwritten on re-take; stale entries are never read (only live nodes are printed). In the requested frames: walk every entity's m_pReferences list in the ped/veh/obj/dummy/bldg pools and print rows "L1 <target type> ra=<rva>: n" and "L2 <type> ra=<rva>,<rva>: n" (rva = address - module base; resolve offline with the .map, preferred base 0x140000000). Pure reads; nothing here feeds the game.
+static FILE* RefSites2File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_REFSITES2", f, init); }
+namespace { struct Rs2Entry { uint32_t ra[3]; bool set; }; Rs2Entry g_rs2[MAX_NUM_REFERENCES + 8]; }
+void BootLog148Take(const CReference* node) {
+    if (!RefSites2File() || !node) return;
+    const ptrdiff_t idx = node - &CReferences::aRefs[0];
+    if (idx < 0 || idx >= MAX_NUM_REFERENCES) return;
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[3] = {};
+#ifdef _WIN32
+    RtlCaptureStackBackTrace(2, 3, bt, nullptr); // skip 0 = inside this function, 1 = inside RegisterReference; bt[0] = inside the registering function
+#endif
+    Rs2Entry& e = g_rs2[idx]; e.set = true;
+    for (int i = 0; i < 3; i++) e.ra[i] = bt[i] ? (uint32_t)((uintptr_t)bt[i] - modBase) : 0u;
+}
+static void BootLogRefSites2Frame() {
+    FILE* h = RefSites2File(); if (!h || !g_recording) return;
+    static std::vector<std::pair<int, int>> ranges; static bool rinit = false;
+    if (!rinit) { rinit = true; const char* p = std::getenv("NOTSA_BOOTLOG_REFSITES2_REC"); std::string s = (p && p[0]) ? p : "500,3000,12000,35000"; size_t i = 0; while (i < s.size()) { size_t j = s.find(',', i); if (j == std::string::npos) j = s.size(); if (j > i) { const std::string tok = s.substr(i, j - i); const size_t d = tok.find('-'); const int lo = std::atoi(tok.c_str()); const int hi = d == std::string::npos ? lo : std::atoi(tok.c_str() + d + 1); ranges.emplace_back(lo, hi); } i = j + 1; } }
+    const int fr = LoadLogRecFrame(); bool want = false; for (auto& [lo, hi] : ranges) if (fr >= lo && fr <= hi) want = true;
+    if (!want) return;
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    std::set<const CReference*> freeSet; { int n = 0; for (auto* r = CReferences::pEmptyList; r && n <= MAX_NUM_REFERENCES; r = r->m_pNext, n++) freeSet.insert(r); }
+    int total = 0; for (int i = 0; i < MAX_NUM_REFERENCES; i++) if (!freeSet.count(&CReferences::aRefs[i])) total++;
+    std::map<std::string, int> l1, l2; std::map<std::string, int> perType; int walked = 0, nosite = 0;
+    const auto walk = [&](auto* pool, const char* type) {
+        if (!pool) return;
+        for (int s = 0; s < (int)pool->GetSize(); s++) {
+            auto* e = pool->GetAt(s); if (!e) continue;
+            int guard = 0;
+            for (const CReference* r = e->m_pReferences; r && guard++ <= MAX_NUM_REFERENCES; r = r->m_pNext) {
+                const ptrdiff_t idx = r - &CReferences::aRefs[0];
+                if (idx < 0 || idx >= MAX_NUM_REFERENCES || freeSet.count(r)) continue;
+                walked++; perType[type]++;
+                char k1[96], k2[128];
+                if (g_rs2[idx].set) {
+                    std::snprintf(k1, sizeof k1, "%s ra=%x", type, (unsigned)g_rs2[idx].ra[0]);
+                    std::snprintf(k2, sizeof k2, "%s ra=%x,%x", type, (unsigned)g_rs2[idx].ra[0], (unsigned)g_rs2[idx].ra[1]);
+                } else { nosite++; std::snprintf(k1, sizeof k1, "%s ra=none", type); std::snprintf(k2, sizeof k2, "%s ra=none", type); }
+                l1[k1]++; l2[k2]++;
+            }
+        }
+    };
+    walk(GetPedPool(), "ped"); walk(GetVehiclePool(), "veh"); walk(GetObjectPool(), "obj"); walk(GetDummyPool(), "dummy"); walk(GetBuildingPool(), "bldg");
+    std::fprintf(h, "# rec=%d total_live=%d walked=%d nosite=%d unattributed=%d anchor_rva=%llx", fr, total, walked, nosite, total - walked, (unsigned long long)((uintptr_t)&BootLogRefSites2Frame - modBase));
+    for (auto& [t, n] : perType) std::fprintf(h, " %s=%d", t.c_str(), n);
+    std::fputc('\n', h);
+    const auto dump = [&](const char* tag, std::map<std::string, int>& m) {
+        std::vector<std::pair<std::string, int>> v(m.begin(), m.end());
+        std::stable_sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.second > y.second; });
+        for (auto& [k, n] : v) std::fprintf(h, "%s %s: %d\n", tag, k.c_str(), n);
+    };
+    dump("L1", l1); dump("L2", l2);
+    std::fflush(h);
+}
 // REFSITES (log only): NOTSA_BOOTLOG_REFSITES=<file> (+ NOTSA_BOOTLOG_REFSITES_REC="500,3000,12000,35000"): at the end of those recorded frames walk every LIVE CReferences node (not on the free list); owner = the pool (ped/veh/obj/dummy/bldg) slot containing the node's m_ppEntity field address (+offset, "(free)" if the slot is empty), else "other" (raw address); referenced type = pool classification of *m_ppEntity ("null" if null). Pure reads.
 static FILE* RefSitesFile() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_REFSITES", f, init); }
 static void BootLogRefSitesFrame() {
@@ -5449,6 +5504,7 @@ static void BootLogRefSitesFrame() {
 }void OnFrame() {
     BootLogRefsFrame(); // REFS
     BootLogRefSitesFrame(); // REFSITES
+    BootLogRefSites2Frame(); // REFSITES2 (BOOTLOG148)
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

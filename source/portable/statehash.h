@@ -21,7 +21,7 @@
 #include <string>
 
 class CBike; class CObject; // BOOTLOG13
-class CEntity; class CColPoint; class CVector; class CPed;
+class CReference; class CEntity; class CColPoint; class CVector; class CPed;
 class CWanted; // BOOTLOG95
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
@@ -764,6 +764,7 @@ void BootLog121LlMove(const char* tag, const void* streamingInfo, int afterId); 
 void BootLog121LlDel(const char* tag, int id, bool mission); //!< LLIST: SetModelIsDeletable / SetMissionDoesntRequireModel of a watched id
 void BootLog121LlDump(); //!< LLIST: once per CStreaming::Update inside _REC
 void BootLogRefsFail(const CEntity* e); //!< NOTSA_BOOTLOG_REFS=<file>: one "# firstfail" line when RegisterReference finds the free list empty (per-frame "<rec> <used>" lines come from OnFrame)
+void BootLog148Take(const CReference* node); //!< NOTSA_BOOTLOG_REFSITES2=<file>: RegisterReference took this CReferences node; side table of the registering call-site return addresses (log only)
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)
 void BootLog121EntStr(const CEntity* e, const char* name, char* buf, size_t sz); //!< "name=tTYPE:slotN:mMODEL name.pos=hex/dec" (for the extra arg of a row)

@@ -1942,6 +1942,9 @@ void CEntity::RegisterReference(CEntity** entity) {
         pEmptyRef->m_pNext = m_pReferences;
         m_pReferences = pEmptyRef;
         pEmptyRef->m_ppEntity = entity;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog148Take(pEmptyRef); // REFSITES2 (log only)
+#endif
     }
 }
 

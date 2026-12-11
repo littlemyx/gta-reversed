@@ -189,7 +189,7 @@ CPlane::CPlane(int32 modelIndex, eVehicleCreatedBy createdBy) : CAutomobile(mode
     for (auto wheelId = 0; wheelId < 4; wheelId++) {
         GetVehicleModelInfo()->GetWheelPosn(wheelId, modelPos, false);
         GetVehicleModelInfo()->GetWheelPosn(wheelId, localPos, true);
-        m_wheelPosition[wheelId] = m_wheelPosition[wheelId] - modelPos.z + localPos.z;
+        m_wheelPosition[wheelId] = (float)(((x87d)m_wheelPosition[wheelId] - (x87d)modelPos.z) + (x87d)localPos.z); // 0x6C90B1..0x6C90C3: fld/fsub/fadd on the x87 stack, one fstp
     }
 
     m_planeDamageWave = 0;

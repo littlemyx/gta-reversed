@@ -51,9 +51,28 @@ float CPedGroup::FindDistanceToNearestMember(CPed** ppOutNearestMember) {
 
 // 0x5FACD0
 CPed* CPedGroup::GetClosestGroupPed(CPed* ped, float* pOutDistSq) {
-    const auto [closest, distSq] = GetMembership().GetMemberClosestTo(ped);
-    if (pOutDistSq) { // exe 0x5FAFF3: stored unconditionally; with no member found it is the initial 1e8 (0x86C848)
-        *pOutDistSq = closest ? distSq : 100000000.0f;
+    // exe 0x5FACD0..0x5FB00C: the running minimum starts at the float 1e8 (0x86C848), not FLT_MAX, so a member farther than 1e8 (sq) is never returned;
+    // per member (all 8 slots, leader included, != ped) 0x5FACF7..0x5FAD2C: distSq = sum of squares of (ped - member) unrounded on the x87 stack;
+    // 0x5FAD2E..0x5FAD3B fcomp best / test ah,5 / jp skip: update only for an ordered distSq < best (NaN or >= keeps the old best), best is then stored as float (fst [esp+0x10]).
+    float closestDistSq = 100000000.0f; // 0x86C848
+    CPed* closest{};
+    const auto& pedPos = ped->GetPosition();
+    for (auto* const mem : GetMembership().GetMembers()) {
+        if (mem == ped) {
+            continue;
+        }
+        const auto& memPos = mem->GetPosition();
+        const x87d  dx     = (x87d)pedPos.x - memPos.x;
+        const x87d  dy     = (x87d)pedPos.y - memPos.y;
+        const x87d  dz     = (x87d)pedPos.z - memPos.z;
+        const x87d  d      = (dx * dx + dz * dz) + dy * dy; // 0x5FAD16-0x5FAD24: (dx*dx + dz*dz) + dy*dy
+        if (d < (x87d)closestDistSq) {
+            closestDistSq = (float)d;
+            closest       = mem;
+        }
+    }
+    if (pOutDistSq) { // exe 0x5FAFF3: stored unconditionally (1e8 if nobody found)
+        *pOutDistSq = closestDistSq;
     }
     return closest;
 }

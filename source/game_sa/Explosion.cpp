@@ -131,15 +131,15 @@ CExplosion* CExplosion::GetFree() {
 // NOTSA
 void CExplosion::SetCreator(CEntity* newCreator) noexcept {
     CEntity::SafeCleanUpRef(m_pCreator);
-    CEntity::SafeRegisterRef(newCreator);
     m_pCreator = newCreator;
+    CEntity::SafeRegisterRef(m_pCreator); // 0x736B0D push edi (= &m_pCreator, esi+0x18): the field is registered, not the parameter
 }
 
 // NOTSA
 void CExplosion::SetVictim(CEntity* newVictim) noexcept {
     CEntity::SafeCleanUpRef(m_pVictim);
-    CEntity::SafeRegisterRef(newVictim);
     m_pVictim = newVictim;
+    CEntity::SafeRegisterRef(m_pVictim); // 0x736B2F push edi (= &m_pVictim, esi+0x1c): the field is registered, not the parameter
 }
 
 bool DoesNeedToVehProcessBombTimer(eExplosionType type) {

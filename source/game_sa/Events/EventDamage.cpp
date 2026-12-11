@@ -133,8 +133,11 @@ bool CEventDamage::AffectsPed(CPed* ped) {
                 if (activeTask && activeTask->GetTaskType() == TASK_SIMPLE_STEALTH_KILL) {
                     CVector vecDirection = m_pSourceEntity->GetPosition() - ped->GetPosition();
                     vecDirection.Normalise();
+                    // exe 0x4B3811..0x4B3834: dot = (dir.y*fwd.y + dir.z*fwd.z) + dir.x*fwd.x kept unrounded on the x87 stack; fcomp thr / test ah,5 / jnp => false only for an ordered dot < thr (NaN continues)
+                    const auto& fwd = ped->GetForward();
+                    const x87d  dot = ((x87d)vecDirection.y * fwd.y + (x87d)vecDirection.z * fwd.z) + (x87d)vecDirection.x * fwd.x;
                     if (ped->GetIntelligence()->CanSeeEntityWithLights(m_pSourceEntity, 0) <= 0.0f
-                        || DotProduct(&vecDirection, &ped->GetForward()) < CPedAcquaintanceScanner::ms_fThresholdDotProduct)
+                        || dot < (x87d)CPedAcquaintanceScanner::ms_fThresholdDotProduct)
                     {
                         return false;
                     }

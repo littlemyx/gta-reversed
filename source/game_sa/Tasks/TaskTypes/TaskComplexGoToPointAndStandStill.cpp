@@ -143,10 +143,15 @@ CTask* CTaskComplexGoToPointAndStandStill::CreateSubTask(eTaskType taskType, CPe
             CVector vecDistance = m_vecTargetPoint - ped->GetPosition();
             float   fDotProduct = DotProduct(&vecDistance, &ped->GetForward());
             float   fBlendDelta = 8.0f;
-            if (ped->m_vecAnimMovingShiftLocal.y >= 0.01f) {
-                fBlendDelta = 50.0f / ((fDotProduct / (ped->m_vecAnimMovingShiftLocal.y * 0.5f) - 1.0f) * CTimer::GetTimeStep());
-                if (fDotProduct <= 0.01f || fBlendDelta > 16.0f)
+            // 0x66836F..0x6683CD: `y < 0.01` (ordered) => 8.0; NaN takes the computing side (test ah,5 / jp). The chain 50 / ((dot / (y * 0.5) - 1) * timestep)
+            // stays unrounded on the x87 stack: fst stores the float, but the `> 16.0` test (fcomp, test ah,0x41 / jne) uses the unrounded st0 (NaN keeps it)
+            if (!(ped->m_vecAnimMovingShiftLocal.y < 0.01f)) {
+                if (!(fDotProduct > 0.01f)) { // test ah,0x41 / jne: dot <= 0.01 or NaN => 16.0
                     fBlendDelta = 16.0f;
+                } else {
+                    const x87d blendExt = (x87d)50.0f / ((((x87d)fDotProduct / ((x87d)ped->m_vecAnimMovingShiftLocal.y * (x87d)0.5f)) - (x87d)1.0f) * (x87d)CTimer::GetTimeStep());
+                    fBlendDelta = blendExt > (x87d)16.0f ? 16.0f : (float)blendExt;
+                }
             }
             return new CTaskSimpleStandStill(2000, false, true, fBlendDelta);
         }

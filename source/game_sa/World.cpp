@@ -2882,7 +2882,8 @@ void CWorld::ClearExcitingStuffFromArea(const CVector& point, float radius, uint
             continue;
         }
 
-        if (DistanceBetweenPointsSquared2D(point, veh.GetPosition()) >= radius * radius) {
+        // 0x56A2B9-0x56A2CC: `fcompp / test ah,0x41 / jne` skips for radius^2 <= dist^2 AND for NaN (only an ordered dist^2 < radius^2 continues)
+        if (!(DistanceBetweenPointsSquared2D(point, veh.GetPosition()) < radius * radius)) {
             continue;
         }
 

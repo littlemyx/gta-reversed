@@ -724,8 +724,7 @@ void BootLog121RowV(int which, const char* tag, const char* names, const std::ve
 bool BootLog121On(int which, bool always = false);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always = false, bool callers = false, const char* extra = nullptr);
 bool BootLog121PedSlot(const CEntity* e, int slot);
-class CStreamingInfo;
-void BootLog121LlMove(const char* tag, const CStreamingInfo* si, int afterId); //!< LLIST: CStreamingInfo::AddToList / RemoveFromList of a watched id
+void BootLog121LlMove(const char* tag, const void* streamingInfo, int afterId); //!< LLIST: CStreamingInfo::AddToList / RemoveFromList of a watched id
 void BootLog121LlDel(const char* tag, int id, bool mission); //!< LLIST: SetModelIsDeletable / SetMissionDoesntRequireModel of a watched id
 void BootLog121LlDump(); //!< LLIST: once per CStreaming::Update inside _REC
 void BootLogRefsFail(const CEntity* e); //!< NOTSA_BOOTLOG_REFS=<file>: one "# firstfail" line when RegisterReference finds the free list empty (per-frame "<rec> <used>" lines come from OnFrame)

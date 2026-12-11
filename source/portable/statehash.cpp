@@ -4630,7 +4630,7 @@ void BootLog121Sph(const CEntity* e, const void* colModelV) {
             const auto* ma = RpHAnimHierarchyGetMatrixArray(h);
             for (int i = 0; i < (int)h->numNodes; i++) {
                 const auto& m = ma[i];
-                BootLog121Row(BL121_SPH, "sph.bone", e, "i,nodeID,rx,ry,rz,ux,uy,uz,ax,ay,az,px,py,pz", { i, (int)h->pNodeInfo[i].nodeID, m.right.x, m.right.y, m.right.z, m.up.x, m.up.y, m.up.z, m.at.x, m.at.y, m.at.z, m.pos.x, m.pos.y, m.pos.z });
+                BootLog121Row(BL121_SPH, "sph.bone", e, "i,nodeID,rx,ry,rz,ux,uy,uz,ax,ay,az,px,py,pz", { i, (int)RwCompatHAnimNodeInfo(h)[i].nodeID, m.right.x, m.right.y, m.right.z, m.up.x, m.up.y, m.up.z, m.at.x, m.at.y, m.at.z, m.pos.x, m.pos.y, m.pos.z });
             }
         }
     }
@@ -4641,9 +4641,10 @@ bool BootLog121LlId(int id) {
     for (const int x : ids) if (x == id) return true;
     return false;
 }
-void BootLog121LlMove(const char* tag, const CStreamingInfo* si, int afterId) {
+void BootLog121LlMove(const char* tag, const void* siV, int afterId) {
+    const auto* si = static_cast<const ::CStreamingInfo*>(siV);
     if (!Bl121File(BL121_LLIST) || !si) return;
-    const int id = (int)(si - CStreamingInfo::ms_pArrayBase);
+    const int id = (int)(si - ::CStreamingInfo::ms_pArrayBase);
     if (!BootLog121LlId(id)) return;
     BootLog121Row(BL121_LLIST, tag, nullptr, "id,after,flags,state,prev,next", { id, afterId, (int)si->m_Flags, (int)si->m_LoadState, (int)si->m_PrevIndex, (int)si->m_NextIndex }, true, true);
 }
@@ -4656,7 +4657,7 @@ void BootLog121LlDump() {
     if (!BootLog121On(BL121_LLIST)) return;
     std::string s; char b[48]; int n = 0;
     for (auto* si = CStreaming::ms_pEndLoadedList->GetPrev(); si != CStreaming::ms_startLoadedList && n < 20000; si = si->GetPrev(), n++) {
-        std::snprintf(b, sizeof b, "%d:%d,", (int)(si - CStreamingInfo::ms_pArrayBase), (int)si->GetFlags()); s += b;
+        std::snprintf(b, sizeof b, "%d:%d,", (int)(si - ::CStreamingInfo::ms_pArrayBase), (int)si->GetFlags()); s += b;
     }
     BootLog121Row(BL121_LLIST, "ll.dump", nullptr, "n", { n }, false, false, s.c_str());
 }// m30: the CRenderer::PreRender lists, per frame

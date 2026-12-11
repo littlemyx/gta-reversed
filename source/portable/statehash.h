@@ -701,7 +701,13 @@ struct Bl121V {
 //!   impactDir, ped mass), "vd.out" (health before / after = health loss). Pair it with NOTSA_BOOTLOG_COL29 (_MODEL=420, same _REC): ApplyCollision / ApplyCollisionAlt rows with speeds, masses, intensities.
 //!   NOTSA_BOOTLOG_EXPCHK=<file> (no REC filter, rec -1 = boot): "ex.nonveh" = CExplosion::AddExplosion's car / quick car branch reached with a victim that is NOT a vehicle (the engine dummy lookup reads vehicle model info
 //!   of a ped / object model): explosion type, victim type / slot / model, the model info type, has RwObject, callers. Run it over all refs; an empty file = never happens.
-enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5, BL121_GCCC = 6, BL121_IPL = 7, BL121_TRACE = 8, BL121_PHYS = 9 };
+//!   NOTSA_BOOTLOG_COLL=<file> (+ _REC, default 14703-14712): CAECollisionAudioEntity: "ca.rep" (ReportCollision entry: e = entityA, other entity type/slot/model, surfaces, impulse, offset/progress args), "ca.one" (PlayOneShotCollisionSound entry + exit:
+//!   history[surfaceB] before / after), "ca.choose" (ChooseCollisionSoundID: surface, history before / after, every retry iteration's rand + result as a field of the row).
+//!   NOTSA_BOOTLOG_LLIST=<file> (+ _REC, default 25697-25697; _IDS = comma list, default 285,349,20042,25698,20541,100): "ll.dump" once per Update inside _REC (extra = the loaded list from the tail towards the head as id:flags,),
+//!   "ll.add" / "ll.rm" (CStreamingInfo::AddToList / RemoveFromList of an _IDS model, any time, callers), "ll.del" (CStreaming::SetModelIsDeletable / SetMissionDoesntRequireModel of an _IDS model, any time, callers).
+//!   NOTSA_BOOTLOG_SPH=<file> (+ _REC, default 6735-6736; _SLOTS = ped pool slots, default 17,18,21): "sph.skin" (LOS test ped case after AnimatePedColModelSkinned: 12 sphere centres + radii, hex),
+//!   "sph.bone" (world matrices of the ped's RpHAnimHierarchy bones, hex), "sph.ik" (ped's IK PointGunInDirection state per frame).
+enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5, BL121_GCCC = 6, BL121_IPL = 7, BL121_TRACE = 8, BL121_PHYS = 9, BL121_COLL = 10, BL121_LLIST = 11, BL121_SPH = 12 };
 //!   NOTSA_BOOTLOG_TRACE=<file> (+ _REC, default 6736-6736): "tr.add" = CBulletTraces::AddTrace (muzzle, hit, lenOrig, lenNew, remaining, the 1st rand(2,5), whether the 2nd was drawn, the radius, callers; e = shooter),
 //!   "tr.impact" = CWeapon::DoBulletImpact (e = victim, shooter type/model, start / end / hit point, victim bTestForShotInVehicle), "tr.los.ped" = every ped a line-of-sight test considers (usesCollision, attached, alive,
 //!   bInVehicle, bTestForShotInVehicle, bIncludeBikers, bIncludeDeadPeds), "tr.pc" = CPed::ProcessControl entry (the ped order of the frame).
@@ -718,6 +724,14 @@ void BootLog121RowV(int which, const char* tag, const char* names, const std::ve
 bool BootLog121On(int which, bool always = false);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always = false, bool callers = false, const char* extra = nullptr);
 bool BootLog121PedSlot(const CEntity* e, int slot);
+class CStreamingInfo;
+void BootLog121LlMove(const char* tag, const CStreamingInfo* si, int afterId); //!< LLIST: CStreamingInfo::AddToList / RemoveFromList of a watched id
+void BootLog121LlDel(const char* tag, int id, bool mission); //!< LLIST: SetModelIsDeletable / SetMissionDoesntRequireModel of a watched id
+void BootLog121LlDump(); //!< LLIST: once per CStreaming::Update inside _REC
+void BootLogRefsFail(const CEntity* e); //!< NOTSA_BOOTLOG_REFS=<file>: one "# firstfail" line when RegisterReference finds the free list empty (per-frame "<rec> <used>" lines come from OnFrame)
+bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
+void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)
+void BootLog121EntStr(const CEntity* e, const char* name, char* buf, size_t sz); //!< "name=tTYPE:slotN:mMODEL name.pos=hex/dec" (for the extra arg of a row)
 //! ATTR watcher (NOTSA_BOOTLOG_ATTR window): "at.watch" once per frame per CPedAttractor whose m_Entity changed (or is new); "at.resolved" when CEntity::ResolveReferences nulls an attractor's m_Entity (entity model / type, callers)
 bool BootLog121AttrWatched(const void* refAddr);
 //! NOTSA_BOOTLOG_MEM=<file> (+ _REC, default 2160-2162): every change of CStreaming::ms_memoryUsedBytes, called right AFTER the change. Row "mem" tag=conv (ConvertBufferToObject +cd*2048) / large

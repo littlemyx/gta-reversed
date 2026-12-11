@@ -1910,6 +1910,9 @@ void CEntity::RegisterReference(CEntity** entity) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    if (!CReferences::pEmptyList) { notsa::rr::BootLogRefsFail(this); } // REFS (log only)
+#endif
 #ifdef NOTSA_INPUT_INJECT // Wine run diagnostics: the exe silently drops the registration when all 3000 refs are live (-> dangling pointers later)
     if (!CReferences::pEmptyList) {
         static int s_Reports = 0;

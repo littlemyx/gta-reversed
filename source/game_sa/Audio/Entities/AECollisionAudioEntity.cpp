@@ -205,8 +205,15 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity* entityA, CEntit
             }
         }
 
+#ifdef NOTSA_STATEHASH
+        const int bl121HistBefore = (int)m_CollisionSoundIDHistory[sound];
+#endif
         const auto soundID = ChooseCollisionSoundID(sound); // 0x4DB275
 #ifdef NOTSA_STATEHASH
+        if (notsa::rr::BootLog121On(notsa::rr::BL121_COLL)) {
+            char b[200]; notsa::rr::BootLog121EntStr(entity2, "other", b, sizeof b);
+            notsa::rr::BootLog121Row(notsa::rr::BL121_COLL, "ca.one.id", entity1, "pass,sound,otherSurf,impulse,soundID,histBefore,hist188", { pass, (int)sound, (int)other, impulseMagnitude, (int)(int16)soundID, bl121HistBefore, (int)m_CollisionSoundIDHistory[188] }, false, false, b);
+        }
         notsa::rr::BootLog35Cau("os.id", entity1, entity2, (int)sound, (int)other, "pass,soundID,impulse", { (float)pass, (float)(int16)soundID, impulseMagnitude });
 #endif
         if ((int16)soundID == -1) {
@@ -261,6 +268,9 @@ void CAECollisionAudioEntity::PlayOneShotCollisionSound(CEntity* entityA, CEntit
         notsa::rr::BootLog35Cau("os.played", entity1, entity2, (int)sound, (int)other, "pass,sound", { (float)pass, snd ? 1.f : 0.f });
 #endif
         m_CollisionSoundIDHistory[sound] = soundID; // 0x4DB3E2
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog121Row(notsa::rr::BL121_COLL, "ca.one.hist", entity1, "pass,sound,histBefore,histAfter,volume,playTime,played", { pass, (int)sound, bl121HistBefore, (int)m_CollisionSoundIDHistory[sound], volume, (int)playTime, snd ? 1 : 0 });
+#endif
         if (snd) {
             AddCollisionSoundToList(entity1, entity2, surfaceA, surfaceB, snd, COLLISION_SOUND_ONE_SHOT);
         }
@@ -664,6 +674,15 @@ void CAECollisionAudioEntity::ReportCollision(
     notsa::rr::BootLog35Cau("rc.in", entityA, entityB, (int)surfaceA, (int)surfaceB, "bank,canAdd,relVelSq,impulse,numActive",
         { (float)AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS), (float)CanAddNewSound(), relVelSq, impulseForce, (float)m_NumActiveCollisionSounds });
 #endif
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog121On(notsa::rr::BL121_COLL)) { // BOOTLOG121 COLL (log only)
+        char b[200]; notsa::rr::BootLog121EntStr(entityB, "B", b, sizeof b);
+        notsa::rr::BootLog121Row(notsa::rr::BL121_COLL, "ca.rep", entityA, "sA,sB,impulse,relVelSq,px,py,pz,hasN,nx,ny,nz,oneShot,forceLoop,bank,canAdd,numActive,hist188",
+            { (int)surfaceA, (int)surfaceB, impulseForce, relVelSq, pos.x, pos.y, pos.z, normal ? 1 : 0, normal ? normal->x : 0.f, normal ? normal->y : 0.f, normal ? normal->z : 0.f,
+              (int)isForceOneShot, (int)isForceLooping, (int)AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS), (int)CanAddNewSound(), (int)m_NumActiveCollisionSounds,
+              (int)m_CollisionSoundIDHistory[188] }, false, true, b);
+    }
+#endif
     if (!AEAudioHardware.IsSoundBankLoaded(SND_BANK_GENRL_COLLISIONS, SND_BANK_SLOT_COLLISIONS)) {
         return;
     }
@@ -726,6 +745,7 @@ void CAECollisionAudioEntity::ReportCollision(
 #ifdef NOTSA_STATEHASH
     { int32 dbgIdx = 0; const auto dbgSt = isForceOneShot ? -1 : (int)GetCollisionSoundStatus(entityA, entityB, surfaceA, surfaceB, dbgIdx);
       notsa::rr::BootLog35Cau("rc.surf", entityA, entityB, (int)surfaceA, (int)surfaceB, "oneShot,forceLoop,status,entry", { (float)isForceOneShot, (float)isForceLooping, (float)dbgSt, (float)dbgIdx }); }
+    notsa::rr::BootLog121Row(notsa::rr::BL121_COLL, "ca.surf", entityA, "sA,sB,impulse,hist188", { (int)surfaceA, (int)surfaceB, impulseForce, (int)m_CollisionSoundIDHistory[188] });
 #endif
 
     if (isForceOneShot) { // 0x4DBC68
@@ -797,6 +817,9 @@ eSoundID CAECollisionAudioEntity::ChooseCollisionSoundID(eSurfaceType surface) {
     }
     for (auto retry = 0; retry < 100; retry++) { // NOTSA: Handle very unlikely infinite loop
         const auto soundID = CAEAudioUtility::GetRandomNumberInRange(l->MinSoundID, l->MaxSoundID);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog121Row(notsa::rr::BL121_COLL, "ca.choose", nullptr, "surface,retry,min,max,rand,hist,accepted", { (int)surface, retry, (int)l->MinSoundID, (int)l->MaxSoundID, (int)soundID, (int)m_CollisionSoundIDHistory[surface], (int)(soundID != m_CollisionSoundIDHistory[surface]) });
+#endif
         if (soundID != m_CollisionSoundIDHistory[surface]) {
             return soundID;
         }

@@ -1857,7 +1857,11 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
                 || ped->m_pAttachedTo
                 || (bIncludeDeadPeds && !ped->IsAlive())
                 || (bIncludeBikers && ped->bTestForShotInVehicle)) {
-                ProcessColModel(CModelInfo::GetModelInfo(entity->m_nModelIndex)->AsPedModelInfoPtr()->AnimatePedColModelSkinned(entity->GetRpClump()));
+                const auto pedColModel = CModelInfo::GetModelInfo(entity->m_nModelIndex)->AsPedModelInfoPtr()->AnimatePedColModelSkinned(entity->GetRpClump());
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog121Sph(ped, pedColModel); // BOOTLOG121 SPH (log only)
+#endif
+                ProcessColModel(pedColModel);
             }
             break;
         }

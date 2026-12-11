@@ -66,6 +66,7 @@
 #include "Population.h"
 #include "CarCtrl.h"
 #include "Streaming.h"
+#include "References.h"
 #include "Weather.h"
 #include "Clock.h"
 #include "MenuManager.h"
@@ -4526,16 +4527,16 @@ void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std:
 
 // BOOTLOG121 (log only, off by default, pure reads). See statehash.h.
 static FILE* Bl121File(int which) {
-    static FILE* f[10] = {}; static bool init[10] = {};
-    static const char* const envs[10] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM", "NOTSA_BOOTLOG_GCCC", "NOTSA_BOOTLOG_IPL", "NOTSA_BOOTLOG_TRACE", "NOTSA_BOOTLOG_PHYS" };
+    static FILE* f[13] = {}; static bool init[13] = {};
+    static const char* const envs[13] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM", "NOTSA_BOOTLOG_GCCC", "NOTSA_BOOTLOG_IPL", "NOTSA_BOOTLOG_TRACE", "NOTSA_BOOTLOG_PHYS", "NOTSA_BOOTLOG_COLL", "NOTSA_BOOTLOG_LLIST", "NOTSA_BOOTLOG_SPH" };
     return Boot8File(envs[which], f[which], init[which]);
 }
 bool BootLog121On(int which, bool always) {
     if (!Bl121File(which)) return false;
     if (always) return true;
-    static const char* const recs[10] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC", "NOTSA_BOOTLOG_GCCC_REC", "NOTSA_BOOTLOG_IPL_REC", "NOTSA_BOOTLOG_TRACE_REC", "NOTSA_BOOTLOG_PHYS_REC" };
-    static const char* const defs[10] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162", "11080-11082", "2160-2162", "6736-6736", "14585-14585" };
-    static std::vector<std::pair<int, int>> ranges[10]; static bool rinit[10] = {};
+    static const char* const recs[13] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC", "NOTSA_BOOTLOG_GCCC_REC", "NOTSA_BOOTLOG_IPL_REC", "NOTSA_BOOTLOG_TRACE_REC", "NOTSA_BOOTLOG_PHYS_REC", "NOTSA_BOOTLOG_COLL_REC", "NOTSA_BOOTLOG_LLIST_REC", "NOTSA_BOOTLOG_SPH_REC" };
+    static const char* const defs[13] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162", "11080-11082", "2160-2162", "6736-6736", "14585-14585", "14703-14712", "25697-25697", "6735-6736" };
+    static std::vector<std::pair<int, int>> ranges[13]; static bool rinit[13] = {};
     if (!rinit[which]) { rinit[which] = true; ranges[which] = Boot30Ranges(recs[which], defs[which]); }
     return g_recording && Boot30In(ranges[which], LoadLogRecFrame());
 }
@@ -4562,6 +4563,16 @@ void BootLog121RwMat(const void* rwMatrix, char* b, size_t n) {
         f(m->right.x), f(m->right.y), f(m->right.z), f(m->up.x), f(m->up.y), f(m->up.z), (double)m->up.x, (double)m->up.y, (double)m->up.z,
         f(m->at.x), f(m->at.y), f(m->at.z), (double)m->at.x, (double)m->at.y, (double)m->at.z, f(m->pos.x), f(m->pos.y), f(m->pos.z), (unsigned)m->flags);
 }
+void BootLog121EntStr(const CEntity* e, const char* n, char* b, size_t sz) {
+    if (!e) { std::snprintf(b, sz, "%s=null", n); return; }
+    int slot = -1;
+    if (e->GetIsTypePed()) slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeVehicle()) slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e)));
+    else if (e->GetIsTypeObject()) slot = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e)));
+    const auto f = [](float x) { return std::bit_cast<uint32_t>(x); };
+    const auto& ps = e->GetPosition();
+    std::snprintf(b, sz, "%s=t%d:slot%d:m%d %s.pos=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, (int)e->GetType(), slot, (int)e->GetModelIndex(), n, f(ps.x), f(ps.y), f(ps.z), (double)ps.x, (double)ps.y, (double)ps.z);
+}
 static void Bl121Emit(int which, const char* tag, const CEntity* e, const char* names, const Bl121V* vb, const Bl121V* ve, bool always, bool callers, const char* extra);
 void BootLog121Row(int which, const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool always, bool callers, const char* extra) {
     Bl121Emit(which, tag, e, names, v.begin(), v.end(), always, callers, extra);
@@ -4572,7 +4583,7 @@ void BootLog121RowV(int which, const char* tag, const char* names, const std::ve
 static void Bl121Emit(int which, const char* tag, const CEntity* e, const char* names, const Bl121V* vb, const Bl121V* ve, bool always, bool callers, const char* extra) {
     if (!BootLog121On(which, always)) return;
     FILE* h = Bl121File(which);
-    static unsigned lastFc[10] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[10] = {};
+    static unsigned lastFc[13] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[13] = {};
     const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc[which]) { lastFc[which] = fc; seq[which] = 0; }
     std::fprintf(h, "K rec=%d fc=%u seq=%d rand=%llu lcg=%08x now=%u %s", g_recording ? LoadLogRecFrame() : -1, fc, seq[which]++, (unsigned long long)RandCount(), (unsigned)RngState(), (unsigned)CTimer::GetTimeInMS(), tag);
     if (e) Ug114Ent(h, "e", e);
@@ -4590,7 +4601,65 @@ static void Bl121Emit(int which, const char* tag, const CEntity* e, const char* 
     if (extra && extra[0]) std::fprintf(h, " %s", extra);
     std::fprintf(h, "\n"); std::fflush(h);
 }
-// m30: the CRenderer::PreRender lists, per frame
+// SPH (BL121_SPH): skinned hit spheres of the peds of NOTSA_BOOTLOG_SPH_SLOTS (default 17,18,21)
+bool BootLog121SphWant(const CEntity* e) {
+    if (!e || !e->GetIsTypePed() || !BootLog121On(BL121_SPH)) return false;
+    static const std::vector<int> slots = [] { std::vector<int> r; const char* v = std::getenv("NOTSA_BOOTLOG_SPH_SLOTS"); std::string s = v && *v ? v : "17,18,21"; size_t b = 0;
+        while (b < s.size()) { size_t c = s.find(',', b); if (c == std::string::npos) c = s.size(); if (c > b) r.push_back(std::atoi(s.substr(b, c - b).c_str())); b = c + 1; } return r; }();
+    const int slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e)));
+    for (const int x : slots) if (x == slot) return true;
+    return false;
+}
+void BootLog121Sph(const CEntity* e, const void* colModelV) {
+    if (!BootLog121SphWant(e) || !colModelV) return;
+    auto* const ped = static_cast<CPed*>(const_cast<CEntity*>(e));
+    const auto* cm = static_cast<const CColModel*>(colModelV);
+    char eb[200]; BootLog121EntStr(e, "ped", eb, sizeof eb);
+    if (cm->m_pColData) {
+        for (int i = 0; i < (int)cm->m_pColData->m_nNumSpheres && i < CPedModelInfo::NUM_PED_COL_NODE_INFOS; i++) {
+            const auto& s = cm->m_pColData->m_pSpheres[i]; const auto& ni = CPedModelInfo::m_pColNodeInfos[i];
+            BootLog121Row(BL121_SPH, "sph.skin", e, "i,bone,lx,ly,lz,cx,cy,cz,r", { i, (int)ni.m_nBoneID, ni.m_vecCenter.x, ni.m_vecCenter.y, ni.m_vecCenter.z, s.m_vecCenter.x, s.m_vecCenter.y, s.m_vecCenter.z, s.m_fRadius });
+        }
+        const auto& bs = cm->m_boundSphere;
+        BootLog121Row(BL121_SPH, "sph.bound", e, "cx,cy,cz,r", { bs.m_vecCenter.x, bs.m_vecCenter.y, bs.m_vecCenter.z, bs.m_fRadius });
+    }
+    if (auto* const clump = ped->GetRpClump()) {
+        if (RwFrame* fr = RpClumpGetFrame(clump)) { char mb[400]; BootLog121RwMat(RwFrameGetMatrix(fr), mb, sizeof mb); BootLog121Row(BL121_SPH, "sph.clump", e, nullptr, {}, false, false, mb); }
+        if (auto* h = GetAnimHierarchyFromSkinClump(clump)) {
+            BootLog121Row(BL121_SPH, "sph.hier", e, "numNodes,flags", { (int)h->numNodes, (int)h->flags });
+            const auto* ma = RpHAnimHierarchyGetMatrixArray(h);
+            for (int i = 0; i < (int)h->numNodes; i++) {
+                const auto& m = ma[i];
+                BootLog121Row(BL121_SPH, "sph.bone", e, "i,nodeID,rx,ry,rz,ux,uy,uz,ax,ay,az,px,py,pz", { i, (int)h->pNodeInfo[i].nodeID, m.right.x, m.right.y, m.right.z, m.up.x, m.up.y, m.up.z, m.at.x, m.at.y, m.at.z, m.pos.x, m.pos.y, m.pos.z });
+            }
+        }
+    }
+}// LLIST (BL121_LLIST): the CStreaming loaded list. Ids come from NOTSA_BOOTLOG_LLIST_IDS.
+bool BootLog121LlId(int id) {
+    static const std::vector<int> ids = [] { std::vector<int> r; const char* e = std::getenv("NOTSA_BOOTLOG_LLIST_IDS"); std::string s = e && *e ? e : "285,349,20042,25698,20541,100"; size_t b = 0;
+        while (b < s.size()) { size_t c = s.find(',', b); if (c == std::string::npos) c = s.size(); if (c > b) r.push_back(std::atoi(s.substr(b, c - b).c_str())); b = c + 1; } return r; }();
+    for (const int x : ids) if (x == id) return true;
+    return false;
+}
+void BootLog121LlMove(const char* tag, const CStreamingInfo* si, int afterId) {
+    if (!Bl121File(BL121_LLIST) || !si) return;
+    const int id = (int)(si - CStreamingInfo::ms_pArrayBase);
+    if (!BootLog121LlId(id)) return;
+    BootLog121Row(BL121_LLIST, tag, nullptr, "id,after,flags,state,prev,next", { id, afterId, (int)si->m_Flags, (int)si->m_LoadState, (int)si->m_PrevIndex, (int)si->m_NextIndex }, true, true);
+}
+void BootLog121LlDel(const char* tag, int id, bool mission) {
+    if (!Bl121File(BL121_LLIST) || !BootLog121LlId(id)) return;
+    const auto& si = CStreaming::GetInfo(id);
+    BootLog121Row(BL121_LLIST, tag, nullptr, "id,mission,flags,state,inList", { id, (int)mission, (int)si.m_Flags, (int)si.m_LoadState, (int)si.InList() }, true, true);
+}
+void BootLog121LlDump() {
+    if (!BootLog121On(BL121_LLIST)) return;
+    std::string s; char b[48]; int n = 0;
+    for (auto* si = CStreaming::ms_pEndLoadedList->GetPrev(); si != CStreaming::ms_startLoadedList && n < 20000; si = si->GetPrev(), n++) {
+        std::snprintf(b, sizeof b, "%d:%d,", (int)(si - CStreamingInfo::ms_pArrayBase), (int)si->GetFlags()); s += b;
+    }
+    BootLog121Row(BL121_LLIST, "ll.dump", nullptr, "n", { n }, false, false, s.c_str());
+}// m30: the CRenderer::PreRender lists, per frame
 static std::vector<const CEntity*> s_obj121Seen;
 void BootLog121ObjList(const char* list, const CEntity* e) {
     if (!BootLog121On(BL121_OBJ) || !BootLog121ObjWant(e)) return;
@@ -5078,7 +5147,18 @@ static void BootLog93Frame() {
     scan(GetPedPool(), "ped"); scan(GetVehiclePool(), "veh"); scan(GetObjectPool(), "obj");
 }
 
-void OnFrame() {
+// REFS (log only): NOTSA_BOOTLOG_REFS=<file>: one line "<rec> <used>" per recorded frame, used = 3000 - length of the CReferences free list; "# firstfail rec=.. type=.. model=.." once (see Entity.cpp RegisterReference)
+static FILE* RefsFile() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_REFS", f, init); }
+static void BootLogRefsFrame() {
+    FILE* h = RefsFile(); if (!h || !g_recording) return;
+    int n = 0; for (auto* r = CReferences::pEmptyList; r && n <= MAX_NUM_REFERENCES; r = r->m_pNext) n++;
+    std::fprintf(h, "%d %d\n", LoadLogRecFrame(), MAX_NUM_REFERENCES - n); std::fflush(h);
+}
+void BootLogRefsFail(const CEntity* e) {
+    static bool done = false; FILE* h = RefsFile(); if (!h || done) return; done = true;
+    std::fprintf(h, "# firstfail rec=%d fc=%u type=%d model=%d\n", g_recording ? LoadLogRecFrame() : -1, (unsigned)CTimer::GetFrameCounter(), e ? (int)e->GetType() : -1, e ? (int)e->m_nModelIndex : -1); std::fflush(h);
+}void OnFrame() {
+    BootLogRefsFrame(); // REFS
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

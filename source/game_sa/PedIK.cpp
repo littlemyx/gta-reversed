@@ -115,6 +115,7 @@ bool CPedIK::PointGunInDirection(float zAngle, float distance, bool flag, float 
 #ifdef NOTSA_STATEHASH
     if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "G<", "zAngle=%08x distance=%08x flag=%d normalize=%08x curRot=%08x", IK96_HEX(zAngle), IK96_HEX(distance), (int)flag, IK96_HEX(normalize), IK96_HEX(m_pPed->m_fCurrentRotation)); // BOOTLOG96 (log only)
     const notsa::rr::Ik96Scope ik96(m_pPed, "G>");
+    if (notsa::rr::BootLog121SphWant(m_pPed)) notsa::rr::BootLog121Row(notsa::rr::BL121_SPH, "sph.ik", m_pPed, "zAngle,distance,flag,normalize,curRot,torsoYaw,torsoPitch", { zAngle, distance, (int)flag, normalize, m_pPed->m_fCurrentRotation, m_TorsoOrient.m_fYaw, m_TorsoOrient.m_fPitch }); // BOOTLOG121 SPH (log only)
 #endif
     bGunReachedTarget = false;
     bTorsoUsed = true;

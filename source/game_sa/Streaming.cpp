@@ -3266,6 +3266,9 @@ void CStreaming::SetMissionDoesntRequireAnim(int32 slot) {
 // refactored: see 0a0d147e for OG source code
 // 0x409C90
 void CStreaming::SetMissionDoesntRequireModel(int32 nDFForTXDModel) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog121LlDel("ll.mdrq", nDFForTXDModel, true); // BOOTLOG121 LLIST
+#endif
     SetModelIsDeletable(nDFForTXDModel, true);
     if (IsModelDFF(nDFForTXDModel)) {
         SetModelIsDeletable(TXDToModelId(CModelInfo::GetModelInfo(nDFForTXDModel)->m_nTxdIndex), true); // Process TXD of DFF
@@ -3283,6 +3286,7 @@ void CStreaming::SetMissionDoesntRequireSpecialChar(int32 slot) {
 void CStreaming::SetModelIsDeletable(int32 modelId, bool mission) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog16Del(modelId, mission); // BOOTLOG16
+    notsa::rr::BootLog121LlDel("ll.del", modelId, mission); // BOOTLOG121 LLIST
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
 
@@ -3968,6 +3972,7 @@ void CStreaming::StreamZoneModels_Gangs(const CVector& unused) {
 void CStreaming::Update() {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog121Mem("frame", -1, 0);
+    notsa::rr::BootLog121LlDump();
 #endif
     ZoneScoped;
     LD99("Update");

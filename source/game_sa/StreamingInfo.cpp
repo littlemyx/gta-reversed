@@ -64,11 +64,17 @@ void CStreamingInfo::AddToList(CStreamingInfo* after) {
 
     after->m_NextIndex = static_cast<int16>(this - ms_pArrayBase);
     ms_pArrayBase[m_NextIndex].m_PrevIndex = after->m_NextIndex;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog121LlMove("ll.add", this, (int)(after - ms_pArrayBase)); // BOOTLOG121 LLIST (log only)
+#endif
 }
 
 // 0x4074E0
 void CStreamingInfo::RemoveFromList() {
     assert(InList()); // Must be in a list (Otherwise array access is UB)
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog121LlMove("ll.rm", this, -1); // BOOTLOG121 LLIST (log only)
+#endif
 
     ms_pArrayBase[m_NextIndex].m_PrevIndex = m_PrevIndex;
     ms_pArrayBase[m_PrevIndex].m_NextIndex = m_NextIndex;

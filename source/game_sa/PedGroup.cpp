@@ -65,7 +65,7 @@ CPed* CPedGroup::GetClosestGroupPed(CPed* ped, float* pOutDistSq) {
         const x87d  dx     = (x87d)pedPos.x - memPos.x;
         const x87d  dy     = (x87d)pedPos.y - memPos.y;
         const x87d  dz     = (x87d)pedPos.z - memPos.z;
-        const x87d  d      = dx * dx + dy * dy + dz * dz;
+        const x87d  d      = (dx * dx + dz * dz) + dy * dy; // 0x5FAD16-0x5FAD24: (dx*dx + dz*dz) + dy*dy
         if (d < (x87d)closestDistSq) {
             closestDistSq = (float)d;
             closest       = mem;

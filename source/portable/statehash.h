@@ -677,6 +677,15 @@ void BootLog144Move(const char* op, const void* link, int idxBefore, int flag);
 void BootLog144Del(const CEntity* e, int posFromTail, bool bNotOnScreen, int streamingFlags, const char* outcome, int onScr, int inArea, float dist, float drawR, float modelR, float farPlane, int inList, int flagsHit, int contact);
 void BootLog144DelPost(const CEntity* e, int posFromTail);
 void BootLog144Frame();
+//! BOOTLOG145 m_bHasPreRenderEffects of the player ped (log only, off by default, pure reads). NOTSA_BOOTLOG_PRE145=<file>, NOTSA_BOOTLOG_PRE145_REC=lo-hi[,..] recorded frames (default 15180-15188). Rows:
+//!   pre145.set = before every assignment of m_bHasPreRenderEffects on a PLAYER ped (any frame; site=, old=, new=) followed by a pre145.setrow (flags dword, every sub-test of HasPreRenderEffects 0x532B70, callers);
+//!   pre145.mark = flag state at CreateEffects entry / exit for the player; pre145.player = the player at CRenderer::PreRender entry; pre145.invis.add = each entity ConstructRenderList adds to ms_aInVisibleEntityPtrs (window frames);
+//!   pre145.invlist = ms_aInVisibleEntityPtrs composition (kind:slot:mMODEL@ptr) at PreRender entry (window frames).
+bool BootLog145On();
+void BootLog145Set(const char* site, const CEntity* e, int newV);
+void BootLog145Mark(const char* where, const CEntity* e);
+void BootLog145Invis(const CEntity* e);
+void BootLog145Frame(CEntity* const* p, size_t n);
 //! BOOTLOG117 plant rows (log only, off by default, pure reads). NOTSA_BOOTLOG_PLANT=<file> (+ _REC=lo-hi[,..], default 14639-14641): Q rows (each with the gameplay rand count `rand=` and lcg): CPlantMgr::Update
 //! in / out ("pm.upd.in" / "pm.upd.out": nUpdateEntCache, nLocTriSkipCounter, scan code, camera, list lengths), CPlantLocTri::Add ("lt.add.in" / "lt.add.out": p1 p2 p3, surface, createsPlants / Objects,
 //! densities, the seed draws, rand before / after, result), ProcObjectMan_c::ProcessTriangleAdded ("po.pta.in" / "po.info" per surface info (count added, rand before / after) / "po.pta.out"). callers= on the in rows.

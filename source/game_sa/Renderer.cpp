@@ -623,6 +623,7 @@ void CRenderer::ProcessLodRenderLists() {
 void CRenderer::PreRender() {
     ZoneScoped;
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog145Frame(ms_aInVisibleEntityPtrs, (size_t)ms_nNoOfInVisibleEntities); // BOOTLOG145 (log only)
     if (notsa::rr::BootLog143On()) { // BOOTLOG143 (log only, pure reads): the render lists at entry
         notsa::rr::BootLog143List("lod", ms_aVisibleLodPtrs, (size_t)ms_nNoOfVisibleLods);
         notsa::rr::BootLog143List("vis", ms_aVisibleEntityPtrs, (size_t)ms_nNoOfVisibleEntities);
@@ -1241,6 +1242,9 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
                     distance.y > -fDrawDistance && distance.y < fDrawDistance
                 ) {
                     if (ms_nNoOfInVisibleEntities < MAX_INVISIBLE_ENTITY_PTRS - 1) {
+#ifdef NOTSA_STATEHASH
+                        notsa::rr::BootLog145Invis(entity); // BOOTLOG145 (log only)
+#endif
                         ms_aInVisibleEntityPtrs[ms_nNoOfInVisibleEntities] = entity;
                         ms_nNoOfInVisibleEntities++;
                     }

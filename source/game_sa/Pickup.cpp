@@ -3,6 +3,7 @@
 #include "Pickup.h"
 #include "ModelIndices.h"
 #include "portable/sh20log.h" // SH22 debug logs (NOTSA_STATEHASH only)
+#include "portable/statehash.h"
 
 using namespace ModelIndices;
 
@@ -144,6 +145,9 @@ void CPickup::GiveUsAPickUpObject(CObject*& obj, int32 slotIndex) {
     obj->objectFlags.bIsPickup = true;
     obj->objectFlags.b0x02 = m_nFlags.bEmpty; // 0x45693A: bit 1 of the pickup flags (bEmpty) is copied
     obj->objectFlags.bDoNotRender = PickUpShouldBeInvisible();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog145Set("CPickup::CreateObject", obj, 1); // BOOTLOG145 (log only; no-op for non-player)
+#endif
     obj->m_bHasPreRenderEffects = true;
     obj->m_bTunnelTransition = true;
     CEntity::RegisterReference(obj);

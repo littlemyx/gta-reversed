@@ -299,6 +299,9 @@ void CVehicle::InjectHooks() {
 
 // 0x6D5F10
 CVehicle::CVehicle(eVehicleCreatedBy createdBy) : CPhysical(), m_vehicleAudio(), m_autoPilot() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog145Set("CVehicle::CVehicle", this, 1); // BOOTLOG145 (log only; no-op for non-player)
+#endif
     m_bHasPreRenderEffects = true;
     SetTypeVehicle();
 

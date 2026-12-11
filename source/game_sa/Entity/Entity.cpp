@@ -245,6 +245,9 @@ void CEntity::SetModelIndexNoCreate(uint32 index) {
     auto mi = CModelInfo::GetModelInfo(index);
     m_nModelIndex = index;
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog145Set("SetModelIndexNoCreate", this, -1); // BOOTLOG145 (log only)
+#endif
     m_bHasPreRenderEffects = HasPreRenderEffects();
 
     if (mi->GetIsDrawLast()) {
@@ -1103,6 +1106,10 @@ CVector* CEntity::TransformFromObjectSpace(CVector& outPos, const CVector& offse
 // associated with the entity's model when the entity is created
 // 0x533790
 void CEntity::CreateEffects() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog145Mark("CreateEffects.enter", this); // BOOTLOG145 (log only)
+    struct Bl145Exit { CEntity* e; ~Bl145Exit() { notsa::rr::BootLog145Mark("CreateEffects.exit", e); } } bl145Exit{this};
+#endif
     m_bHasRoadsignText = false;
     const auto* const mi = GetModelInfo();
 
@@ -1116,6 +1123,9 @@ void CEntity::CreateEffects() {
 
         switch (effect->m_Type) {
         case e2dEffectType::EFFECT_LIGHT: {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog145Set("CreateEffects.light", this, 1); // BOOTLOG145 (log only)
+#endif
             m_bHasPreRenderEffects = true;
             break;
         }

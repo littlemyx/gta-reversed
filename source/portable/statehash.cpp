@@ -4473,6 +4473,88 @@ void BootLog144Frame() { // end of the frame (OnFrame): the whole ms_rwObjectIns
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG145 (log only, off by default, pure reads). See statehash.h.
+static FILE* Pre145File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRE145", f, init); }
+static bool Pre145Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_PRE145") != nullptr;
+    if (!any || !Pre145File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PRE145_REC", "15180-15188");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+bool BootLog145On() { return Pre145Win(); }
+static bool Pre145Any() { static const bool any = std::getenv("NOTSA_BOOTLOG_PRE145") != nullptr; return any && Pre145File(); }
+static bool Pre145IsPlayer(const CEntity* e) {
+    if (!e || !e->GetIsTypePed()) return false;
+    return e == (const CEntity*)FindPlayerPed(0) || e->GetModelIndex() == 0;
+}
+static void Pre145Desc(char* b, size_t n, const CEntity* e) {
+    if (!e) { std::snprintf(b, n, "null"); return; }
+    int slot = -1; const char* k = "ent";
+    switch (e->GetType()) {
+    case ENTITY_TYPE_BUILDING: k = "bld"; slot = (int)GetBuildingPool()->GetIndex(static_cast<CBuilding*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_DUMMY: k = "dum"; slot = (int)GetDummyPool()->GetIndex(static_cast<CDummy*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_OBJECT: k = "obj"; slot = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_PED: k = "ped"; slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_VEHICLE: k = "veh"; slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))); break;
+    default: break;
+    }
+    std::snprintf(b, n, "%s:%d:m%d", k, slot, (int)e->GetModelIndex());
+}
+// The sub-tests of CEntity::HasPreRenderEffects (0x532B70), each evaluated separately (pure reads).
+static void Pre145Tests(FILE* h, const CEntity* ce) {
+    auto* e = const_cast<CEntity*>(ce);
+    const int m = (int)e->GetModelIndex();
+    auto* mi = CModelInfo::GetModelInfo(m);
+    if (!mi) { std::fprintf(h, " mi=null"); return; }
+    std::fprintf(h, " mi=%p miFlags12=%04x flags&7800=%04x n2dfx=%d sway=%d crane=%d", (void*)mi, (unsigned)mi->m_nFlags, (unsigned)(mi->m_nFlags & 0x7800), (int)mi->m_n2dfxCount, (int)mi->SwaysInWind(), (int)mi->IsCrane());
+    struct { const char* n; int v; } sp[] = {
+        {"COLLECTABLE1", (int)ModelIndices::MI_COLLECTABLE1.get()}, {"MONEY", (int)ModelIndices::MI_MONEY.get()}, {"CARMINE", (int)ModelIndices::MI_CARMINE.get()}, {"NAUTICALMINE", (int)ModelIndices::MI_NAUTICALMINE.get()},
+        {"BRIEFCASE", (int)ModelIndices::MI_BRIEFCASE.get()}, {"BEACHBALL", (int)ModelIndices::MI_BEACHBALL.get()}, {"MAGNOCRANE_HOOK", (int)ModelIndices::MI_MAGNOCRANE_HOOK.get()}, {"WRECKING_BALL", (int)ModelIndices::MI_WRECKING_BALL.get()},
+        {"CRANE_MAGNET", (int)ModelIndices::MI_CRANE_MAGNET.get()}, {"MINI_MAGNET", (int)ModelIndices::MI_MINI_MAGNET.get()}, {"CRANE_HARNESS", (int)ModelIndices::MI_CRANE_HARNESS.get()}, {"WINDSOCK", (int)ModelIndices::MI_WINDSOCK.get()},
+        {"FLARE", (int)ModelIndices::MI_FLARE.get()}, {"SLIGHT1", (int)ModelIndices::MI_SINGLESTREETLIGHTS1.get()}, {"SLIGHT2", (int)ModelIndices::MI_SINGLESTREETLIGHTS2.get()}, {"SLIGHT3", (int)ModelIndices::MI_SINGLESTREETLIGHTS3.get()},
+        {"DSLIGHT", (int)ModelIndices::MI_DOUBLESTREETLIGHTS.get()}, {"MISSILE", (int)MODEL_MISSILE}, {"GRENADE", (int)MODEL_GRENADE}, {"MOLOTOV", (int)MODEL_MOLOTOV}, };
+    static bool dumped = false;
+    if (!dumped) { dumped = true; std::fprintf(h, "\n pre145.modelindices:"); for (auto& s : sp) std::fprintf(h, " %s=%d", s.n, s.v); std::fprintf(h, "\n pre145.cont:"); }
+    std::fprintf(h, " specialMatch=[");
+    bool any = false; for (auto& s : sp) if (s.v == (m & 0xFFFF)) { std::fprintf(h, "%s%s", any ? "," : "", s.n); any = true; }
+    std::fprintf(h, "] glass=%d pickupObj=%d trafficLight=%d", (int)CGlass::IsObjectGlass(e), (int)(e->GetIsTypeObject() && e->AsObject()->objectFlags.bIsPickup), (int)CTrafficLights::IsMITrafficLight(m));
+    std::fprintf(h, " fx=[");
+    for (int i = 0; i < (int)mi->m_n2dfxCount && i < 64; i++) std::fprintf(h, "%s%d", i ? "," : "", (int)mi->Get2dEffect(i)->m_Type);
+    std::fprintf(h, "] hpre=%d", (int)e->HasPreRenderEffects());
+}
+static void Pre145Row(const char* tag, const char* where, const CEntity* e, int callerSkip) {
+    FILE* h = Pre145File(); char d[64]; Pre145Desc(d, sizeof d, e);
+    Iso143Fc();
+    std::fprintf(h, "pre145.%s where=%s rec=%d fc=%u ent=%s@%llx type=%d model=%d player=%d flags=%08x hasPreRender=%d offscreen=%d", tag, where, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), d, (unsigned long long)(uintptr_t)e, (int)e->GetType(), (int)e->GetModelIndex(), (int)(e == (const CEntity*)FindPlayerPed(0)), (unsigned)e->m_nFlags, (int)e->m_bHasPreRenderEffects, (int)e->m_bOffscreen);
+    Pre145Tests(h, e);
+    if (callerSkip >= 0) Iso143Caller(h, callerSkip, 8);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog145Set(const char* site, const CEntity* e, int newV) { // before an assignment of m_bHasPreRenderEffects; newV -1 = HasPreRenderEffects() (pure)
+    if (!Pre145Any() || !Pre145IsPlayer(e)) return;
+    FILE* h = Pre145File();
+    const int nv = newV < 0 ? (int)const_cast<CEntity*>(e)->HasPreRenderEffects() : newV;
+    std::fprintf(h, "pre145.set site=%s old=%d new=%d\n", site, (int)e->m_bHasPreRenderEffects, nv);
+    Pre145Row("setrow", site, e, 2);
+}
+void BootLog145Mark(const char* where, const CEntity* e) { // player flag state at a point (any frame)
+    if (!Pre145Any() || !Pre145IsPlayer(e)) return;
+    Pre145Row("mark", where, e, 2);
+}
+void BootLog145Invis(const CEntity* e) { // entity added to ms_aInVisibleEntityPtrs
+    if (!Pre145Win()) return;
+    Pre145Row("invis.add", "ConstructRenderList", e, -1);
+}
+void BootLog145Frame(CEntity* const* p, size_t n) { // CRenderer::PreRender entry: the player row + the invisible list composition
+    if (!Pre145Win()) return;
+    FILE* h = Pre145File(); Iso143Fc();
+    if (auto* pl = FindPlayerPed(0)) Pre145Row("player", "PreRender", pl, -1);
+    std::fprintf(h, "pre145.invlist rec=%d fc=%u n=%zu :", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), n);
+    char d[64];
+    for (size_t i = 0; i < n; i++) { Pre145Desc(d, sizeof d, p[i]); std::fprintf(h, " %zu=%s@%llx", i, d, (unsigned long long)(uintptr_t)p[i]); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG115 (log only, off by default, pure reads / counters). See statehash.h.
 static FILE* Pre115File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRER", f, init); }
 static bool Pre115Win() {

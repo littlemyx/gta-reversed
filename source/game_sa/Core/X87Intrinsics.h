@@ -10,6 +10,8 @@
 // exactly like the exe's code does. Do not store the result into a `double` local if the exe keeps it on the stack (the store rounds to 53 bits).
 // Outside MSVC x86 (clang, 64-bit) the helpers fall back to <cmath>.
 #include <cmath>
+#include <bit>
+#include <cstdint>
 #ifdef NOTSA_PORTABLE
 #include "X87Soft.h"
 #include "X87Lift.h"
@@ -215,18 +217,28 @@ inline void   sincos(double x, double& s, double& c) {
 }
 #else
 #define NOTSA_X87_ASM 0
-inline double sin(double x)               { return std::sin(x); }
-inline double cos(double x)               { return std::cos(x); }
-inline double tan(double x)               { return std::tan(x); }
+// NaN inputs and domain errors follow the x87 / the exe's CRT, not the libm (the RR build's V8 ieee754 acos returned +NaN 7fc00000 for up.z = 1.00000072 on m77 rec 9074, the exe -NaN):
+//  * an invalid operation returns the real indefinite = negative QNaN (fsin / fcos / fptan of +-inf, fsqrt of x < 0, fyl2x of x < 0, the CRT asin / acos 0x821E70 / 0x822380 for |x| > 1
+//    or +-inf load the 80-bit indefinite at 0x8E3130 = 0xFFFF C000000000000000, stored as ffc00000 / fff8000000000000),
+//  * a NaN input is returned as is (the instructions and the CRT helpers propagate the operand: sign and payload kept).
+// fsqrt(-0) = -0 and fyl2x(+-0) = -inf are the libm's results already. atan2 / atan raise no invalid for non-NaN inputs: unchanged.
+namespace rr_detail {
+inline double Indefinite() { return std::bit_cast<double>(0xFFF8000000000000ull); }
+inline bool   IsNaN(double x) { return (std::bit_cast<uint64_t>(x) & 0x7FFFFFFFFFFFFFFFull) > 0x7FF0000000000000ull; }
+inline bool   IsInf(double x) { return (std::bit_cast<uint64_t>(x) & 0x7FFFFFFFFFFFFFFFull) == 0x7FF0000000000000ull; }
+}
+inline double sin(double x)               { if (rr_detail::IsNaN(x)) return x; if (rr_detail::IsInf(x)) return rr_detail::Indefinite(); return std::sin(x); }
+inline double cos(double x)               { if (rr_detail::IsNaN(x)) return x; if (rr_detail::IsInf(x)) return rr_detail::Indefinite(); return std::cos(x); }
+inline double tan(double x)               { if (rr_detail::IsNaN(x)) return x; if (rr_detail::IsInf(x)) return rr_detail::Indefinite(); return std::tan(x); }
 inline double atan2(double y, double x)   { return std::atan2(y, x); }
-inline double sqrt(double x)              { return std::sqrt(x); }
+inline double sqrt(double x)              { if (rr_detail::IsNaN(x)) return x; if (x < 0.0) return rr_detail::Indefinite(); return std::sqrt(x); }
 inline double atan(double x)              { return std::atan(x); }
-inline double asin(double x)              { return std::asin(x); }
-inline double acos(double x)              { return std::acos(x); }
-inline double log2(double x)              { return std::log2(x); }
-inline double log10(double x)             { return std::log10(x); }
-inline double ln(double x)                { return std::log(x); }
-inline void   sincos(double x, double& s, double& c) { s = std::sin(x); c = std::cos(x); }
+inline double asin(double x)              { if (rr_detail::IsNaN(x)) return x; if (x < -1.0 || x > 1.0) return rr_detail::Indefinite(); return std::asin(x); }
+inline double acos(double x)              { if (rr_detail::IsNaN(x)) return x; if (x < -1.0 || x > 1.0) return rr_detail::Indefinite(); return std::acos(x); }
+inline double log2(double x)              { if (rr_detail::IsNaN(x)) return x; if (x < 0.0) return rr_detail::Indefinite(); return std::log2(x); }
+inline double log10(double x)             { if (rr_detail::IsNaN(x)) return x; if (x < 0.0) return rr_detail::Indefinite(); return std::log10(x); }
+inline double ln(double x)                { if (rr_detail::IsNaN(x)) return x; if (x < 0.0) return rr_detail::Indefinite(); return std::log(x); }
+inline void   sincos(double x, double& s, double& c) { s = x87::sin(x); c = x87::cos(x); }
 #endif
 // float overloads would silently pick the double ones (promotion), which is what the exe does as well (fld dword): nothing to add.
 } // namespace x87

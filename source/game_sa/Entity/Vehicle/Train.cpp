@@ -260,7 +260,7 @@ void CTrain::OpenDoor(CPed* ped, int32 componentId, eDoors door, float doorOpenR
     }
 
     if (m_nModelIndex == MODEL_STREAKC) { // 0x23A: the door of this carriage slides along Y
-        frameMat.SetTranslate(CVector{ framePos.x, d.m_closedAngle + (d.m_openAngle - d.m_closedAngle) * doorOpenRatio, framePos.z });
+        frameMat.SetTranslate(CVector{ framePos.x, (float)((x87d)d.m_closedAngle + ((x87d)d.m_openAngle - (x87d)d.m_closedAngle) * (x87d)doorOpenRatio), framePos.z } /* 0x6F65D3..0x6F65F4: (open - closed) * ratio + closed on the x87 stack, one fstp */);
     } else {
         angles[d.m_axis] = d.m_angle;
         frameMat.SetRotate(angles[0], angles[1], angles[2]);

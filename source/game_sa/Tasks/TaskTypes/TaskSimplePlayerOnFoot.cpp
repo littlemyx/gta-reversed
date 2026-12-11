@@ -957,21 +957,27 @@ void CTaskSimplePlayerOnFoot::PlayerControlZeldaWeapon(CPlayerPed* player) {
     moveSpeed.y = pedWalkUpDown / 128.0f;
 
     if (CGameLogic::IsPlayerUse2PlayerControls(player)) {
-        float moveBlendRatio = sqrt(moveSpeed.x * moveSpeed.x + moveSpeed.y * moveSpeed.y);
+        // 0x687D1C..0x687D3F: x^2 + y^2 and the fsqrt stay on the x87 stack; fst stores the float, fcomp 0 / test ah,0x41 / jne tests the unrounded value (> 0, NaN skips)
+        const x87d moveBlendRatioExt = std::sqrt((x87d)moveSpeed.x * (x87d)moveSpeed.x + (x87d)moveSpeed.y * (x87d)moveSpeed.y);
+        float moveBlendRatio = (float)moveBlendRatioExt;
         CEntity* targetedObject = player->m_pTargetedObject;
 
-        if (moveBlendRatio > 0.0f) {
-            float radianAngle = CGeneral::GetRadianAngleBetweenPoints(0.0f, 0.0f, -moveSpeed.x, moveSpeed.y) - TheCamera.m_fOrientation;
-            float limitedRadianAngle = CGeneral::LimitRadianAngle(radianAngle);
-            float negativeSinRadian = -x87::sin(limitedRadianAngle);
-            float cosRadian = x87::cos(limitedRadianAngle);
+        if (moveBlendRatioExt > 0.0) {
+            // 0x687D58 / 0x687D5D: the angle comes back unrounded in st0, minus the camera orientation, one fstp float (0x687D63)
+            const float radianAngle = (float)(CGeneral::GetRadianAngleBetweenPointsExt(0.0f, 0.0f, -moveSpeed.x, moveSpeed.y) - (x87d)TheCamera.m_fOrientation);
+            // 0x687D6C..0x687D99: LimitRadianAngle leaves its result unrounded in st0; fsin / fcos take it from the FPU, only the results (and 0x687E24 the aiming rotation) are stored as floats
+            const double limitedRadianAngleExt = CGeneral::LimitRadianAngleExt(radianAngle);
+            const float limitedRadianAngle = (float)limitedRadianAngleExt;
+            const float negativeSinRadian = (float)-x87::sin(limitedRadianAngleExt);
+            const float cosRadian = (float)x87::cos(limitedRadianAngleExt);
             if (targetedObject) {
                 if (!CGameLogic::IsPlayerAllowedToGoInThisDirection(player, {negativeSinRadian, cosRadian, 0.0f}, 0.0f)) {
                     moveBlendRatio = 0.0f;
                 }
                 CMatrixLink* pedMatrix = player->m_matrix;
-                moveSpeed.x = (cosRadian * pedMatrix->GetRight().y + negativeSinRadian * pedMatrix->GetRight().x + pedMatrix->GetRight().z * 0.0f) * moveBlendRatio;
-                moveSpeed.y = -((cosRadian * pedMatrix->GetForward().y + negativeSinRadian * pedMatrix->GetForward().x + pedMatrix->GetForward().z * 0.0f) * moveBlendRatio);
+                // 0x687DD9..0x687E18: the dot products and the multiplication by the ratio stay on the x87 stack, one fstp (the y one after fchs)
+                moveSpeed.x = (float)(((x87d)cosRadian * (x87d)pedMatrix->GetRight().y + (x87d)negativeSinRadian * (x87d)pedMatrix->GetRight().x + (x87d)pedMatrix->GetRight().z * (x87d)0.0f) * (x87d)moveBlendRatio);
+                moveSpeed.y = (float)-(((x87d)cosRadian * (x87d)pedMatrix->GetForward().y + (x87d)negativeSinRadian * (x87d)pedMatrix->GetForward().x + (x87d)pedMatrix->GetForward().z * (x87d)0.0f) * (x87d)moveBlendRatio);
             } else {
                 player->m_fAimingRotation = limitedRadianAngle;
                 float moveSpeedY = 0.0f;
@@ -984,16 +990,19 @@ void CTaskSimplePlayerOnFoot::PlayerControlZeldaWeapon(CPlayerPed* player) {
         }
 
         if (targetedObject) {
-            CVector2D distance = targetedObject->GetPosition() - player->GetPosition();
-            player->m_fAimingRotation = x87::atan2(-distance.x, distance.y);
+            // 0x687E99..0x687EAB: fld/fsub of the two positions, fchs, fpatan - the differences are never stored to floats
+            const auto& tgtPos = targetedObject->GetPosition();
+            const auto& plrPos = player->GetPosition();
+            player->m_fAimingRotation = (float)x87::atan2((double)-((x87d)tgtPos.x - (x87d)plrPos.x), (double)((x87d)tgtPos.y - (x87d)plrPos.y));
         }
     }
 
-    float moveBlendRatio = sqrt(moveSpeed.x * moveSpeed.x + moveSpeed.y * moveSpeed.y);
+    // 0x687EB1..0x687EE6: fsqrt, fcom 1.0 (test ah,0x41 / jne skips <= 1 and NaN), fdivr 1.0 and both fmul stay in extended precision, x and y are stored after their multiplication
+    const x87d moveBlendRatio = std::sqrt((x87d)moveSpeed.x * (x87d)moveSpeed.x + (x87d)moveSpeed.y * (x87d)moveSpeed.y);
     if (moveBlendRatio > 1.0) {
-        float moveSpeedMultiplier = 1.0f / moveBlendRatio;
-        moveSpeed.x = moveSpeed.x * moveSpeedMultiplier;
-        moveSpeed.y = moveSpeedMultiplier * moveSpeed.y;
+        const x87d moveSpeedMultiplier = (x87d)1.0 / moveBlendRatio;
+        moveSpeed.x = (float)((x87d)moveSpeed.x * moveSpeedMultiplier);
+        moveSpeed.y = (float)(moveSpeedMultiplier * (x87d)moveSpeed.y);
     }
 
     taskUseGun->ControlGunMove(moveSpeed);

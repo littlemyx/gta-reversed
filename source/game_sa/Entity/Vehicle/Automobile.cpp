@@ -2785,8 +2785,9 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
         auto& compression = m_fWheelsSuspensionCompression[i];
         auto& rotation = m_wheelRotation[i];
 
-        const auto GetRemainingSuspensionCompression = [&] {
-            return (lineLen - springLen) / lineLen;
+        // 0x6A48B3..0x6A48BC / 0x6A4986..0x6A498F / 0x6A4AA1..0x6A4AAA: fld / fsub / fdiv stay on the x87 stack (no float spill)
+        const auto GetRemainingSuspensionCompression = [&]() -> x87d {
+            return ((x87d)lineLen - (x87d)springLen) / (x87d)lineLen;
         };
 
         switch (m_damageManager.GetWheelStatus((eCarWheel)i)) {
@@ -2796,9 +2797,10 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
         case eCarWheelStatus::WHEEL_STATUS_BURST: {
             // The more opposite the speedsq is to the forward vector the bigger chance
             // The highest chance is when the speedsq is opposite to forward (ie.: It's backwards)
-            const auto val = CGeneral::GetRandomNumberInRange(0, (int32)(uint16)NOTSA_FTOL(int32, speedToFwdRatio * 40.0f) + 98); // exe 0x6A4897: movzx eax, ax after the ftol
+            const auto val = CGeneral::GetRandomNumberInRange(0, (int32)(uint16)NOTSA_FTOL(int32, (x87d)speedToFwdRatio * (x87d)40.0f) + 98); // exe 0x6A4897: movzx eax, ax after the ftol
             if (val < 100) {
-                compression += GetRemainingSuspensionCompression() / 4.f;
+                // 0x6A48B3..0x6A48C5: remaining * 0.25 + compression unrounded, one fst; 1.0 is stored when the (unrounded) sum is > 1.0 - the rounded value would be 1.0 then as well
+                compression = (float)(GetRemainingSuspensionCompression() * (x87d)0.25 + (x87d)compression);
                 compression = std::min(compression, 1.0f); // exe 0x6A48C8: stores 1.0 only when the sum is > 1.0 (NaN is kept)
             }
             break;
@@ -2809,22 +2811,26 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
                 || ModelIndices::IsRhino(m_nModelIndex)
             ) {
                 if (compression < 1.0f && wheelCP.m_nSurfaceTypeB == SURFACE_RAILTRACK) {
-                    auto wheelSizeFactor = 1.5f / (mi.GetSizeOfWheel((eCarWheel)i) / 2.0f);
+                    // 0x6A49F2..0x6A4A26: 1.5 / (size * 0.5), * (ratio / 0.3) and 1.0 / factor stay on the x87 stack; only the reciprocal is stored as a float (fstp [esp+0x24])
+                    x87d wheelSizeFactor = (x87d)1.5f / ((x87d)mi.GetSizeOfWheel((eCarWheel)i) * (x87d)0.5f);
                     if (speedToFwdRatio > 0.3f) {
-                        wheelSizeFactor *= speedToFwdRatio / 0.3f;
+                        wheelSizeFactor = wheelSizeFactor * ((x87d)speedToFwdRatio / (x87d)0.3f);
                     }
 
-                    auto wheelSizeInv = 1.0f / wheelSizeFactor;
+                    const float wheelSizeInv = (float)((x87d)1.0 / wheelSizeFactor);
                     auto wheelRotFactor = wheelSizeInv * rotation;
                     auto wheelRotFactorFract = wheelRotFactor - std::floor(wheelRotFactor);
 
-                    auto timeSpeedRotFactor = (CTimer::GetTimeStep() * m_wheelSpeed[i] + rotation) * wheelSizeInv;
+                    // 0x6A4A47..0x6A4A56: (ts * speed + rotation) * inv unrounded, one fst [esp+0x24]
+                    const float timeSpeedRotFactor = (float)(((x87d)CTimer::GetTimeStep() * (x87d)m_wheelSpeed[i] + (x87d)rotation) * (x87d)wheelSizeInv);
                     auto timeSpeedRotFactorFract = timeSpeedRotFactor - std::floor(timeSpeedRotFactor);
 
                     if (   m_wheelSpeed[i] > 0.0f && timeSpeedRotFactorFract < wheelRotFactorFract
                         || m_wheelSpeed[i] < 0.0f && timeSpeedRotFactorFract > wheelRotFactorFract
                     ) {
-                        compression = std::max(0.2f, compression - GetRemainingSuspensionCompression() * 0.3f);
+                        // 0x6A4AA1..0x6A4AC8: compression - remaining * 0.3 unrounded; fcom 0.2 / test ah,0x41 / je keeps it only when ordered > 0.2, else 0.2 (NaN -> 0.2)
+                        const x87d reduced = (x87d)compression - GetRemainingSuspensionCompression() * (x87d)0.3f;
+                        compression = (float)((x87d)0.2f < reduced ? reduced : (x87d)0.2f);
                     }
                 }
             } else {
@@ -2835,13 +2841,14 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
                     offroadFactor = 0.2f;
                 }
 
-                auto adhesionFactor = 1.0f - speedToFwdRatio / 0.3f * 0.7f - CWeather::WetRoads * 0.7f;
-                if (adhesionFactor < 0.4f) { // exe 0x6A4975: 0.4 replaces it only when it is below 0.4 (NaN is kept)
-                    adhesionFactor = 0.4f;
+                // 0x6A494B..0x6A496D: 1.0 - ratio/0.3*0.7 - wet*0.7 on the x87 stack (not spilled)
+                x87d adhesionFactor = (x87d)1.0 - (x87d)speedToFwdRatio / (x87d)0.3f * (x87d)0.7f - (x87d)CWeather::WetRoads * (x87d)0.7f;
+                if (adhesionFactor < (x87d)0.4f) { // exe 0x6A4975: 0.4 replaces it only when it is below 0.4 (NaN is kept)
+                    adhesionFactor = (x87d)0.4f;
                 }
 
-                // exe 0x6A498F-0x6A4995: offroad * (remaining * adhesion)
-                compression += offroadFactor * (GetRemainingSuspensionCompression() * adhesionFactor);
+                // exe 0x6A498F-0x6A499A: offroad * (remaining * adhesion) + compression unrounded, one fst; 1.0 stored when the sum is > 1.0
+                compression = (float)((x87d)offroadFactor * (GetRemainingSuspensionCompression() * adhesionFactor) + (x87d)compression);
                 compression = std::min(compression, 1.0f);
             }
             break;

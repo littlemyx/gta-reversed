@@ -1343,7 +1343,8 @@ void CPed::SetPedPositionInCar() {
     CVector seatLocalPos = GetSeatPositionInVehicle();
     CMatrix vehMat = m_pVehicle->GetMatrix();
     CMatrix tempMat;
-    const float heading = m_pVehicle->GetHeading();
+    // 0x5DFBC9 / 0x5DFC30: the van-passenger headings are `fpatan` result -+ pi/2 in ST0, rounded once by the `fstp [esi+0x558]`
+    const double heading = m_pVehicle->GetHeadingExt();
 
     if (m_pVehicle->IsBike()) {
         auto* bike = (CBike*)m_pVehicle;
@@ -1370,21 +1371,21 @@ void CPed::SetPedPositionInCar() {
 
     if (m_pVehicle->m_pHandlingData->GetAnimGroupId() == ANIM_GROUP_VANCARANIMS) { // 0x5DFB96: `m_nAnimGroup + 0x58 == 0x65` (the port compared the biased id with the raw 13: never true)
         if (this == m_pVehicle->m_apPassengers[1]) {
-            m_fCurrentRotation = heading - HALF_PI;
+            m_fCurrentRotation = (float)X87R(heading - (double)HALF_PI);
             tempMat.SetTranslate({ 0.0f, 0.0f, 0.0f });
             tempMat.RotateZ(-HALF_PI);
             tempMat.SetTranslateOnly({ 0.0f, 0.6f, 0.0f });
             vehMat *= tempMat;
         } else if (this == m_pVehicle->m_apPassengers[2]) {
-            m_fCurrentRotation = heading + HALF_PI;
+            m_fCurrentRotation = (float)X87R(heading + (double)HALF_PI);
             tempMat.SetTranslate({ 0.0f, 0.0f, 0.0f });
             tempMat.RotateZ(HALF_PI);
             vehMat *= tempMat;
         } else {
-            m_fCurrentRotation = heading;
+            m_fCurrentRotation = (float)heading;
         }
     } else {
-        m_fCurrentRotation = heading;
+        m_fCurrentRotation = (float)heading;
     }
 
     m_fAimingRotation = m_fCurrentRotation;

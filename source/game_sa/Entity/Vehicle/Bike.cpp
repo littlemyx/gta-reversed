@@ -3357,7 +3357,8 @@ void CBike::DoBurstAndSoftGroundRatios() {
 
     // Soft ground (sand)
     for (auto i = 0; i < NUM_SUSP_LINES; i++) {
-        if (!process[i] || m_aWheelRatios[i] >= 1.0f) {
+        // 0x6B6C5C: fcomp 1.0 / test ah,5 / jp skips for ordered >= 1.0 AND for NaN; only an ordered ratio < 1.0 proceeds
+        if (!process[i] || !(m_aWheelRatios[i] < 1.0f)) {
             continue;
         }
         if (g_surfaceInfos.GetAdhesionGroup(m_aWheelColPoints[i].m_nSurfaceTypeB) != ADHESION_GROUP_SAND || ModelIndices::IsRhino(m_nModelIndex)) {

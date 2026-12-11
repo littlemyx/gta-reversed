@@ -3175,11 +3175,14 @@ void CEventHandler::ComputeSpecialResponse(CEventSpecial* e, CTask* tactive, CTa
             return nullptr;
         }
         case TASK_COMPLEX_LEAVE_CAR_AND_FLEE: {
-            if (const auto v = m_Ped->m_pVehicle) { 
+            if (const auto v = m_Ped->m_pVehicle) {
                 return new CTaskComplexLeaveCarAndFlee{ v, FindPlayerPed()->GetPosition(), TARGET_DOOR_FRONT_LEFT, 0, false }; // 0x4BB98E
             }
             return nullptr;
         }
+        case TASK_NONE:                      // 0x4BB83F (id 0xC8) -> 0x4BBB22: `[this+0x24] = 0`, return
+        case TASK_COMPLEX_KILL_CRIMINAL:     // 0x4BBB1D (id 0x451) -> 0x4BBB22: same
+            return nullptr;
         default:
             NOTSA_UNREACHABLE();
             return m_EventResponseTask; // 0x4BBB71: default leaves the response task untouched

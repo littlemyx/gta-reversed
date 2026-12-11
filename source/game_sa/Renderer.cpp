@@ -479,6 +479,13 @@ void CRenderer::RemoveVehiclePedLights(CPhysical* entity) {
         CPointLights::RemoveLightsAffectingObject();
 }
 
+#ifdef NOTSA_STATEHASH
+#define NOTSA_LOD149(e, bit) notsa::rr::BootLog149Tag(e, bit) // BOOTLOG149 (log only, pure reads): source-list tags
+#define NOTSA_LOD149_STEP(s, e) notsa::rr::BootLog149ProcStep(s, e)
+#else
+#define NOTSA_LOD149(e, bit) ((void)0)
+#define NOTSA_LOD149_STEP(s, e) ((void)0)
+#endif
 // 0x05534B0
 void CRenderer::AddEntityToRenderList(CEntity* entity, float fDistance)
 {
@@ -486,19 +493,23 @@ void CRenderer::AddEntityToRenderList(CEntity* entity, float fDistance)
     mi->SetHasBeenPreRendered(false);
     if (!entity->m_bDistanceFade) {
         if (entity->m_bDrawLast && CVisibilityPlugins::InsertEntityIntoSortedList(entity, fDistance)) {
+            NOTSA_LOD149(entity, 4u); // BOOTLOG149 (log only)
             entity->m_bDistanceFade = false;
             return;
         }
     }
     else if (CVisibilityPlugins::InsertEntityIntoSortedList(entity, fDistance)) {
+        NOTSA_LOD149(entity, 4u | 256u); // BOOTLOG149 (log only)
         return;
     }
     if (entity->GetNumLodChildren() && !entity->m_bUnderwater) {
+        NOTSA_LOD149(entity, 2u); // BOOTLOG149 (log only)
         ms_aVisibleLodPtrs[ms_nNoOfVisibleLods] = entity;
         ms_nNoOfVisibleLods++;
         assert(ms_nNoOfVisibleLods <= MAX_VISIBLE_LOD_PTRS);
     }
     else {
+        NOTSA_LOD149(entity, 1u); // BOOTLOG149 (log only)
         ms_aVisibleEntityPtrs[ms_nNoOfVisibleEntities] = entity;
         ms_nNoOfVisibleEntities++;
         assert(ms_nNoOfVisibleEntities <= MAX_VISIBLE_ENTITY_PTRS);
@@ -531,6 +542,7 @@ void CRenderer::ResetLodRenderLists() {
 
 // 0x553710
 void CRenderer::AddToLodRenderList(CEntity* entity, float distance) {
+    NOTSA_LOD149(entity, 16u); // BOOTLOG149 (log only)
     ms_pLodRenderList->entity = entity;
     ms_pLodRenderList->distance = distance;
     ++ms_pLodRenderList;
@@ -546,9 +558,13 @@ void CRenderer::AddToLodDontRenderList(CEntity* entity, float distance) {
 
 // 0x553770
 void CRenderer::ProcessLodRenderLists() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog149ProcBegin((int)(ms_pLodRenderList - GetLodRenderListBase())); // BOOTLOG149 (log only)
+#endif
     for (auto renderListEntry = GetLodRenderListBase(); renderListEntry != ms_pLodRenderList; renderListEntry++) {
         CEntity* entity = renderListEntry->entity;
         if (entity && !entity->GetIsVisible()) {
+            NOTSA_LOD149_STEP("clr.invisible", entity);
             entity->ResetLodChildrenRendered();
             renderListEntry->entity = nullptr;
         }
@@ -562,6 +578,7 @@ void CRenderer::ProcessLodRenderLists() {
             CEntity* entity = renderListEntry->entity;
             if (entity) {
                 if (entity->HasLodChildrenRendered() && entity->GetNumLodChildrenRendered() == entity->GetNumLodChildren()) {
+                    NOTSA_LOD149_STEP("clr.allRendered", entity);
                     entity->ResetLodChildrenRendered();
                     renderListEntry->entity = nullptr;
                     bAllLodsRendered = true;
@@ -572,9 +589,11 @@ void CRenderer::ProcessLodRenderLists() {
                         && entity->GetLod()->CanLodChildrenRender()
                         && entity->GetLod()->m_bDisplayedSuperLowLOD
                     ) {
+                        NOTSA_LOD149_STEP("lodAlphaReset", entity);
                         entity->GetLod()->ResetLodChildrenRendered();
                     }
                     if (!entity->GetRwObject()) {
+                        NOTSA_LOD149_STEP("clr.noRwObject", entity);
                         if (entity->GetLod()->m_bDisplayedSuperLowLOD)
                             entity->GetLod()->SetCannotLodChildrenRender();
                         renderListEntry->entity = nullptr;
@@ -588,6 +607,7 @@ void CRenderer::ProcessLodRenderLists() {
     for (auto renderListEntry = GetLodRenderListBase(); renderListEntry != ms_pLodRenderList; renderListEntry++) {
         CEntity* entity = renderListEntry->entity;
         if (entity && entity->HasLodChildrenRendered()) {
+            NOTSA_LOD149_STEP("clr.hasRendered", entity);
             entity->m_bDisplayedSuperLowLOD = false;
             entity->ResetLodChildrenRendered();
             renderListEntry->entity = nullptr;
@@ -602,11 +622,17 @@ void CRenderer::ProcessLodRenderLists() {
                 auto modelInfo = CModelInfo::GetModelInfo(entity->m_nModelIndex);
                 if (modelInfo->m_nAlpha != 255)
                     entity->m_bDistanceFade = true;
+                NOTSA_LOD149_STEP("add", entity);
                 AddEntityToRenderList(entity, renderListEntry->distance);
+            } else {
+                NOTSA_LOD149_STEP("skip", entity);
             }
             entity->ResetLodChildrenRendered();
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog149ProcEnd((int)(ms_pLodRenderList - GetLodRenderListBase())); // BOOTLOG149 (log only)
+#endif
 }
 
 // 0x553910
@@ -747,9 +773,9 @@ void CRenderer::RenderEverythingBarRoads() {
                 ? ExeDistanceZYX(ms_vecCameraPosition, entity->GetPosition())
                 : ExeDistanceZXY(ms_vecCameraPosition, entity->GetPosition());
             if (bInsertIntoSortedList)
-                bInserted = CVisibilityPlugins::InsertEntityIntoSortedList(entity, fMagnitude);
+                { bInserted = CVisibilityPlugins::InsertEntityIntoSortedList(entity, fMagnitude); if (bInserted) NOTSA_LOD149(entity, 64u); } // BOOTLOG149 (log only)
             else
-                bInserted = CVisibilityPlugins::InsertEntityIntoUnderwaterList(entity, fMagnitude);
+                { bInserted = CVisibilityPlugins::InsertEntityIntoUnderwaterList(entity, fMagnitude); if (bInserted) NOTSA_LOD149(entity, 512u); } // BOOTLOG149 (log only)
         }
         if (!bInserted)
             RenderOneNonRoad(entity);
@@ -1005,7 +1031,7 @@ int32 CRenderer::SetupEntityVisibility(CEntity* entity, float& outDistance) {
                     return BL18_RET(RENDERER_VISIBLE);
                 }
 
-                CVisibilityPlugins::InsertEntityIntoSortedList(entity, (entity->GetPosition() - ms_vecCameraPosition).Magnitude());
+                if (CVisibilityPlugins::InsertEntityIntoSortedList(entity, (entity->GetPosition() - ms_vecCameraPosition).Magnitude())) NOTSA_LOD149(entity, 128u); // BOOTLOG149 (log only)
                 entity->m_bDistanceFade = false;
                 return BL18_RET(RENDERER_INVISIBLE);
             }
@@ -1086,6 +1112,7 @@ int32 CRenderer::SetupBigBuildingVisibility(CEntity* entity, float& outDistance)
     if (entity->GetNumLodChildren() <= 1u) {
         entity->ResetLodChildrenRendered();
     } else {
+        NOTSA_LOD149(entity, 16u); // BOOTLOG149 (log only)
         ms_pLodRenderList->entity = entity;
         ms_pLodRenderList->distance = outDistance;
         ms_pLodRenderList++;
@@ -1245,6 +1272,7 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
 #ifdef NOTSA_STATEHASH
                         notsa::rr::BootLog145Invis(entity); // BOOTLOG145 (log only)
 #endif
+                        NOTSA_LOD149(entity, 8u); // BOOTLOG149 (log only)
                         ms_aInVisibleEntityPtrs[ms_nNoOfInVisibleEntities] = entity;
                         ms_nNoOfInVisibleEntities++;
                     }
@@ -1404,6 +1432,9 @@ void CRenderer::ConstructRenderList() {
     ms_vecCameraPosition = camPos;
     ms_fCameraHeading = TheCamera.GetHeading();
     ms_fFarClipPlane = TheCamera.m_pRwCamera->farPlane;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog149Begin(); // BOOTLOG149 (log only)
+#endif
     ResetLodRenderLists();
     ScanWorld();
     ProcessLodRenderLists();

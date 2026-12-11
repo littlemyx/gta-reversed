@@ -4480,6 +4480,76 @@ void BootLog144Frame() { // end of the frame (OnFrame): the whole ms_rwObjectIns
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG149 (log only, off by default, pure reads). See statehash.h.
+static FILE* Lod149File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOD149", f, init); }
+static bool Lod149Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_LOD149") != nullptr;
+    if (!any || !Lod149File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_LOD149_REC", "2-2");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Lod149Focus(const CEntity* e) {
+    static const std::vector<int> models = [] {
+        std::vector<int> v; const char* s = std::getenv("NOTSA_BOOTLOG_LOD149_MODEL"); if (!s || !*s) s = "714,710,620,673,17535";
+        for (const char* p = s; *p;) { int m = 0; if (std::sscanf(p, "%d", &m) == 1) v.push_back(m); while (*p && *p != ',') p++; if (*p) p++; }
+        return v; }();
+    if (!e) return false;
+    const int m = (int)e->GetModelIndex();
+    for (int x : models) if (x == m) return true;
+    return false;
+}
+static std::map<const CEntity*, unsigned> s_lod149Src; static bool s_lod149InProc = false; static int s_lod149Added = 0, s_lod149Seq = 0; static unsigned s_lod149Fc = ~0u;
+bool BootLog149On() { return Lod149Win(); }
+void BootLog149Begin() { s_lod149Src.clear(); s_lod149InProc = false; s_lod149Added = 0; }
+void BootLog149Tag(const CEntity* e, unsigned bit) {
+    if (!e || !Lod149Win()) return;
+    if (s_lod149InProc && (bit & 7u)) { bit |= 32u; s_lod149Added++; }
+    s_lod149Src[e] |= bit;
+}
+static void Lod149Row(FILE* h, const char* tag) {
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != s_lod149Fc) { s_lod149Fc = fc; s_lod149Seq = 0; }
+    std::fprintf(h, "%s rec=%d fc=%u seq=%d", tag, LoadLogRecFrame(), fc, s_lod149Seq++);
+}
+static void Lod149State(FILE* h, const CEntity* ce) {
+    CEntity* e = const_cast<CEntity*>(ce);
+    char d[64]; Rw144Desc(d, sizeof d, e);
+    CEntity* lod = e->GetLod(); if (((uintptr_t)lod & 0xFFFFFFFFull) == 0xFFFFFFFFull || (uintptr_t)lod < 0x10000) lod = nullptr; // unresolved m_nLodIndex (-1) / null
+    char ld[64]; Rw144Desc(ld, sizeof ld, lod);
+    const auto* mi = CModelInfo::GetModelInfo(e->GetModelIndex());
+    std::fprintf(h, " ent=%s vis=%d lod=%s lodNC=%d lodNCR=%d nc=%d ncr=%d big=%d fade=%d drawLast=%d uw=%d slow=%d miAlpha=%d rw=%d",
+        d, (int)e->m_bIsVisible, ld, lod ? (int)lod->GetNumLodChildren() : -1, lod ? (int)lod->GetNumLodChildrenRendered() : -1,
+        (int)e->GetNumLodChildren(), (int)e->GetNumLodChildrenRendered(), (int)e->m_bIsBIGBuilding, (int)e->m_bDistanceFade, (int)e->m_bDrawLast, (int)e->m_bUnderwater,
+        (int)e->m_bDisplayedSuperLowLOD, mi ? (int)mi->m_nAlpha : -1, e->GetRwObject() ? 1 : 0);
+}
+void BootLog149ProcBegin(int n) {
+    if (!Lod149Win()) return;
+    FILE* h = Lod149File(); s_lod149InProc = true; s_lod149Added = 0;
+    Lod149Row(h, "lod.proc.begin"); std::fprintf(h, " n=%d entries:", n);
+    for (auto* it = CRenderer::GetLodRenderListBase(); it != CRenderer::ms_pLodRenderList; it++) { char d[64]; Rw144Desc(d, sizeof d, it->entity); std::fprintf(h, " %s", d); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog149ProcEnd(int nAfter) {
+    if (!Lod149Win()) return;
+    FILE* h = Lod149File(); Lod149Row(h, "lod.proc.end"); std::fprintf(h, " n=%d appended=%d\n", nAfter, s_lod149Added); std::fflush(h); s_lod149InProc = false;
+}
+void BootLog149ProcStep(const char* step, const CEntity* e) { // one row per decision for the focus models
+    if (!Lod149Win() || !Lod149Focus(e)) return;
+    FILE* h = Lod149File(); Lod149Row(h, "lod.proc"); std::fprintf(h, " step=%s", step); Lod149State(h, e); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog149Render(const CEntity* e, bool hasLink) { // CEntity::Render (the render rows), after the RpClumpRender
+    if (!Lod149Win() || !e) return;
+    FILE* h = Lod149File(); Lod149Row(h, "lod.row");
+    Lod149State(h, e);
+    const auto it = s_lod149Src.find(e); const unsigned b = it == s_lod149Src.end() ? 0u : it->second;
+    std::fprintf(h, " link=%d src=", hasLink ? 1 : 0);
+    static const char* const names[] = { "visible", "vislod", "alpha", "invisible", "lodlist", "proc", "alpha750", "alpha1008", "fade", "uw" };
+    bool any = false;
+    for (int i = 0; i < 10; i++) if (b & (1u << i)) { std::fprintf(h, "%s%s", any ? "+" : "", names[i]); any = true; }
+    if (!any) std::fprintf(h, "other");
+    Iso143Caller(h, 1, 4);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG145 (log only, off by default, pure reads). See statehash.h.
 static FILE* Pre145File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRE145", f, init); }
 static bool Pre145Win() {

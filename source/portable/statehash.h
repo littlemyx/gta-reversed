@@ -677,6 +677,20 @@ void BootLog144Move(const char* op, const void* link, int idxBefore, int flag);
 void BootLog144Del(const CEntity* e, int posFromTail, bool bNotOnScreen, int streamingFlags, const char* outcome, int onScr, int inArea, float dist, float drawR, float modelR, float farPlane, int inList, int flagsHit, int contact);
 void BootLog144DelPost(const CEntity* e, int posFromTail);
 void BootLog144Frame();
+//! BOOTLOG149 render rows with LOD / source list (log only, off by default, pure reads). NOTSA_BOOTLOG_LOD149=<file>, NOTSA_BOOTLOG_LOD149_REC=lo-hi[,..] recorded frames (default 2-2), NOTSA_BOOTLOG_LOD149_MODEL=m1,m2.. focus models (default 714,710,620,673,17535). Rows (rec= fc= seq=):
+//!   lod.row = every CEntity::Render of an entity with an RwObject, in render order (seq): ent=kind:poolSlot:mMODEL, vis, lod = m_pLod desc (null if none), lodNC / lodNCR = the LOD's m_NumLodChildren / m_NumLodChildrenRendered,
+//!   nc / ncr = own counters, big = m_bIsBIGBuilding, fade = m_bDistanceFade, drawLast, uw, slow = m_bDisplayedSuperLowLOD, miAlpha = model info m_nAlpha, link = m_pStreamingLink != 0 (rw.move render rows exist only for link=1),
+//!   src = + joined tags set this frame in ConstructRenderList: visible (ms_aVisibleEntityPtrs), vislod (ms_aVisibleLodPtrs), alpha (InsertEntityIntoSortedList in AddEntityToRenderList), invisible (ms_aInVisibleEntityPtrs),
+//!   lodlist (ms_pLodRenderList), proc (added by ProcessLodRenderLists), alpha750 / alpha1008 (other sorted-list inserts), fade, uw; "other" = no tag; callers = 4 return addresses;
+//!   lod.proc.begin / lod.proc.end = ProcessLodRenderLists entry (n = ms_pLodRenderList entries, all listed) / exit (appended = AddEntityToRenderList calls from it);
+//!   lod.proc = per decision step (clr.invisible, clr.allRendered, clr.noRwObject, lodAlphaReset, clr.hasRendered, add, skip) for the focus models only, with the entity state at that moment.
+bool BootLog149On();
+void BootLog149Begin();
+void BootLog149Tag(const CEntity* e, unsigned bit);
+void BootLog149ProcBegin(int n);
+void BootLog149ProcEnd(int nAfter);
+void BootLog149ProcStep(const char* step, const CEntity* e);
+void BootLog149Render(const CEntity* e, bool hasLink);
 //! BOOTLOG145 m_bHasPreRenderEffects of the player ped (log only, off by default, pure reads). NOTSA_BOOTLOG_PRE145=<file>, NOTSA_BOOTLOG_PRE145_REC=lo-hi[,..] recorded frames (default 15180-15188). Rows:
 //!   pre145.set = before every assignment of m_bHasPreRenderEffects on a PLAYER ped (any frame; site=, old=, new=) followed by a pre145.setrow (flags dword, every sub-test of HasPreRenderEffects 0x532B70, callers);
 //!   pre145.mark = flag state at CreateEffects entry / exit for the player; pre145.player = the player at CRenderer::PreRender entry; pre145.invis.add = each entity ConstructRenderList adds to ms_aInVisibleEntityPtrs (window frames);

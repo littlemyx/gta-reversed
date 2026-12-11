@@ -723,6 +723,9 @@ void CEntity::Render() {
     }
 
     CStreaming::RenderEntity(m_pStreamingLink);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog149Render(this, m_pStreamingLink != nullptr); // BOOTLOG149 (log only)
+#endif
     RenderEffects();
 
     m_bImBeingRendered = false;

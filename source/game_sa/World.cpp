@@ -2813,10 +2813,19 @@ void CWorld::RepositionOneObject(CEntity* object) {
 
 // 0x569E20
 CEntity* CWorld::TestSphereAgainstWorld(CVector sphereCenter, float sphereRadius, CEntity* ignoreEntity, bool buildings, bool vehicles, bool peds, bool objects, bool dummies, bool doCameraIgnoreCheck) {
-    const int32 startSectorX = GetSectorX(sphereCenter.x - sphereRadius);
-    const int32 startSectorY = GetSectorY(sphereCenter.y - sphereRadius);
-    const int32 endSectorX = GetSectorX(sphereCenter.x + sphereRadius);
-    const int32 endSectorY = GetSectorY(sphereCenter.y + sphereRadius);
+    // 0x569E24..0x569EBA: `center -/+ radius` is NOT rounded to float: fld center / fsub radius / fmul 0.02 / fadd 60 stay on the x87 stack up to the floor + ftol
+    const auto SectorIdx = [](x87d v) {
+        const auto idx = NOTSA_FTOL(int32, std::floor(v * (x87d)0.02f + (x87d)60.0f));
+#ifdef NOTSA_PORTABLE
+        return std::clamp(idx, -1, (int32)MAX_SECTORS_X); // MAC-FTOL1 (see GetSectorX)
+#else
+        return idx;
+#endif
+    };
+    const int32 startSectorX = SectorIdx((x87d)sphereCenter.x - sphereRadius);
+    const int32 startSectorY = SectorIdx((x87d)sphereCenter.y - sphereRadius);
+    const int32 endSectorX = SectorIdx((x87d)sphereCenter.x + sphereRadius);
+    const int32 endSectorY = SectorIdx((x87d)sphereCenter.y + sphereRadius);
 
     AdvanceCurrentScanCode();
 

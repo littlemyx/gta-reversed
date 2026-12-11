@@ -699,13 +699,25 @@ void CTaskSimpleSwim::ProcessControlAI(CPed* ped) {
             m_fRandomMoveBlendRatio = float(CGeneral::GetRandomNumber() % 4) / 2.0f + 1.5f;
         }
 
-        vecPosition *= m_fRandomMoveBlendRatio;
-        m_vecPos = taskPedPos - vecPosition;
+        // exe 0x6896DD..0x689729: the x/y products are stored as floats, the z product stays unrounded on the x87 stack
+        const auto ratio = m_fRandomMoveBlendRatio;
+        const float prodX = vecPosition.x * ratio;
+        const float prodY = vecPosition.y * ratio;
+        m_vecPos.x = taskPedPos.x - prodX;
+        m_vecPos.y = taskPedPos.y - prodY;
+        m_vecPos.z = (float)((x87d)taskPedPos.z - (x87d)vecPosition.z * (x87d)ratio);
     }
 
     bool bPedGroupSet = false;
     CVector vecPosition(m_vecPos - pedPos);
-    auto dist2d = vecPosition.Magnitude2D();
+    // exe 0x6897CC..0x6897E9 (and the later tests): the differences stay unrounded and the sqrt is not rounded to float
+    const auto dist2d = [&]() -> x87d {
+        const x87d dx = (x87d)m_vecPos.x - (x87d)pedPos.x;
+        const x87d dy = (x87d)m_vecPos.y - (x87d)pedPos.y;
+        return std::sqrt(dx * dx + dy * dy);
+    }();
+    // exe 0x689882..0x689896 (leader branch): `operator-` stores the difference as floats first, only the sqrt is unrounded
+    const x87d dist2dRounded = std::sqrt((x87d)vecPosition.x * vecPosition.x + (x87d)vecPosition.y * vecPosition.y);
     if (m_vecPos != 0.0f) {
         ped->m_fAimingRotation = x87::atan2(-vecPosition.x, vecPosition.y);
 
@@ -723,7 +735,7 @@ void CTaskSimpleSwim::ProcessControlAI(CPed* ped) {
                 auto swimTask = m_pPed->GetIntelligence()->GetTaskSwim();
                 if (swimTask &&
                     swimTask->m_nSwimState == SWIM_SPRINTING &&
-                    dist2d > 5.0f // exe 0x68987D..0x6898A2: 2D magnitude of (m_vecPos - pedPos) vs [0x858C80]=5.0
+                    dist2dRounded > 5.0f // exe 0x68987D..0x6898A2: 2D magnitude of (m_vecPos - pedPos) vs [0x858C80]=5.0
                 ) {
                     m_nSwimState = SWIM_SPRINTING;
                 }

@@ -274,7 +274,7 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed* ped, bool a3, float a4) {
 
     // Open/close windows
     const auto veh = ped->m_pVehicle;
-    if (CWeather::Rain <= 0.f) {
+    if (!(CWeather::Rain > 0.f)) { // 0x642B06 fcomp 0 / test ah,0x41 / jne 0x642B48: taken for Rain <= 0 *and NaN*
         if (veh->m_pDriver == ped) {
             veh->SetWindowOpenFlag(10);
         } else if (veh->m_apPassengers[0] == ped) {
@@ -330,7 +330,7 @@ void CTaskSimpleCarDrive::ProcessArmBopping(CPed* ped, bool a3, float a4) {
                 return;
             }
 
-            const auto armRestHeight = armRest.z - vehStruct->m_avDummyPos[DUMMY_SEAT_FRONT].z;
+            const x87d armRestHeight = (x87d)armRest.z - (x87d)vehStruct->m_avDummyPos[DUMMY_SEAT_FRONT].z; // 0x642CBE fsub: stays unrounded on the x87 stack
             if (m_pVehicle->vehicleFlags.bLowVehicle) {
                 return;
             }

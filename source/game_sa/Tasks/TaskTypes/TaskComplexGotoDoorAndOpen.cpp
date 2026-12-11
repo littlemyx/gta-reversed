@@ -121,23 +121,27 @@ CTask* CTaskComplexGotoDoorAndOpen::CreateFirstSubTask(CPed* ped) {
     const auto& fwd    = m_Object->GetForward();
     const auto& pedPos = ped->GetPosition();
 
-    const auto dot = fwd.y * (objPos.y - pedPos.y) + fwd.z * (objPos.z - pedPos.z) + fwd.x * (objPos.x - pedPos.x);
+    // exe 0x66BE2B..0x66BE5D: the differences, products and sum stay unrounded on the x87 stack (ordered `dot > 0` only: fcomp 0 / test ah,0x41 / jne)
+    const x87d dotExt = (x87d)fwd.y * ((x87d)objPos.y - pedPos.y) + (x87d)fwd.z * ((x87d)objPos.z - pedPos.z) + (x87d)fwd.x * ((x87d)objPos.x - pedPos.x);
+    [[maybe_unused]] const float dot = (float)dotExt; // (log only)
 
     // Point next to the door
     const float px = right.x * 0.75f + objPos.x;
     const float py = objPos.y + right.y * 0.75f;
-    const float pz = right.z * 0.75f + objPos.z;
+    // exe 0x66BEA5: z is never stored as a float, the unrounded `right.z * 0.75 + objPos.z` feeds the start/end z
+    const x87d pzExt = (x87d)right.z * 0.75f + (x87d)objPos.z;
+    [[maybe_unused]] const float pz = (float)pzExt; // (log only)
 
-    if (dot > 0.f) {
-        m_Start = CVector{fwd.x * -0.5f + px, py + fwd.y * -0.5f, fwd.z * -0.5f + pz};
-        m_End   = CVector{fwd.x *  2.0f + px, py + fwd.y *  2.0f, fwd.z *  2.0f + pz};
+    if (dotExt > 0.0) {
+        m_Start = CVector{fwd.x * -0.5f + px, py + fwd.y * -0.5f, (float)((x87d)fwd.z * -0.5f + pzExt)};
+        m_End   = CVector{fwd.x *  2.0f + px, py + fwd.y *  2.0f, (float)((x87d)fwd.z *  2.0f + pzExt)};
     } else {
-        m_Start = CVector{px - fwd.x * -0.5f, py - fwd.y * -0.5f, pz - fwd.z * -0.5f};
-        m_End   = CVector{px - fwd.x *  2.0f, py - fwd.y *  2.0f, pz - fwd.z *  2.0f};
+        m_Start = CVector{px - fwd.x * -0.5f, py - fwd.y * -0.5f, (float)(pzExt - (x87d)fwd.z * -0.5f)};
+        m_End   = CVector{px - fwd.x *  2.0f, py - fwd.y *  2.0f, (float)(pzExt - (x87d)fwd.z *  2.0f)};
     }
 
     SH24_DOOR("CreateFirstSubTask", this, ped);
-    SH24_DROW("D CreateFirstSubTask dot=%.9g/%08x p=%.9g,%.9g,%.9g bits=%08x,%08x,%08x dotPositive=%d", (double)dot, notsa::rr::Sh7Bits(dot), (double)px, (double)py, (double)pz, notsa::rr::Sh7Bits(px), notsa::rr::Sh7Bits(py), notsa::rr::Sh7Bits(pz), (int)(dot > 0.f));
+    SH24_DROW("D CreateFirstSubTask dot=%.9g/%08x p=%.9g,%.9g,%.9g bits=%08x,%08x,%08x dotPositive=%d", (double)dot, notsa::rr::Sh7Bits(dot), (double)px, (double)py, (double)pz, notsa::rr::Sh7Bits(px), notsa::rr::Sh7Bits(py), notsa::rr::Sh7Bits(pz), (int)(dotExt > 0.0));
     if (m_Object->physicalFlags.bCollidable) {
         m_nFlags |= 4;
         m_Object->physicalFlags.bCollidable = false;

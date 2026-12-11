@@ -962,14 +962,17 @@ void CTrain::CreateMissionTrain(CVector posn, bool clockwiseDirection, uint32 tr
             setLength = false;
         }
         if (setLength) {
+            // exe 0x6F7731..0x6F777B: `max.y - min.y` stays unrounded on the x87 stack; only the m_fLength copy and the new rail distance are stored as floats
             if (clockwiseDirection) {
-                const auto length = CModelInfo::GetModelInfo(train->m_nModelIndex)->GetColModel()->GetBoundingBox().GetLength();
-                train->m_fLength = -length;
-                railDistance -= length;
+                const auto& bb = CModelInfo::GetModelInfo(train->m_nModelIndex)->GetColModel()->GetBoundingBox();
+                const x87d length = (x87d)bb.m_vecMax.y - (x87d)bb.m_vecMin.y;
+                train->m_fLength = (float)(-length);
+                railDistance = (float)((x87d)railDistance - length);
             } else {
-                const auto length = CModelInfo::GetModelInfo(prev->m_nModelIndex)->GetColModel()->GetBoundingBox().GetLength();
-                train->m_fLength = length;
-                railDistance += length;
+                const auto& bb = CModelInfo::GetModelInfo(prev->m_nModelIndex)->GetColModel()->GetBoundingBox();
+                const x87d length = (x87d)bb.m_vecMax.y - (x87d)bb.m_vecMin.y;
+                train->m_fLength = (float)length;
+                railDistance = (float)(length + (x87d)railDistance);
             }
         }
 

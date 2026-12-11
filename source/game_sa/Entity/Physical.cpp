@@ -1173,8 +1173,9 @@ bool CPhysical::ApplySoftCollision(CEntity* entity, const CColPoint& colPoint, f
         ApplyCollision(entity, colPoint, outDamageIntensity);
     }
 
-    CVector vecDistanceToPointFromThis = colPoint.m_vecPoint - GetPosition();
-    CVector vecSpeed = GetSpeed(vecDistanceToPointFromThis);
+    // NOTE: the exe keeps every intermediate on the x87 stack (extended precision) and rounds only where it stores to a float local / the output
+    const CVector vecDistanceToPointFromThis = colPoint.m_vecPoint - GetPosition();
+    const CVector vecSpeed = GetSpeed(vecDistanceToPointFromThis);
 
     CVector vecMoveDirection = colPoint.m_vecNormal;
 
@@ -1183,25 +1184,35 @@ bool CPhysical::ApplySoftCollision(CEntity* entity, const CColPoint& colPoint, f
     CVehicle* vehicle = this->AsVehicle();
     if (GetIsTypeVehicle() && vehicle->IsSubMonsterTruck())
     {
-        float fForwardsDotProduct = DotProduct(&vecMoveDirection, &GetUp());
-        if (fForwardsDotProduct < -0.9f)
+        // 0x543937..0x543957: (n.y*up.y + n.z*up.z) + n.x*up.x. `fcomp -0.9` sees the unrounded value (returns for ordered < -0.9 only, NaN goes on), the rest the float spill
+        const auto& up = GetUp();
+        const x87d fForwardsDotExt = ((x87d)vecMoveDirection.y * up.y + (x87d)vecMoveDirection.z * up.z) + (x87d)vecMoveDirection.x * up.x;
+        if (fForwardsDotExt < (x87d)-0.9f)
         {
             return false;
         }
 
-        if (fForwardsDotProduct < 0.0f)
+        const float fForwardsDotProduct = (float)fForwardsDotExt;
+        if (fForwardsDotProduct < 0.0f) // 0x543972 `test ah,5 / jp`: acts only for ordered < 0
         {
-            vecMoveDirection -= fForwardsDotProduct * GetUp();
+            // 0x543980..0x5439B6: the x and y products stay unrounded, the z product is spilled to float
+            const x87d fProdX = (x87d)fForwardsDotProduct * up.x;
+            const x87d fProdY = (x87d)fForwardsDotProduct * up.y;
+            const float fProdZ = (float)((x87d)fForwardsDotProduct * up.z);
+            vecMoveDirection.x = (float)((x87d)vecMoveDirection.x - fProdX);
+            vecMoveDirection.y = (float)((x87d)vecMoveDirection.y - fProdY);
+            vecMoveDirection.z = vecMoveDirection.z - fProdZ;
             vecMoveDirection.Normalise();
         }
-        else if (fForwardsDotProduct > 0.5f)
+        else if (fForwardsDotProduct > 0.5f) // 0x5439C1 `test ah,0x41 / jne`: NaN and <= 0.5 keep the default
         {
             fSoftColSpeedMult = SOFTCOL_SPEED_MULT2;
         }
     }
 
-    float fSpeedDotProduct = DotProduct(&vecSpeed, &vecMoveDirection);
-    CVector vecCentreOfMassMultiplied = GetMatrix().TransformVector(m_vecCentreOfMass);
+    // 0x5439D8: (s.y*n.y + s.z*n.z) + s.x*n.x, spilled to float
+    const float fSpeedDotProduct = (float)(((x87d)vecSpeed.y * vecMoveDirection.y + (x87d)vecSpeed.z * vecMoveDirection.z) + (x87d)vecSpeed.x * vecMoveDirection.x);
+    CVector vecCentreOfMassMultiplied = PhysicalTransformVectorOriginal(GetMatrix(), m_vecCentreOfMass); // 0x59C790
 
     if (physicalFlags.bInfiniteMass)
     {
@@ -1210,40 +1221,52 @@ bool CPhysical::ApplySoftCollision(CEntity* entity, const CColPoint& colPoint, f
 
     CVector vecDifference = vecDistanceToPointFromThis - vecCentreOfMassMultiplied;
     CVector vecSpeedCrossProduct = PhysicalCrossProductOriginal(vecDifference, vecMoveDirection); // 0x59C730
-    // 0x543A85..0x543AA1: squared magnitude of the CROSS product (r x n), not of the normal
-    float fSquaredMagnitude = vecSpeedCrossProduct.SquaredMagnitude();
-    float fCollisionMass = 1.0f / (fSquaredMagnitude / m_fTurnMass + 1.0f / m_fMass);
+    // 0x543A85..0x543AA1: squared magnitude of the CROSS product (r x n), not of the normal: (x*x + y*y) + z*z, unrounded
+    const x87d fSquaredMagnitude = ((x87d)vecSpeedCrossProduct.x * vecSpeedCrossProduct.x + (x87d)vecSpeedCrossProduct.y * vecSpeedCrossProduct.y) + (x87d)vecSpeedCrossProduct.z * vecSpeedCrossProduct.z;
+    // 0x543AA1..0x543ABB: 1 / (sq / turnMass + 1 / mass) unrounded, spilled to float
+    const float fCollisionMass = (float)((x87d)1.0 / (fSquaredMagnitude / (x87d)m_fTurnMass + (x87d)1.0 / (x87d)m_fMass));
+
+    const float fDepthMin   = SOFTCOL_DEPTH_MIN;
+    const float fDepthMult  = SOFTCOL_DEPTH_MULT;
+    const float fCarlineMul = SOFTCOL_CARLINE_SPEED_MULT;
+    const float fTimeStep   = CTimer::GetTimeStep();
 
     if (!GetIsTypeVehicle() || vehicle->m_nVehicleSubType // todo: m_nVehicleSubType
         || colPoint.m_nPieceTypeA < 13u || colPoint.m_nPieceTypeA > 16u)
     {
-        float fDepth = SOFTCOL_DEPTH_MIN;
-        if (SOFTCOL_DEPTH_MIN >= colPoint.m_fDepth)
-        {
-            fDepth = colPoint.m_fDepth;
-        }
+        // 0x543C18: `fld MIN / fcomp depth / test ah,5 / jp`: MIN is used only for MIN < depth (ordered), a NaN depth is used as is
+        const float fDepth = fDepthMin < colPoint.m_fDepth ? fDepthMin : colPoint.m_fDepth;
 
-        outDamageIntensity = fDepth * CTimer::GetTimeStep() * SOFTCOL_DEPTH_MULT * fCollisionMass * 0.008f;
-        if (fSpeedDotProduct >= 0.0f)
+        const x87d fDamageExt = ((((x87d)fDepth * fTimeStep) * fDepthMult) * fCollisionMass) * 0.008f;
+        outDamageIntensity = (float)fDamageExt;
+        if (!(fSpeedDotProduct < 0.0f)) // 0x543C4F `test ah,5 / jp`: >= 0 and NaN
         {
             outDamageIntensity = 0.0f;
             return false;
         }
-        outDamageIntensity -= fCollisionMass * fSpeedDotProduct * fSoftColSpeedMult;
+        outDamageIntensity = (float)(fDamageExt - ((x87d)fCollisionMass * fSpeedDotProduct) * fSoftColSpeedMult);
     }
     else
     {
-        outDamageIntensity = colPoint.m_fDepth * CTimer::GetTimeStep() * SOFTCOL_DEPTH_MULT * fCollisionMass * 0.008f;
+        const x87d fDamageExt = ((((x87d)colPoint.m_fDepth * fTimeStep) * fDepthMult) * fCollisionMass) * 0.008f;
+        outDamageIntensity = (float)fDamageExt;
         if (fSpeedDotProduct < 0.0f)
         {
-            outDamageIntensity -= SOFTCOL_CARLINE_SPEED_MULT * fCollisionMass * fSpeedDotProduct;
+            outDamageIntensity = (float)(fDamageExt - ((x87d)fCarlineMul * fCollisionMass) * fSpeedDotProduct);
         }
 
-        float fRightDotProduct = DotProduct(&vecMoveDirection, &GetRight());
-        vecMoveDirection -= 0.9f * fRightDotProduct * GetRight();
+        // 0x543B2F..0x543B83: (n.y*r.y + n.z*r.z) + n.x*r.x times 0.9 stays unrounded, the y and z products are spilled to float
+        const auto& right = GetRight();
+        const x87d fRightDotExt = (((x87d)vecMoveDirection.y * right.y + (x87d)vecMoveDirection.z * right.z) + (x87d)vecMoveDirection.x * right.x) * 0.9f;
+        const x87d fRightProdX = fRightDotExt * right.x;
+        const float fRightProdY = (float)(fRightDotExt * right.y);
+        const float fRightProdZ = (float)(fRightDotExt * right.z);
+        vecMoveDirection.x = (float)((x87d)vecMoveDirection.x - fRightProdX);
+        vecMoveDirection.y = vecMoveDirection.y - fRightProdY;
+        vecMoveDirection.z = vecMoveDirection.z - fRightProdZ;
     }
 
-    if (outDamageIntensity == 0.0f)
+    if (outDamageIntensity == 0.0f) // 0x543B94 `test ah,0x44 / jnp`: only an ordered == 0 returns, NaN goes on
     {
         return false;
     }

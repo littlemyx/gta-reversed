@@ -994,11 +994,15 @@ void CBoat::ProcessControlInputs(uint8 padNum) {
     m_PadNum = std::min<uint8>(padNum, 3);
     CPad* pad = CPad::GetPad(padNum);
 
-    float newBrake = lerp(m_BrakePedal, pad->GetBrake() * ExeRecip(255.0f), 0.1f);
-    m_BrakePedal = std::clamp(newBrake, 0.0f, 1.0f);
+    // 0x6F0A38..0x6F0AE7: brake * (1/255), the lerp towards it and the clamp stay on the x87 stack (only `fst [+0x4A0]` rounds, the stored value is
+    // the clamped one); the clamp is `x > 0 ? (x >= 1 ? 1 : x) : 0` (0x6F0A66 test ah,0x41 / jne, 0x6F0A73 test ah,5 / jp: a NaN gives 0), and the gas pedal
+    // = unrounded clamped brake * -0.3 (0x6F0AE1 fmul [0x858EE4])
+    const x87d newBrake = ((x87d)pad->GetBrake() * (x87d)ExeRecip(255.0f) - (x87d)m_BrakePedal) * (x87d)0.1f + (x87d)m_BrakePedal;
+    const x87d brake = newBrake > (x87d)0.0f ? (newBrake >= (x87d)1.0f ? (x87d)1.0f : newBrake) : (x87d)0.0f;
+    m_BrakePedal = (float)brake;
 
-    if (m_BrakePedal >= 0.05f) {
-        m_GasPedal = m_BrakePedal * -0.3f;
+    if (!(brake < (x87d)0.05f)) {
+        m_GasPedal = (float)(brake * (x87d)-0.3f);
     } else {
         m_BrakePedal = 0.0f;
         m_GasPedal = pad->GetAccelerate() * ExeRecip(255.0f);
@@ -1014,7 +1018,7 @@ void CBoat::ProcessControlInputs(uint8 padNum) {
         // wheel is still turned, the last input was the mouse and the pad is idle; an idle pad after the mouse leaves the angle untouched.
         if (CPad::NewMouseControllerState.m_AmountMoved.x != 0.0f) {
             mode = SteerMode::MOUSE;
-        } else if (m_fRawSteerAngle != 0.0f && lastIsMouse && steerInput == 0) {
+        } else if (std::fabs(m_fRawSteerAngle) > 0.0f && lastIsMouse && steerInput == 0) { // 0x6F0B27 fabs / fcomp 0 / test ah,0x41 / jne: NaN does not count as nonzero
             mode = SteerMode::MOUSE;
         } else if (steerInput == 0 && lastIsMouse) {
             mode = SteerMode::KEEP;
@@ -1022,11 +1026,11 @@ void CBoat::ProcessControlInputs(uint8 padNum) {
     }
 
     if (mode == SteerMode::KEYBOARD) {
-        m_fRawSteerAngle += (-steerInput / 128.0f - m_fRawSteerAngle) * BOAT_STEER_SMOOTH_RATE * CTimer::GetTimeStep();
+        m_fRawSteerAngle = (float)((((x87d)(-steerInput) * (x87d)0.0078125f - (x87d)m_fRawSteerAngle) * (x87d)BOAT_STEER_SMOOTH_RATE) * (x87d)CTimer::GetTimeStep() + (x87d)m_fRawSteerAngle); // 0x6F0C4A..0x6F0C6A: one fstp
         CVehicle::m_nLastControlInput = eControllerType::KEYBOARD;
     } else if (mode == SteerMode::MOUSE) {
         if (!pad->NewState.m_bVehicleMouseLook) {
-            m_fRawSteerAngle += CPad::NewMouseControllerState.m_AmountMoved.x * BOAT_MOUSE_STEER_SCALE;
+            m_fRawSteerAngle = (float)((x87d)CPad::NewMouseControllerState.m_AmountMoved.x * (x87d)BOAT_MOUSE_STEER_SCALE + (x87d)m_fRawSteerAngle); // 0x6F0BBE..0x6F0BD3: one fstp
         }
         CVehicle::m_nLastControlInput = eControllerType::MOUSE;
 
@@ -1038,8 +1042,10 @@ void CBoat::ProcessControlInputs(uint8 padNum) {
 
     // limitation and final conversion to the steering angle
     m_fRawSteerAngle = std::clamp(m_fRawSteerAngle, -1.0f, 1.0f);
-    const float signedSquare = std::copysign(m_fRawSteerAngle * m_fRawSteerAngle, m_fRawSteerAngle);
-    m_fSteerAngle = m_pHandlingData->m_fSteeringLock * DEG_TO_RAD * signedSquare;
+    // 0x6F0CBB..0x6F0CEC: the square is negated when `fcom 0; test ah,1; jne` (value < 0 or NaN), stays unrounded and is multiplied last: (lock * rad) * signedSquare, one fstp
+    const x87d square = (x87d)m_fRawSteerAngle * (x87d)m_fRawSteerAngle;
+    const x87d signedSquare = !(m_fRawSteerAngle >= 0.0f) ? -square : square;
+    m_fSteerAngle = (float)((x87d)m_pHandlingData->m_fSteeringLock * (x87d)DEG_TO_RAD * signedSquare);
 }
 
 // 0x6F01D0

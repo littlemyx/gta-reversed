@@ -5035,21 +5035,37 @@ void CAutomobile::dmgDrawCarCollidingParticles(const CVector& position, float fo
     }
 
 
-    CVector fxPos{ lerp(GetPosition(), position, 0.7f) }; // Actually const, just that fx functions dont take consts :D
+    // 0x6A6EE6..0x6A6F3C: x/y: the unrounded difference is scaled and stored as float, then added (rounded again);
+    // z: the difference is rounded to float first, then scaled and added unrounded (not lerp()'s float chain)
+    const auto& myPos = GetPosition();
+    const auto  LerpXY = [](float to, float from) {
+        const auto scaled = (float)(((x87d)to - (x87d)from) * (x87d)0.7f);
+        return (float)((x87d)scaled + (x87d)from);
+    };
+    const auto diffZ = (float)((x87d)position.z - (x87d)myPos.z);
+    CVector fxPos{ LerpXY(position.x, myPos.x), LerpXY(position.y, myPos.y), (float)((x87d)diffZ * (x87d)0.7f + (x87d)myPos.z) }; // Actually const, just that fx functions dont take consts :D
 
     // Add smoke
     {
         // The higher our speedsq the more particles we create
-        const auto numSmokes = std::max(1u, NOTSA_FTOL(uint32, (m_vecMoveSpeed * CTimer::GetTimeStep()).Magnitude() * 4.f));
+        // 0x6A6F40..0x6A6F79: timestep * speed per axis stays unrounded, sum order (z^2 + y^2) + x^2, sqrt and * 4.0 unrounded
+        const x87d tx = (x87d)CTimer::GetTimeStep() * (x87d)m_vecMoveSpeed.x;
+        const x87d ty = (x87d)CTimer::GetTimeStep() * (x87d)m_vecMoveSpeed.y;
+        const x87d tz = (x87d)CTimer::GetTimeStep() * (x87d)m_vecMoveSpeed.z;
+        const auto numSmokes = std::max(1u, NOTSA_FTOL(uint32, std::sqrt((tz * tz + ty * ty) + tx * tx) * (x87d)4.0f));
         for (auto i = 0u; i < numSmokes; i++) {
             g_fx.m_SmokeHuge->AddParticle(fxPos, {}, 0.f, FxPrtMult_c{ 0.4f, 0.4f, 0.4f, 0.6f, 0.4f, 1.f, 0.1f } /* 0x6A6E93: life 0.1 */);
         }
     }
 
     // Add debris
-    if (m_vecMoveSpeed.SquaredMagnitude() > sq(0.25f)) { // 0x6A6FD9: skipped when |v|^2 <= 0.0625 (the port had it inverted)
+    // 0x6A6FC0..0x6A6FEA: (x^2 + y^2) + z^2 unrounded, fcomp 0.0625 / test ah,0x41 / jne: skipped when <= 0.0625 or NaN
+    if (((x87d)m_vecMoveSpeed.x * m_vecMoveSpeed.x + (x87d)m_vecMoveSpeed.y * m_vecMoveSpeed.y) + (x87d)m_vecMoveSpeed.z * m_vecMoveSpeed.z > (x87d)0.0625f) {
         auto color = CVehicleModelInfo::ms_vehicleColourTable[m_nPrimaryColor];
-        color.ScaleRGB(m_fContactSurfaceBrightness); // 0x6A700D: only R, G, B are scaled, the alpha stays
+        // 0x6A7009..0x6A7050: fild channel / fmul brightness (extended product, no float rounding) / ftol; only R, G, B are scaled, the alpha stays
+        color.r = NOTSA_FTOL(uint8, (x87d)color.r * m_fContactSurfaceBrightness);
+        color.g = NOTSA_FTOL(uint8, (x87d)color.g * m_fContactSurfaceBrightness);
+        color.b = NOTSA_FTOL(uint8, (x87d)color.b * m_fContactSurfaceBrightness);
         auto rwcolor = color.ToRwRGBA();
         g_fx.AddDebris(fxPos, rwcolor, 0.06f, NOTSA_FTOL(int32, force) / 100 + 1);
     }

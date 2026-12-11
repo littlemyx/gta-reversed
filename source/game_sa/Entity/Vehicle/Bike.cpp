@@ -990,10 +990,15 @@ bool CBike::BurstTyre(uint8 tyreComponentId, bool bPhysicalEffect) {
         }
         if (bPhysicalEffect) {
             constexpr auto force = 0.02f;
-            const auto     moveForce = CGeneral::GetRandomNumberInRange(-force, force) * m_fMass;
-            ApplyMoveForce(GetRight() * moveForce);
-            const auto     turnForce = CGeneral::GetRandomNumberInRange(-force, force) * m_fTurnMass;
-            ApplyTurnForce(GetRight() * turnForce, GetForward());
+            // exe 0x6BEBEB..0x6BEC05 / 0x6BEC43..0x6BEC67: `rand * mass` is stored as a float copy that x and y use, but z multiplies the unrounded x87 value
+            const auto  GetForceVector = [&](float mass) {
+                const x87d scalar  = (x87d)CGeneral::GetRandomNumberInRange(-force, force) * (x87d)mass;
+                const auto scalarF = (float)scalar;
+                const auto& right  = GetRight();
+                return CVector{ right.x * scalarF, right.y * scalarF, (float)(scalar * (x87d)right.z) };
+            };
+            ApplyMoveForce(GetForceVector(m_fMass));
+            ApplyTurnForce(GetForceVector(m_fTurnMass), GetForward());
         }
         burst = true;
     }
@@ -1015,7 +1020,8 @@ bool CBike::BurstTyre(uint8 tyreComponentId, bool bPhysicalEffect) {
         return burst;
     }
 
-    const auto speed = std::sqrt(m_vecMoveSpeed.x * m_vecMoveSpeed.x + m_vecMoveSpeed.y * m_vecMoveSpeed.y + m_vecMoveSpeed.z * m_vecMoveSpeed.z);
+    // 0x6BED1A..0x6BED3C: the sum of squares and its sqrt stay unrounded on the x87 stack
+    const x87d speed = std::sqrt((x87d)m_vecMoveSpeed.x * m_vecMoveSpeed.x + (x87d)m_vecMoveSpeed.y * m_vecMoveSpeed.y + (x87d)m_vecMoveSpeed.z * m_vecMoveSpeed.z);
     if (!(speed > 0.3f) || (GetStatus() == STATUS_PLAYER && !(speed > 0.55f))) {
         return burst;
     }

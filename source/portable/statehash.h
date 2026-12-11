@@ -781,7 +781,15 @@ void BootLog121RwMat(const void* rwMatrix, char* buf, size_t n);
 void BootLog121ObjList(const char* list, const CEntity* e);
 void BootLog121ObjFrameEnd();
 void BootSidecar121(uint32_t seed);
-struct Ld99Scope {
+//! BOOTLOG146 CStreaming::AddModelsToRequestList camera source + per-sector / per-entity scan (log only, off by default, pure reads). NOTSA_BOOTLOG_ARC146=<file>, _REC=lo-hi[,..] (default 11798-11802), _MODEL=id,.. (default 692).
+//!   arc146.cam = TheCamera.GetPosition() / m_vecGameCamPos / m_mCameraMatrix pos (hex+%.9g) at a named point (CStreaming::Update, CCamera::Process entry/exit); arc146.am = AddModelsToRequestList inputs; arc146.sector = cell scanned (skip/inner/outer);
+//!   arc146.ent = entity of a watched model with every test input; arc146.decision = reject reason or REQUESTED.
+void BootLog146Cam(const char* where, float extra, int a, int b, int c, int d);
+void BootLog146AM(const CVector& point, int streamingFlags, float fRadius, int noCheckRadius, int inner, int outer, int psx, int psy, int sx0, int sy0, int sx1, int sy1, float minx, float miny, float maxx, float maxy);
+void BootLog146Sector(int sx, int sy, int distSq, int mode);
+void BootLog146End();
+void BootLog146Ent(const CEntity* e, int mode, float posX, float posY, float minX, float minY, float maxX, float maxY, float radius);
+void BootLog146Rej(int r, const void* entity);struct Ld99Scope {
     explicit Ld99Scope(const char* fn);
     ~Ld99Scope();
     Ld99Scope(const Ld99Scope&) = delete;

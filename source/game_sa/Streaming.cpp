@@ -236,6 +236,9 @@ void CStreaming::AddModelsToRequestList(const CVector& point, int32 streamingFla
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10AM(point.x, point.y, fRadius, min.x, min.y, max.x, max.y, radiusInnerSq, radiusOuterSq, pointSectorX, pointSectorY, startSectorX, startSectorY, endSectorX, endSectorY, true);
 #endif
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog146AM(point, streamingFlags, fRadius, noCheckRadius, radiusInnerSq, radiusOuterSq, pointSectorX, pointSectorY, startSectorX, startSectorY, endSectorX, endSectorY, min.x, min.y, max.x, max.y);
+#endif
     CWorld::AdvanceCurrentScanCode();
 
     for (int32 sectorY = startSectorY; sectorY <= endSectorY; ++sectorY) {
@@ -248,6 +251,7 @@ void CStreaming::AddModelsToRequestList(const CVector& point, int32 streamingFla
             const int32 pointSectorDistSq = distanceX * distanceX + distanceY * distanceY;
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog10Sector(sectorX, sectorY);
+            notsa::rr::BootLog146Sector(sectorX, sectorY, pointSectorDistSq, pointSectorDistSq <= radiusInnerSq ? 1 : pointSectorDistSq <= radiusOuterSq ? 2 : 0);
 #endif
 
             if (pointSectorDistSq <= radiusInnerSq) {
@@ -283,6 +287,7 @@ void CStreaming::AddModelsToRequestList(const CVector& point, int32 streamingFla
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10AM(0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, false);
+    notsa::rr::BootLog146End();
 #endif
 }
 
@@ -2735,6 +2740,9 @@ void CStreaming::MakeSpaceFor(size_t memoryToCleanInBytes) {
 template<typename PtrListType>
 void CStreaming::ProcessEntitiesInSectorList(PtrListType& list, float posX, float posY, float minX, float minY, float maxX, float maxY, float radius, int32 streamingflags) {
     for (auto* const entity : list) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog146Ent(entity, 1, posX, posY, minX, minY, maxX, maxY, radius);
+#endif
         if (entity->IsScanCodeCurrent()) {
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog10Rej(0, entity);
@@ -2820,6 +2828,9 @@ void CStreaming::ProcessEntitiesInSectorList(PtrListType& list, float posX, floa
 template<typename PtrListType>
 void CStreaming::ProcessEntitiesInSectorList(PtrListType& list, int32 streamingFlags) {
     for (auto* const entity : list) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog146Ent(entity, 0, 0, 0, 0, 0, 0, 0, 0);
+#endif
         if (entity->IsScanCodeCurrent()) {
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog10Rej(0, entity);
@@ -4042,6 +4053,9 @@ void CStreaming::Update() {
 
     const auto& camPos = TheCamera.GetPosition();
     const float fCamDistanceToGroundZ = camPos.z - TheCamera.CalculateGroundHeight(eGroundHeightType::ENTITY_BB_BOTTOM);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog146Cam("CStreaming::Update", fCamDistanceToGroundZ, (int)ms_disableStreaming, (int)CRenderer::m_loadingPriority, (int)CGame::CanSeeOutSideFromCurrArea(), (int)CRenderer::ms_bRenderOutsideTunnels);
+#endif
     if (!ms_disableStreaming && !CRenderer::m_loadingPriority) {
         if (!(fCamDistanceToGroundZ < 50.0f) /* exe: jp, also taken on NaN */) {
             if (CGame::CanSeeOutSideFromCurrArea()) {

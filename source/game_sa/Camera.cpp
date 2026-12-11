@@ -2554,6 +2554,8 @@ void CCamera::Process() {
     ZoneScoped;
 #ifdef NOTSA_STATEHASH
     struct Ct86End { const CCamera* c; ~Ct86End() { char b86[160]; Ct86Row(*c, "E", Ct86Vec(b86, "matPos", c->GetPosition())); } } ct86End{ this }; // BOOTLOG86 (log only, pure reads)
+    notsa::rr::BootLog146Cam("CCamera::Process.entry", 0.f, 0, 0, 0, 0);
+    struct Arc146End { ~Arc146End() { notsa::rr::BootLog146Cam("CCamera::Process.exit", 0.f, 0, 0, 0, 0); } } arc146End; // BOOTLOG146 (log only, pure reads)
 #endif
 
     constexpr float PI     = std::numbers::pi_v<float>; // 0x858CB8
@@ -2957,6 +2959,9 @@ void CCamera::Process() {
     CalculateDerivedValues(false, true);
     CopyCameraMatrixToRWCam(false);
     m_vecGameCamPos = m_mCameraMatrix.GetPosition();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog146Cam("CCamera::Process.gameCamPosWritten", 0.f, 0, 0, 0, 0);
+#endif
     UpdateSoundDistances();
 
     if (CCutsceneMgr::ms_running && !CCutsceneMgr::ms_useLodMultiplier) {

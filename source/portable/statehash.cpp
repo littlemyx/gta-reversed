@@ -1631,6 +1631,7 @@ static void L10Scan(const CEntity* e, int r, FILE* h) { // X row for a "lod*" en
     L10Pre(h, "X"); std::fprintf(h, "list=%d reject=%s dist2d=%.9g drawDist=%.9g lodMult=%.9g radius=%.9g state=%d %s\n", g_l10.kind, R[r], d, mi ? (double)mi->m_fDrawDistance : -1.0, (double)TheCamera.m_fLODDistMultiplier, (double)g_l10.radius, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState, eb);
 }
 void BootLog10Rej(int r, const void* entity) { // r 0..7 = reject reason, 8 = requested (E row)
+    BootLog146Rej(r, entity); // BOOTLOG146 (log only)
     if (r == 8 && Sq11File()) { g_l10.ent = static_cast<const CEntity*>(entity); g_l10.site = g_sq11Site; } // BOOTLOG11: entity context for the REQ rows, also outside LoadScene
     FILE* h = L10File(); if (!h || !g_l10.active || !g_l10.detail) return;
     const auto* e = static_cast<const CEntity*>(entity); auto& c = g_l10.c[g_l10.kind];
@@ -5591,6 +5592,77 @@ void BootLog99Pop(const char* tag, const void* entity) {
 Ld99Scope::~Ld99Scope() {
     if (!m_on) return;
     char tag[64]; std::snprintf(tag, sizeof tag, "%s.out", m_fn); BootLog99Ld(tag);
+}
+
+// BOOTLOG146 (log only, off by default, pure reads). See statehash.h.
+static FILE* Arc146File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ARC146", f, init); }
+static bool Arc146Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_ARC146") != nullptr;
+    if (!any || !Arc146File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_ARC146_REC", "11798-11802");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Arc146Model(int m) {
+    static std::vector<int> ids;
+    static bool init = false;
+    if (!init) {
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_ARC146_MODEL"); if (!e || !*e) e = "692";
+        for (const char* p = e; *p;) { int v = 0; if (std::sscanf(p, "%d", &v) == 1) ids.push_back(v); while (*p && *p != ',') p++; if (*p) p++; }
+    }
+    for (int v : ids) if (v == m) return true;
+    return false;
+}
+static int s_arc146Seq = 0; static bool s_arc146Active = false; static int s_arc146Mode = 0; // mode: 0 = no radius, 1 = radius
+static float s_arc146P[8]; // posX posY minX minY maxX maxY radius (+pad)
+static void Arc146Head(FILE* h, const char* tag) { std::fprintf(h, "arc146.%s seq=%d rec=%d fc=%u rand=%llu", tag, s_arc146Seq++, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount()); }
+void BootLog146Cam(const char* where, float extra, int a, int b, int c, int d) {
+    if (!Arc146Win()) return;
+    FILE* h = Arc146File(); Arc146Head(h, "cam"); std::fprintf(h, " where=%s", where);
+    Boot30V(h, "GetPosition", TheCamera.GetPosition()); Boot30V(h, "GameCamPos", TheCamera.m_vecGameCamPos);
+    Boot30V(h, "camMatPos", TheCamera.m_mCameraMatrix.GetPosition());
+    Boot30F(h, "lodMult", TheCamera.m_fLODDistMultiplier); Boot30F(h, "extra", extra);
+    std::fprintf(h, " matrixPtr=%p mCameraMatrix=%p args=%d,%d,%d,%d\n", (const void*)TheCamera.m_matrix, (const void*)&TheCamera.m_mCameraMatrix, a, b, c, d); std::fflush(h);
+}
+void BootLog146AM(const CVector& point, int streamingFlags, float fRadius, int noCheckRadius, int inner, int outer, int psx, int psy, int sx0, int sy0, int sx1, int sy1, float minx, float miny, float maxx, float maxy) {
+    s_arc146Active = false; if (!Arc146Win()) return;
+    s_arc146Active = true;
+    FILE* h = Arc146File(); Arc146Head(h, "am"); Boot30V(h, "point", point);
+    std::fprintf(h, " flags=%d", streamingFlags); Boot30F(h, "radius", fRadius); Boot30F(h, "minx", minx); Boot30F(h, "miny", miny); Boot30F(h, "maxx", maxx); Boot30F(h, "maxy", maxy);
+    std::fprintf(h, " noCheckRadius=%d innerSq=%d outerSq=%d pointSector=%d,%d sectors=x%d..%d,y%d..%d loadingScene=%d canSeeOutside=%d scanCode=%u", noCheckRadius, inner, outer, psx, psy, sx0, sx1, sy0, sy1, (int)CStreaming::ms_bLoadingScene, (int)CGame::CanSeeOutSideFromCurrArea(), (unsigned)CWorld::GetCurrentScanCode());
+    Boot30F(h, "lodMult", TheCamera.m_fLODDistMultiplier); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog146Sector(int sx, int sy, int distSq, int mode) { // mode 0 = out of range (skipped), 1 = inner (no per-entity check), 2 = outer (rect + dist checks)
+    if (!s_arc146Active || !Arc146Win()) return;
+    FILE* h = Arc146File(); Arc146Head(h, "sector"); std::fprintf(h, " cell=%d,%d distSq=%d mode=%s\n", sx, sy, distSq, mode == 0 ? "skip" : mode == 1 ? "inner" : "outer");
+}
+void BootLog146End() { s_arc146Active = false; }
+void BootLog146Ent(const CEntity* e, int mode, float posX, float posY, float minX, float minY, float maxX, float maxY, float radius) {
+    if (!s_arc146Active || !Arc146Win() || !Arc146Model((int)e->m_nModelIndex)) return;
+    s_arc146Mode = mode;
+    FILE* h = Arc146File(); Arc146Head(h, "ent");
+    auto* mi = CModelInfo::GetModelInfo(e->m_nModelIndex); const CVector& p = e->GetPosition();
+    std::fprintf(h, " model=%d type=%d ptr=%llx mode=%s", (int)e->m_nModelIndex, (int)e->GetType(), (unsigned long long)(uintptr_t)e, mode ? "radius" : "noRadius");
+    Boot30V(h, "pos", p);
+    std::fprintf(h, " scanCurrent=%d loaded=%d dontDelete=%d inArea=%d dontStream=%d visible=%d state=%d", (int)e->IsScanCodeCurrent(), (int)CStreaming::GetInfo(e->m_nModelIndex).IsLoaded(), (int)e->m_bStreamingDontDelete, (int)e->IsInCurrentArea(), (int)e->m_bDontStream, (int)e->m_bIsVisible, (int)CStreaming::GetInfo(e->m_nModelIndex).m_LoadState);
+    if (mi) {
+        Boot30F(h, "drawDist", mi->m_fDrawDistance);
+        if (auto* ti = mi->GetTimeInfo()) std::fprintf(h, " timeOn=%d timeOff=%d", (int)ti->GetTimeOn(), (int)ti->GetTimeOff()); else std::fprintf(h, " noTimeInfo");
+        if (mode) {
+            const float ddr = TheCamera.m_fLODDistMultiplier * mi->m_fDrawDistance, ddSq = ddr * ddr, rSq = radius * radius, limSq = rSq < ddSq ? rSq : ddSq;
+            const float dsq = (posY - p.y) * (posY - p.y) + (posX - p.x) * (posX - p.x);
+            const bool inRect = p.x > minX && p.x < maxX && p.y > minY && p.y < maxY;
+            Boot30F(h, "lodMult", TheCamera.m_fLODDistMultiplier); Boot30F(h, "drawR", ddr); Boot30F(h, "drawRSq", ddSq); Boot30F(h, "radiusSq", rSq); Boot30F(h, "limitSq", limSq); Boot30F(h, "distSq", dsq);
+            Boot30F(h, "dist", std::sqrt(dsq)); Boot30F(h, "posX", posX); Boot30F(h, "posY", posY); Boot30F(h, "radius", radius);
+            std::fprintf(h, " inRect=%d distOk=%d", (int)inRect, (int)(dsq < limSq));
+        }
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog146Rej(int r, const void* entity) { // called from BootLog10Rej: 0..7 reject reasons, 8 = requested
+    if (!s_arc146Active || !Arc146Win()) return;
+    const auto* e = static_cast<const CEntity*>(entity); if (!e || !Arc146Model((int)e->m_nModelIndex)) return;
+    static const char* R[9] = { "scanCodeCurrent", "loaded", "dontDelete", "notInArea", "dontStreamOrInvisible", "time", "rect", "dist", "REQUESTED" };
+    FILE* h = Arc146File(); Arc146Head(h, "decision"); std::fprintf(h, " model=%d ptr=%llx decision=%s\n", (int)e->m_nModelIndex, (unsigned long long)(uintptr_t)e, r >= 0 && r <= 8 ? R[r] : "?"); std::fflush(h);
 }
 } // namespace notsa::rr
 #endif // NOTSA_STATEHASH

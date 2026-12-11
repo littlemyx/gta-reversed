@@ -5155,11 +5155,65 @@ static void BootLogRefsFrame() {
     int n = 0; for (auto* r = CReferences::pEmptyList; r && n <= MAX_NUM_REFERENCES; r = r->m_pNext) n++;
     std::fprintf(h, "%d %d\n", LoadLogRecFrame(), MAX_NUM_REFERENCES - n); std::fflush(h);
 }
-void BootLogRefsFail(const CEntity* e) {
+// REFSITES (log only): NOTSA_BOOTLOG_REFSITES=<file> (+ NOTSA_BOOTLOG_REFSITES_REC="500,3000,12000,35000"): at the end of those recorded frames walk every LIVE CReferences node (not on the free list); owner = the pool (ped/veh/obj/dummy/bldg) slot containing the node's m_ppEntity field address (+offset, "(free)" if the slot is empty), else "other" (raw address); referenced type = pool classification of *m_ppEntity ("null" if null). Pure reads.
+static FILE* RefSitesFile() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_REFSITES", f, init); }
+static void BootLogRefSitesFrame() {
+    FILE* h = RefSitesFile(); if (!h || !g_recording) return;
+    static std::set<int> recs; static bool rinit = false;
+    if (!rinit) { rinit = true; const char* p = std::getenv("NOTSA_BOOTLOG_REFSITES_REC"); std::string s = (p && p[0]) ? p : "500,3000,12000,35000"; size_t i = 0; while (i < s.size()) { size_t j = s.find(',', i); if (j == std::string::npos) j = s.size(); if (j > i) recs.insert(std::atoi(s.substr(i, j - i).c_str())); i = j + 1; } }
+    const int fr = LoadLogRecFrame(); if (!recs.count(fr)) return;
+    std::set<const CReference*> freeSet; { int n = 0; for (auto* r = CReferences::pEmptyList; r && n <= MAX_NUM_REFERENCES; r = r->m_pNext, n++) freeSet.insert(r); }
+    struct Cls { const char* type = "other"; int slot = -1; uintptr_t off = 0; bool live = false; bool inPool = false; };
+    const auto classify = [](uintptr_t a) {
+        Cls c;
+        const auto tryPool = [&](auto* pool, const char* name) {
+            if (c.inPool || !pool) return;
+            using T = std::remove_pointer_t<decltype(pool->GetAt(0))>;
+            if (!pool->IsPtrFromPool((const T*)a)) return;
+            const uintptr_t sz = pool->GetObjectSize();
+            const int slot = (int)pool->GetIndex((const T*)a);
+            uintptr_t base = 0;
+            for (int j = 0; j < (int)pool->GetSize(); j++) if (auto* o = pool->GetAt(j)) { base = (uintptr_t)o - (uintptr_t)j * sz; break; }
+            c.inPool = true; c.type = name; c.slot = slot; c.off = base ? a - (base + (uintptr_t)slot * sz) : 0;
+            if (pool->GetAt(slot)) c.live = true;
+        };
+        tryPool(GetPedPool(), "ped"); tryPool(GetVehiclePool(), "veh"); tryPool(GetObjectPool(), "obj"); tryPool(GetDummyPool(), "dummy"); tryPool(GetBuildingPool(), "bldg");
+        return c;
+    };
+    std::map<std::string, int> agg; std::map<uintptr_t, int> others; int total = 0;
+    for (int i = 0; i < MAX_NUM_REFERENCES; i++) {
+        const CReference* r = &CReferences::aRefs[i];
+        if (freeSet.count(r)) continue;
+        total++;
+        const uintptr_t a = (uintptr_t)r->m_ppEntity;
+        const Cls o = classify(a);
+        const char* rt = "null";
+        if (a) { const uintptr_t tgt = (uintptr_t)*r->m_ppEntity; if (tgt) { const Cls t = classify(tgt); rt = t.inPool ? (t.live ? t.type : "stale") : "nonpool"; } }
+        char key[128];
+        if (o.inPool) std::snprintf(key, sizeof key, "%s%s %x -> %s", o.type, o.live ? "" : "(free)", (unsigned)o.off, rt);
+        else { std::snprintf(key, sizeof key, "other - -> %s", rt); others[a]++; }
+        agg[key]++;
+    }
+    std::vector<std::pair<std::string, int>> v(agg.begin(), agg.end());
+    std::stable_sort(v.begin(), v.end(), [](auto& x, auto& y) { return x.second > y.second; });
+    std::fprintf(h, "# rec=%d total_live=%d anchor_fn=%p\n", fr, total, (const void*)&BootLogRefSitesFrame);
+    for (auto& [k, n] : v) std::fprintf(h, "%s: %d\n", k.c_str(), n);
+    std::map<uintptr_t, int> grp; for (auto& [a, n] : others) grp[a >> 8] += n;
+    std::vector<std::pair<uintptr_t, int>> g(grp.begin(), grp.end());
+    std::stable_sort(g.begin(), g.end(), [](auto& x, auto& y) { return x.second > y.second; });
+    std::fprintf(h, "# other addresses grouped by 256B range (first 30 of %d):\n", (int)g.size());
+    for (int i = 0; i < (int)g.size() && i < 30; i++) {
+        std::fprintf(h, "other %p..+0xff n=%d:", (void*)(g[i].first << 8), g[i].second);
+        int k = 0; for (auto& [a, n] : others) if ((a >> 8) == g[i].first && k++ < 6) std::fprintf(h, " %p", (void*)a);
+        std::fputc('\n', h);
+    }
+    std::fflush(h);
+}void BootLogRefsFail(const CEntity* e) {
     static bool done = false; FILE* h = RefsFile(); if (!h || done) return; done = true;
     std::fprintf(h, "# firstfail rec=%d fc=%u type=%d model=%d\n", g_recording ? LoadLogRecFrame() : -1, (unsigned)CTimer::GetFrameCounter(), e ? (int)e->GetType() : -1, e ? (int)e->m_nModelIndex : -1); std::fflush(h);
 }void OnFrame() {
     BootLogRefsFrame(); // REFS
+    BootLogRefSitesFrame(); // REFSITES
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

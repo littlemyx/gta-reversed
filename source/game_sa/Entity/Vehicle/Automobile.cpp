@@ -4583,7 +4583,8 @@ void CAutomobile::TowTruckControl() {
     const auto carUpDown = driversPad->GetCarGunUpDown();
     if (std::fabs(carUpDown) > 10.f) {
         const auto speed = carUpDown > 0 ? DOWN_SPEED : UP_SPEED;
-        const auto step = NOTSA_FTOL(uint16, float(carUpDown) * speed * CTimer::GetTimeStep());
+        // 0x6A41A8..0x6A41B6 / 0x6A423B..0x6A4249: fild * speed * timestep stays on the x87 stack up to _ftol (no float rounding in between)
+        const auto step = NOTSA_FTOL(uint16, (x87d)carUpDown * (x87d)speed * (x87d)CTimer::GetTimeStep());
 
         while (true) {
             // up
@@ -4625,7 +4626,11 @@ void CAutomobile::TowTruckControl() {
         if (vehicle->vehicleFlags.bIsLocked != 0u)
             continue;
 
-        if (std::fabs(hitchPos.z - towBarPos.z) < 1.0f && DistanceBetweenPointsSquared2D(towBarPos, hitchPos) < sq(0.5f)) {
+        // 0x6A436E..0x6A43BF: dx/dy are fsub results on the x87 stack, fsqrt(dy*dy + dx*dx) < 0.5 (0x871094, test ah,5 / jp skips unless ordered <); only dz is stored as float, then fabs < 1.0 (0x871098)
+        const x87d towDx  = (x87d)hitchPos.x - (x87d)towBarPos.x;
+        const x87d towDy  = (x87d)hitchPos.y - (x87d)towBarPos.y;
+        const x87d towLen = std::sqrt(towDy * towDy + towDx * towDx);
+        if (towLen < 0.5 && std::fabs(hitchPos.z - towBarPos.z) < 1.0f) {
             vehicle->SetTowLink(this, false);
             m_wMiscComponentAngle -= 100; // "hide" hoist
             break;

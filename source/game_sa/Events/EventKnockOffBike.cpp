@@ -287,7 +287,8 @@ bool CEventKnockOffBike::SetPedSafePosition(CPed* ped)
     }
 
     // 0x4B4AFB..0x4B4B47: the heading (inline atan2 of the forward vector / placement heading) stays in ST0 as an extended value; `+ PI` [0x858CB8] is added before rounding to float
-    if (m_vehicle->GetUp().z >= 0.0f)
+    // 0x4B4AFB..0x4B4B06: `fcomp 0.0 / test ah,5 / jp 0x4B4B31` takes the plain heading for up.z >= 0 AND for NaN; only an ordered up.z < 0 adds PI
+    if (!(m_vehicle->GetUp().z < 0.0f))
         ped->m_fAimingRotation = (float)m_vehicle->GetHeadingExt();
     else
         ped->m_fAimingRotation = CGeneral::LimitRadianAngle((float)(X87R(m_vehicle->GetHeadingExt() + (double)PI)));

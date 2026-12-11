@@ -293,7 +293,7 @@ bool CTaskSimpleHoldEntity::SetPedPosition(CPed* ped) {
         auto pPutDownEntityTask = static_cast<CTaskSimplePutDownEntity*>(this);
         if (GetTaskType() != TASK_SIMPLE_PUTDOWN_ENTITY || m_bEntityRequiresProcessing
             || m_pAnimBlendAssociation
-            && pPutDownEntityTask->m_fPutDownHeightZ >= m_pAnimBlendAssociation->m_CurrentTime
+            && !(pPutDownEntityTask->m_fPutDownHeightZ < m_pAnimBlendAssociation->m_CurrentTime) // 0x69410E: fcomp / test ah,5 / jp = height >= time OR NaN
         ) {
             bUpdateEntityToHoldPosition = true;
         }

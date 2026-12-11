@@ -4398,6 +4398,81 @@ void BootLog143List(const char* name, CEntity* const* p, size_t n) {
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG144 (log only, off by default, pure reads). See statehash.h.
+static FILE* Rw144File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_RWLIST", f, init); }
+static bool Rw144Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_RWLIST") != nullptr;
+    if (!any || !Rw144File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_RWLIST_REC", "29440-29446");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+bool BootLog144On() { return Rw144Win(); }
+static void Rw144Desc(char* b, size_t n, const CEntity* e) { // kind:poolSlot:mMODEL
+    if (!e) { std::snprintf(b, n, "null"); return; }
+    int slot = -1; const char* k = "ent";
+    switch (e->GetType()) {
+    case ENTITY_TYPE_BUILDING: k = "bld"; slot = (int)GetBuildingPool()->GetIndex(static_cast<CBuilding*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_DUMMY: k = "dum"; slot = (int)GetDummyPool()->GetIndex(static_cast<CDummy*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_OBJECT: k = "obj"; slot = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_PED: k = "ped"; slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e))); break;
+    case ENTITY_TYPE_VEHICLE: k = "veh"; slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))); break;
+    default: break;
+    }
+    std::snprintf(b, n, "%s:%d:m%d", k, slot, (int)e->GetModelIndex());
+}
+static int Rw144RefCnt(const CEntity* e) { const auto* mi = CModelInfo::GetModelInfo(e->GetModelIndex()); return mi ? (int)mi->m_nRefCount : -1; }
+static unsigned s_rw144Fc = ~0u; static int s_rw144Seq = 0;
+static void Rw144Head(FILE* h, const char* tag) {
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != s_rw144Fc) { s_rw144Fc = fc; s_rw144Seq = 0; }
+    std::fprintf(h, "%s rec=%d fc=%u seq=%d", tag, LoadLogRecFrame(), fc, s_rw144Seq++);
+}
+int BootLog144LinkIdx(const void* linkV) { // index of the link from the head of ms_rwObjectInstances (0 = first after the head), -1 = off / not found
+    if (!Rw144Win() || !linkV) return -1;
+    const auto& L = CStreaming::ms_rwObjectInstances; int i = 0;
+    for (const auto* l = L.usedListHead.next; l != &L.usedListTail && i < 20000; l = l->next, i++) if (l == linkV) return i;
+    return -1;
+}
+void BootLog144Move(const char* op, const void* linkV, int idxBefore, int flag) {
+    if (!Rw144Win()) return;
+    FILE* h = Rw144File();
+    const auto* l = static_cast<const CLink<CEntity*>*>(linkV);
+    Rw144Head(h, "rw.move");
+    char d[64]; Rw144Desc(d, sizeof d, l ? l->data : nullptr);
+    const bool relAtHead = CStreaming::ms_renderEntityLink == &CStreaming::ms_rwObjectInstances.usedListHead;
+    std::fprintf(h, " op=%s ent=%s idxBefore=%d idxAfter=%d flag=%d rel=%d", op, d, idxBefore, BootLog144LinkIdx(linkV), flag, relAtHead ? -1 : BootLog144LinkIdx(CStreaming::ms_renderEntityLink));
+    Iso143Caller(h, 1, 5); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog144Del(const CEntity* e, int posFromTail, bool bNotOnScreen, int streamingFlags, const char* outcome, int onScr, int inArea, float dist, float drawR, float modelR, float farPlane, int inList, int flagsHit, int contact) {
+    if (!Rw144Win()) return;
+    FILE* h = Rw144File();
+    Rw144Head(h, "rw.del");
+    char d[64]; Rw144Desc(d, sizeof d, e);
+    std::fprintf(h, " pos=%d ent=%s args(nos=%d,sf=%08x) ren=%d dd=%d rc=%d loading=%d onScr=%d inArea=%d dist=%.9g drawR=%.9g modelR=%.9g far=%.9g inList=%d flagsHit=%d contact=%d out=%s\n",
+        posFromTail, d, (int)bNotOnScreen, (unsigned)streamingFlags, (int)e->m_bImBeingRendered, (int)e->m_bStreamingDontDelete, Rw144RefCnt(e), (int)CStreaming::ms_bLoadingScene, onScr, inArea,
+        (double)dist, (double)drawR, (double)modelR, (double)farPlane, inList, flagsHit, contact, outcome);
+    std::fflush(h);
+}
+void BootLog144DelPost(const CEntity* e, int posFromTail) {
+    if (!Rw144Win()) return;
+    FILE* h = Rw144File(); Rw144Head(h, "rw.del.post");
+    char d[64]; Rw144Desc(d, sizeof d, e);
+    std::fprintf(h, " pos=%d ent=%s rcAfter=%d rwObj=%d removeModel=%d\n", posFromTail, d, Rw144RefCnt(e), e->GetRwObject() ? 1 : 0, Rw144RefCnt(e) == 0 ? 1 : 0); std::fflush(h);
+}
+void BootLog144Frame() { // end of the frame (OnFrame): the whole ms_rwObjectInstances, head -> tail
+    if (!Rw144Win()) return;
+    FILE* h = Rw144File();
+    const auto& L = CStreaming::ms_rwObjectInstances; int n = 0;
+    for (const auto* l = L.usedListHead.next; l != &L.usedListTail && n < 20000; l = l->next) n++;
+    Rw144Head(h, "rw.dump");
+    std::fprintf(h, " n=%d renderLinkIdx=%d fmt=idx:kind:poolSlot:mMODEL:ren:dd:refcnt idx0=head(MRU) idx%d=tail :", n, BootLog144LinkIdx(CStreaming::ms_renderEntityLink), n - 1);
+    char d[64]; int i = 0;
+    for (const auto* l = L.usedListHead.next; l != &L.usedListTail && i < 20000; l = l->next, i++) {
+        const CEntity* e = l->data; Rw144Desc(d, sizeof d, e);
+        std::fprintf(h, " %d:%s:%d:%d:%d", i, d, (int)e->m_bImBeingRendered, (int)e->m_bStreamingDontDelete, Rw144RefCnt(e));
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG115 (log only, off by default, pure reads / counters). See statehash.h.
 static FILE* Pre115File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRER", f, init); }
 static bool Pre115Win() {
@@ -5311,6 +5386,7 @@ static void BootLogRefSitesFrame() {
     BootLog16Snap("frame_end"); // BOOTLOG16
     BootLog13PickFrame(); // BOOTLOG13
     BootLog19Frame(); // BOOTLOG19
+    BootLog144Frame(); // BOOTLOG144
     g_idleFrames++;
     static const uint32_t s_LogFrames = [] { const char* e = std::getenv("NOTSA_RR_LOG_FRAMES"); return e ? (uint32_t)std::strtoul(e, nullptr, 0) : 0u; }();
     if (g_idleFrames <= s_LogFrames) { // bisecting a pre-record divergence: one line per frame with the cheap global state words (compare two runs with diff)

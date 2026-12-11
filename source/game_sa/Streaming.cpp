@@ -138,6 +138,9 @@ CLink<CEntity*>* CStreaming::AddEntity(CEntity* entity) {
     }
 
     auto l = ms_rwObjectInstances.Insert(entity);
+#ifdef NOTSA_STATEHASH
+    const bool rw144Retry = !l; // BOOTLOG144 (log only)
+#endif
     if (!l) { // No more entries left
         // Okay, try deleting something now
         for (auto it = ms_rwObjectInstances.GetTailLink().prev; it != &ms_rwObjectInstances.GetHeadLink(); it = it->prev) {
@@ -152,6 +155,9 @@ CLink<CEntity*>* CStreaming::AddEntity(CEntity* entity) {
         // Try inserting again, should succeed now because we've deleted something (Ideally anyways)
         VERIFY(l = ms_rwObjectInstances.Insert(entity));
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog144Move("add", l, -1, rw144Retry ? 1 : 0); // BOOTLOG144 (log only)
+#endif
     return l;
 }
 
@@ -748,12 +754,25 @@ void CStreaming::DeleteAllRwObjects() {
 bool CStreaming::DeleteLeastUsedEntityRwObject(bool bNotOnScreen, int32 streamingFlags) {
     const float fCameraFarPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
     CPlayerPed* player = FindPlayerPed();
+#ifdef NOTSA_STATEHASH
+    int rw144Pos = -1; // BOOTLOG144 (log only): position from the tail
+    // evaluates `expr` exactly once in its original place and records its value in `var`
+#define RW144_CAP(var, expr) ([&]() -> bool { var = (int)(expr); return var != 0; }())
+#else
+#define RW144_CAP(var, expr) (expr)
+#endif
 
     for (auto it = ms_rwObjectInstances.GetTail(); it != &ms_rwObjectInstances.GetHeadLink();) {
         const auto e = it->data;
         it = it->prev; // Has to be set here, because at the end of the loop it might be invalid.
+#ifdef NOTSA_STATEHASH
+        rw144Pos++;
+#endif
 
         if (e->m_bImBeingRendered || e->m_bStreamingDontDelete) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog144Del(e, rw144Pos, bNotOnScreen, streamingFlags, "skip:rendered/dontdelete", -1, -1, 0.f, 0.f, 0.f, 0.f, -1, -1, -1);
+#endif
             continue;
         }
 
@@ -770,8 +789,11 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bNotOnScreen, int32 streamin
         CEntity* const pEntityLastLod = e->FindLastLOD();
 
         const float fModelRadius = mi->GetColModel()->GetBoundRadius();
+#ifdef NOTSA_STATEHASH
+        int rw144OnScr = -1;
+#endif
         if (ms_bLoadingScene
-            || bNotOnScreen && !pEntityLastLod->GetIsOnScreen()
+            || bNotOnScreen && !RW144_CAP(rw144OnScr, pEntityLastLod->GetIsOnScreen())
             || !e->IsInCurrentArea()
             || drawDistanceRadius + 50.0f < fEntityToCamDist
             || fModelRadius + fCameraFarPlane < fEntityToCamDist
@@ -779,17 +801,39 @@ bool CStreaming::DeleteLeastUsedEntityRwObject(bool bNotOnScreen, int32 streamin
             CStreamingInfo& streamingInfo = GetInfo(e->m_nModelIndex);
             if (streamingInfo.InList() && !streamingInfo.AreAnyFlagsSetOutOf(streamingFlags)) {
                 if (!player || player->bInVehicle || player->m_pContactEntity != e) {
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog144Del(e, rw144Pos, bNotOnScreen, streamingFlags, "DELETE", rw144OnScr, e->IsInCurrentArea() ? 1 : 0, fEntityToCamDist, drawDistanceRadius, fModelRadius, fCameraFarPlane, 1, 0, player ? (player->m_pContactEntity == e ? 1 : 0) : -1);
+#endif
                     e->DeleteRwObject();
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog144DelPost(e, rw144Pos);
+#endif
                     if (!CModelInfo::GetModelInfo(e->m_nModelIndex)->m_nRefCount) {
                         RemoveModel(e->m_nModelIndex);
                         return true;
                     }
                 }
+#ifdef NOTSA_STATEHASH
+                else {
+                    notsa::rr::BootLog144Del(e, rw144Pos, bNotOnScreen, streamingFlags, "skip:player-contact", rw144OnScr, e->IsInCurrentArea() ? 1 : 0, fEntityToCamDist, drawDistanceRadius, fModelRadius, fCameraFarPlane, 1, 0, 1);
+                }
+#endif
             }
+#ifdef NOTSA_STATEHASH
+            else {
+                notsa::rr::BootLog144Del(e, rw144Pos, bNotOnScreen, streamingFlags, "skip:not-inlist-or-flags", rw144OnScr, e->IsInCurrentArea() ? 1 : 0, fEntityToCamDist, drawDistanceRadius, fModelRadius, fCameraFarPlane, streamingInfo.InList() ? 1 : 0, streamingInfo.AreAnyFlagsSetOutOf(streamingFlags) ? 1 : 0, -1);
+            }
+#endif
         }
+#ifdef NOTSA_STATEHASH
+        else {
+            notsa::rr::BootLog144Del(e, rw144Pos, bNotOnScreen, streamingFlags, "skip:cond-false", rw144OnScr, e->IsInCurrentArea() ? 1 : 0, fEntityToCamDist, drawDistanceRadius, fModelRadius, fCameraFarPlane, -1, -1, -1);
+        }
+#endif
     }
     return false;
 }
+#undef RW144_CAP
 
 // 0x409210
 // Deletes all RW objects more than 3 sectors (on each axis) away from the given point's sector
@@ -1431,11 +1475,18 @@ void CStreaming::PossiblyStreamCarOutAfterCreation(int32 modelId) {
 
 // 0x4096D0
 void CStreaming::RenderEntity(CLink<CEntity*>* streamingLink) {
+#ifdef NOTSA_STATEHASH
+    const int rw144Before = notsa::rr::BootLog144LinkIdx(streamingLink); // BOOTLOG144 (log only)
+    const bool rw144Moved = streamingLink && streamingLink != ms_renderEntityLink;
+#endif
     if (streamingLink && streamingLink != ms_renderEntityLink) {
         streamingLink->Remove();
         streamingLink->Insert(ms_renderEntityLink);
         ms_renderEntityLink = streamingLink;
     }
+#ifdef NOTSA_STATEHASH
+    if (streamingLink) notsa::rr::BootLog144Move("render", streamingLink, rw144Before, rw144Moved ? 1 : 0);
+#endif
 }
 
 // 0x409430
@@ -2385,6 +2436,9 @@ void CStreaming::RemoveDodgyPedsFromRandomSlots() {
 // 0x409710
 void CStreaming::RemoveEntity(CLink<CEntity*>* streamingLink) {
     if (streamingLink) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog144Move("rem", streamingLink, notsa::rr::BootLog144LinkIdx(streamingLink), streamingLink == ms_renderEntityLink ? 1 : 0); // BOOTLOG144 (log only; before the removal)
+#endif
         if (streamingLink == ms_renderEntityLink) {
             ms_renderEntityLink = ms_renderEntityLink->prev;
         }

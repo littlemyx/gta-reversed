@@ -664,6 +664,19 @@ void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::i
 bool BootLog143On();
 void BootLog143Scope(bool begin);
 void BootLog143List(const char* name, CEntity* const* p, size_t n);
+//! BOOTLOG144 CStreaming::ms_rwObjectInstances list order (log only, off by default, pure reads). NOTSA_BOOTLOG_RWLIST=<file>, NOTSA_BOOTLOG_RWLIST_REC=lo-hi[,lo-hi..] recorded frames (default 29440-29446). Rows (all: rec= fc= seq=):
+//!   rw.dump = once per OnFrame (end of frame): n = list length, renderLinkIdx = index of ms_renderEntityLink (-1 = head), then every link head -> tail as `idx:kind:poolSlot:mMODEL:ren:dd:refcnt`
+//!   (idx 0 = right after the head, i.e. the most recently inserted / rendered; the tail is idx n-1 and is where DeleteLeastUsedEntityRwObject starts; kind bld/dum/obj; ren = m_bImBeingRendered, dd = m_bStreamingDontDelete, refcnt = model info m_nRefCount);
+//!   rw.del = per entity examined in CStreaming::DeleteLeastUsedEntityRwObject (pos = distance from the tail, 0 = tail; args nos = bNotOnScreen, sf = streamingFlags; onScr = pEntityLastLod->GetIsOnScreen() (-1 = not evaluated: short-circuited),
+//!   inArea, dist/drawR/modelR/far = the distance terms, inList/flagsHit/contact = the streaming-info and player-contact terms (-1 = not reached), out = skip:rendered/dontdelete | skip:cond-false | skip:not-inlist-or-flags | skip:player-contact | DELETE);
+//!   rw.del.post = after e->DeleteRwObject() of a DELETE: model refcount after, rwObj != 0, removeModel = refcount 0 (RemoveModel + return true follows);
+//!   rw.move = op add (CStreaming::AddEntity, flag 1 = needed the full-list retry) / render (CStreaming::RenderEntity, flag 1 = the link was actually moved) / rem (CStreaming::RemoveEntity), ent, idxBefore -> idxAfter of the link, rel = index of ms_renderEntityLink after, callers = 5 return addresses (StableId offsets, the first may be the hook itself).
+bool BootLog144On();
+int BootLog144LinkIdx(const void* link);
+void BootLog144Move(const char* op, const void* link, int idxBefore, int flag);
+void BootLog144Del(const CEntity* e, int posFromTail, bool bNotOnScreen, int streamingFlags, const char* outcome, int onScr, int inArea, float dist, float drawR, float modelR, float farPlane, int inList, int flagsHit, int contact);
+void BootLog144DelPost(const CEntity* e, int posFromTail);
+void BootLog144Frame();
 //! BOOTLOG117 plant rows (log only, off by default, pure reads). NOTSA_BOOTLOG_PLANT=<file> (+ _REC=lo-hi[,..], default 14639-14641): Q rows (each with the gameplay rand count `rand=` and lcg): CPlantMgr::Update
 //! in / out ("pm.upd.in" / "pm.upd.out": nUpdateEntCache, nLocTriSkipCounter, scan code, camera, list lengths), CPlantLocTri::Add ("lt.add.in" / "lt.add.out": p1 p2 p3, surface, createsPlants / Objects,
 //! densities, the seed draws, rand before / after, result), ProcObjectMan_c::ProcessTriangleAdded ("po.pta.in" / "po.info" per surface info (count added, rand before / after) / "po.pta.out"). callers= on the in rows.

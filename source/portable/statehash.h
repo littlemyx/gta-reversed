@@ -648,12 +648,22 @@ void BootLog99Pop(const char* tag, const void* entity);
 //! A = CPed::PreRenderAfterTest, P = CPedIntelligence::ProcessAfterPreRender): entity type / slot / model / pos, isoBefore / isoAfter, draws, d = nesting depth, callers; C rows = the values that gate
 //! the draws of CPed::PreRenderAfterTest (see Ped.cpp). Each row also has fc, rec, isoTot, lcg.
 struct Pre115Scope {
-    const char* tag; const CEntity* e; uint64_t isoBefore; uint64_t totBefore; uint32_t lcgBefore; bool on;
+    const char* tag; const CEntity* e; uint64_t isoBefore; uint64_t totBefore; uint32_t lcgBefore; bool on; bool iso;
     Pre115Scope(const char* tag, const CEntity* e);
     ~Pre115Scope();
     Pre115Scope(const Pre115Scope&) = delete;
 };
 void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::initializer_list<float> v);
+//! BOOTLOG143 isolated-rand attribution (log only, off by default, pure reads). NOTSA_BOOTLOG_ISO=<file> (+ _REC=lo-hi[,lo-hi..] recorded frames, default 14711-14712), needs NOTSA_RR_GAMEPLAY_RAND=1. Rows:
+//!   iso.d = every rand() draw inside a RandIsolate scope: ord = cumulative isolated-draw ordinal (isoTot before the draw), frameIso = draws in the outermost scope so far, val = the value, lcgBefore, cur = innermost
+//!   Pre115Scope (list/ent/seq; none outside), stack = all open Pre115Scopes (list:kind:slot:mMODEL; kind ped/veh/obj/ent), callers = 14 return addresses (offsets from StableId, resolve with the .map);
+//!   pre.ent = one per Pre115Scope exit (CRenderer::PreRender entity, list l/v/s/i/a/u, and CPed::PreRenderAfterTest 'A' / CPedIntelligence::ProcessAfterPreRender 'P' scopes nested inside): seq = entry order in the frame,
+//!   ent = kind:slot:mMODEL@ptr, isoBefore / isoAfter = ord counters, draws, depth = nesting (rows of nested scopes come out before their parent);
+//!   pre.list = the CRenderer lists at the entry of CRenderer::PreRender (lod = ms_aVisibleLodPtrs, vis = ms_aVisibleEntityPtrs, superlod, invis = ms_aInVisibleEntityPtrs, alpha / alphaUW = the RenderEntity entries of the alpha lists), `idx=kind:slot:mMODEL@ptr`;
+//!   iso.begin / iso.end = RandIsolate scope entry / exit (depth before the change, isoTot, lcg, 3 callers).
+bool BootLog143On();
+void BootLog143Scope(bool begin);
+void BootLog143List(const char* name, CEntity* const* p, size_t n);
 //! BOOTLOG117 plant rows (log only, off by default, pure reads). NOTSA_BOOTLOG_PLANT=<file> (+ _REC=lo-hi[,..], default 14639-14641): Q rows (each with the gameplay rand count `rand=` and lcg): CPlantMgr::Update
 //! in / out ("pm.upd.in" / "pm.upd.out": nUpdateEntCache, nLocTriSkipCounter, scan code, camera, list lengths), CPlantLocTri::Add ("lt.add.in" / "lt.add.out": p1 p2 p3, surface, createsPlants / Objects,
 //! densities, the seed draws, rand before / after, result), ProcObjectMan_c::ProcessTriangleAdded ("po.pta.in" / "po.info" per surface info (count added, rand before / after) / "po.pta.out"). callers= on the in rows.

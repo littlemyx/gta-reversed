@@ -622,6 +622,22 @@ void CRenderer::ProcessLodRenderLists() {
 #endif
 void CRenderer::PreRender() {
     ZoneScoped;
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog143On()) { // BOOTLOG143 (log only, pure reads): the render lists at entry
+        notsa::rr::BootLog143List("lod", ms_aVisibleLodPtrs, (size_t)ms_nNoOfVisibleLods);
+        notsa::rr::BootLog143List("vis", ms_aVisibleEntityPtrs, (size_t)ms_nNoOfVisibleEntities);
+        notsa::rr::BootLog143List("superlod", ms_aVisibleSuperLodPtrs, (size_t)ms_nNoOfVisibleSuperLods);
+        notsa::rr::BootLog143List("invis", ms_aInVisibleEntityPtrs, (size_t)ms_nNoOfInVisibleEntities);
+        static CEntity* alphaBuf[4096];
+        for (int w = 0; w < 2; w++) {
+            auto& al = w ? CVisibilityPlugins::GetAlphaUnderwaterList() : CVisibilityPlugins::GetAlphaList();
+            size_t n = 0;
+            for (auto* link = al.usedListHead.next; link != &al.usedListTail && n < 4096; link = link->next)
+                if (link->data.m_pCallback == CVisibilityPlugins::RenderEntity) alphaBuf[n++] = (CEntity*)link->data.m_pObj;
+            notsa::rr::BootLog143List(w ? "alphaUW" : "alpha", alphaBuf, n);
+        }
+    }
+#endif
 
     assert(ms_nNoOfVisibleLods <= MAX_VISIBLE_LOD_PTRS);
     std::ranges::for_each(GetVisibleLodPtrs(), [](auto& entity) { NOTSA_PRE59('l', entity); NOTSA_PRE115("l", entity); SH_VMX("pre_prerender", "post_prerender", entity); entity->PreRender(); });

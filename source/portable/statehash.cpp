@@ -4355,6 +4355,49 @@ void BootLog114Row(const char* tag, const CEntity* ped, const CEntity* other, co
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG143 (log only, off by default, pure reads / counters). See statehash.h.
+static FILE* Iso143File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ISO", f, init); }
+static bool Iso143Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_ISO") != nullptr;
+    if (!any || !Iso143File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_ISO_REC", "14711-14712");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+bool BootLog143On() { return Iso143Win(); }
+static void Iso143Desc(char* b, size_t n, const CEntity* e) {
+    if (!e) { std::snprintf(b, n, "null"); return; }
+    int slot = -1; const char* k = "ent";
+    if (e->GetIsTypePed()) { k = "ped"; slot = (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(e))); }
+    else if (e->GetIsTypeVehicle()) { k = "veh"; slot = (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))); }
+    else if (e->GetIsTypeObject()) { k = "obj"; slot = (int)GetObjectPool()->GetIndex(static_cast<CObject*>(const_cast<CEntity*>(e))); }
+    std::snprintf(b, n, "%s:%d:m%d", k, slot, (int)e->GetModelIndex());
+}
+struct Iso143Frame { const char* tag; const CEntity* e; int seq; };
+static Iso143Frame s_iso143Stack[16]; static int s_iso143N = 0; static int s_iso143Seq = 0; static unsigned s_iso143Fc = ~0u;
+static void Iso143Fc() { const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != s_iso143Fc) { s_iso143Fc = fc; s_iso143Seq = 0; } }
+static void Iso143Caller(FILE* h, int skip, int cnt) {
+#ifdef _WIN32
+    static const uintptr_t base = (uintptr_t)&StableId;
+    void* bt[24] = {}; const USHORT c = RtlCaptureStackBackTrace((DWORD)skip, (DWORD)cnt, bt, nullptr);
+    std::fprintf(h, " callers=");
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+}
+void BootLog143Scope(bool begin) { // RandIsolate ctor / dtor (outermost and nested), called before g_isoDepth changes
+    if (!Iso143Win()) return;
+    FILE* h = Iso143File(); Iso143Fc();
+    std::fprintf(h, "iso.%s rec=%d fc=%u depth=%d isoTot=%llu isoRand=%llu lcg=%08x", begin ? "begin" : "end", LoadLogRecFrame(), s_iso143Fc, g_isoDepth, (unsigned long long)g_isoRandTot114, (unsigned long long)g_isoRand114, (unsigned)RngState());
+    Iso143Caller(h, 2, 3); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog143List(const char* name, CEntity* const* p, size_t n) {
+    if (!Iso143Win()) return;
+    FILE* h = Iso143File(); Iso143Fc();
+    std::fprintf(h, "pre.list rec=%d fc=%u list=%s n=%zu isoTot=%llu :", LoadLogRecFrame(), s_iso143Fc, name, n, (unsigned long long)g_isoRandTot114);
+    char d[64];
+    for (size_t i = 0; i < n; i++) { Iso143Desc(d, sizeof d, p[i]); std::fprintf(h, " %zu=%s@%llx", i, d, (unsigned long long)(uintptr_t)p[i]); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG115 (log only, off by default, pure reads / counters). See statehash.h.
 static FILE* Pre115File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PRER", f, init); }
 static bool Pre115Win() {
@@ -4374,6 +4417,17 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 void BootLog115Draw(uint32_t stateBefore) { // called from RandHook for a draw inside a RandIsolate scope, before the counter is incremented
+    if (Iso143Win()) {
+        FILE* ih = Iso143File(); Iso143Fc();
+        char d[64]; const auto* top = s_iso143N > 0 ? &s_iso143Stack[s_iso143N - 1] : nullptr;
+        if (top) Iso143Desc(d, sizeof d, top->e);
+        std::fprintf(ih, "iso.d rec=%d fc=%u ord=%llu frameIso=%llu val=%u lcgBefore=%08x depth=%d cur=%s", LoadLogRecFrame(), s_iso143Fc, (unsigned long long)g_isoRandTot114, (unsigned long long)g_isoRand114,
+            (unsigned)(((stateBefore * 214013u + 2531011u) >> 16) & 0x7FFF), (unsigned)stateBefore, s_iso143N, top ? "" : "none");
+        if (top) std::fprintf(ih, "%s/%s/seq%d", top->tag, d, top->seq);
+        std::fprintf(ih, " stack=");
+        for (int i = 0; i < s_iso143N; i++) { Iso143Desc(d, sizeof d, s_iso143Stack[i].e); std::fprintf(ih, "%s%s:%s", i ? ">" : "", s_iso143Stack[i].tag, d); }
+        Iso143Caller(ih, 2, 14); std::fprintf(ih, "\n"); std::fflush(ih);
+    }
     if (!Pre115Win()) return;
     FILE* h = Pre115File();
     Pre115Head(h, "D", "draw");
@@ -4395,8 +4449,21 @@ void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::i
     for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
     std::fprintf(h, "\n"); std::fflush(h);
 }
-Pre115Scope::Pre115Scope(const char* tag, const CEntity* e) : tag(tag), e(e), isoBefore(g_isoRand114), totBefore(g_isoRandTot114), lcgBefore(RngState()), on(Pre115Win()) { if (on) s_pre115Depth++; }
+Pre115Scope::Pre115Scope(const char* tag, const CEntity* e) : tag(tag), e(e), isoBefore(g_isoRand114), totBefore(g_isoRandTot114), lcgBefore(RngState()), on(Pre115Win()), iso(Iso143Win()) {
+    if (on) s_pre115Depth++;
+    if (iso && s_iso143N < 16) { Iso143Fc(); s_iso143Stack[s_iso143N++] = { tag, e, s_iso143Seq++ }; } else iso = false;
+}
 Pre115Scope::~Pre115Scope() {
+    if (iso) { // BOOTLOG143: pre.ent row at scope exit (nested scopes come out before their parent; seq = entry order within the frame)
+        const Iso143Frame fr = s_iso143Stack[--s_iso143N];
+        FILE* ih = Iso143File();
+        if (ih) {
+            char d[64]; Iso143Desc(d, sizeof d, e);
+            std::fprintf(ih, "pre.ent rec=%d fc=%u seq=%d list=%s ent=%s@%llx depth=%d isoBefore=%llu isoAfter=%llu draws=%llu lcgBefore=%08x lcgAfter=%08x\n", LoadLogRecFrame(), s_iso143Fc, fr.seq, tag, d, (unsigned long long)(uintptr_t)e, s_iso143N,
+                (unsigned long long)totBefore, (unsigned long long)g_isoRandTot114, (unsigned long long)(g_isoRandTot114 - totBefore), (unsigned)lcgBefore, (unsigned)RngState());
+            std::fflush(ih);
+        }
+    }
     if (!on) return;
     s_pre115Depth--;
     FILE* h = Pre115File(); if (!h) return;
@@ -5056,8 +5123,8 @@ struct CrashVehInit { CrashVehInit() { if (std::getenv("NOTSA_CRASHLOG")) AddVec
 #endif
 
 // NOTSA_RR_GAMEPLAY_RAND=1: everything inside a RandIsolate scope (the render part of Idle, AudioEngine.Service) runs with the rand state saved on entry and restored on exit, and is not counted / logged
-RandIsolate::RandIsolate() { if (GpRand()) { m_on = true; m_saved = RngState(); if (g_isoDepth == 0) g_isoRand114 = 0; g_isoDepth++; } }
-RandIsolate::~RandIsolate() { if (m_on) { g_isoDepth--; RngSeed(m_saved); } }
+RandIsolate::RandIsolate() { if (GpRand()) { BootLog143Scope(true); m_on = true; m_saved = RngState(); if (g_isoDepth == 0) g_isoRand114 = 0; g_isoDepth++; } }
+RandIsolate::~RandIsolate() { if (m_on) { BootLog143Scope(false); g_isoDepth--; RngSeed(m_saved); } }
 
 void RngMark(const char* name) {
     static const bool on = Active() && std::getenv("NOTSA_RR_RNGMARKS");

@@ -4287,6 +4287,10 @@ Phy31Scope::~Phy31Scope() { if (on) { s_phy31Depth--; Phy31Row(*this, "out", nul
 // BOOTLOG114 (log only, off by default, pure reads). See statehash.h.
 uint64_t g_isoRand114 = 0;    // rand() calls inside the current / last outermost RandIsolate scope (reset when it starts)
 uint64_t g_isoRandTot114 = 0; // the same, cumulative (never reset)
+// BOOTLOG142 (log only): accessors for the isolated-rand counters / LCG (pure reads)
+int      IsoDepthNow()   { return g_isoDepth; }
+uint64_t IsoRandTotNow() { return g_isoRandTot114; }
+uint32_t RngStateNow()   { return RngState(); }
 static FILE* Ug114File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_USEGUN", f, init); }
 static bool Ug114Win() {
     if (!Ug114File() || !g_recording) return false;

@@ -463,6 +463,10 @@ bool BootLog42On(const char* sysName);
 // BOOTLOG60 (same file / windows / _SYS filter as BOOTLOG42): P row after the cull / Process decision of FxSystem_c::Update: ran = Process() was called, result, m_fCurrentTime before / after,
 // m_UseConstTime, m_nConstTime, m_nTimeMult, timeDelta, the m_bEnabled flag of every prim (bit i = prim i), rand count before / after (draws inside Process: particle creation)
 uint64_t RandCountNow();
+//! log only: >0 inside a RandIsolate scope (draws there are NOT in RandCountNow / the rand journal; they advance only isoTot), cumulative isolated draws, the current LCG state
+int      IsoDepthNow();
+uint64_t IsoRandTotNow();
+uint32_t RngStateNow();
 // BOOTLOG60 U row (same file / windows; system name looked up from the emitter's own m_System): FxEmitter_c::Update entry: emitter, its m_System, m_bEnabled, m_System->m_stopParticleCreation
 void BootLog60Emit(const void* emitter, const void* system, uint32_t nameKey, int enabled, int stop, float curTime, float dt);
 // (+ m_stopParticleCreation before / after, the blueprint's m_fLength / m_fLoopIntervalMin, m_LoopInterval, each prim's FxPrimBP_c::m_Type)

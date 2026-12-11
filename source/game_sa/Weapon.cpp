@@ -1788,9 +1788,22 @@ static void FireInstantHit_ApplyRandomSpread(CVector& pt, float spread) {
 #ifdef NOTSA_STATEHASH
     const CVector ptBefore114 = pt;
 #endif
+#ifdef NOTSA_STATEHASH
+    // BOOTLOG142 (log only): the same three draws in the same order, split so the raw values / ordinals can be read
+    const auto o142z = notsa::rr::RandCountNow(); const auto i142z = notsa::rr::IsoRandTotNow(); const auto l142z = notsa::rr::RngStateNow();
+    const int  raw142z = rand();
+    const auto o142y = notsa::rr::RandCountNow(); const auto i142y = notsa::rr::IsoRandTotNow(); const auto l142y = notsa::rr::RngStateNow();
+    const int  raw142y = rand();
+    const auto o142x = notsa::rr::RandCountNow(); const auto i142x = notsa::rr::IsoRandTotNow(); const auto l142x = notsa::rr::RngStateNow();
+    const int  raw142x = rand();
+    const auto rz = (float)((x87d)raw142z * (x87d)RAND_MAX_FLOAT_RECIPROCAL);
+    const auto ry = (float)((x87d)raw142y * (x87d)RAND_MAX_FLOAT_RECIPROCAL);
+    const auto rx = (x87d)raw142x * (x87d)RAND_MAX_FLOAT_RECIPROCAL;
+#else
     const auto rz = (float)FireInstantHit_Rand01();
     const auto ry = (float)FireInstantHit_Rand01();
     const auto rx = FireInstantHit_Rand01();
+#endif
 
     const auto offsX = (X87R(rx * 0.4f) - 0.2f) * spread;
     const auto offsY = ((x87d)ry * 0.4f - 0.2f) * spread;
@@ -1802,6 +1815,10 @@ static void FireInstantHit_ApplyRandomSpread(CVector& pt, float spread) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog114Row("fih.spread", s_fih114Ent, nullptr, "start,endBefore,endAfter,spread,rz,ry,rx",
         { s_fih114Start.x, s_fih114Start.y, s_fih114Start.z, ptBefore114.x, ptBefore114.y, ptBefore114.z, pt.x, pt.y, pt.z, spread, rz, ry, (float)rx }, true);
+    // BOOTLOG142 (NOTSA_BOOTLOG_TRACE rows): ordinal = RandCountNow() before the draw (not advanced when isoDepth>0: the draw is in a RandIsolate scope and only isoTot counts it)
+    notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "shot.spread", s_fih114Ent, "isoDepth,ordZ,ordY,ordX,isoTotZ,isoTotY,isoTotX,lcgZ,lcgY,lcgX,rawZ,rawY,rawX,ptBx,ptBy,ptBz,spread,ptAx,ptAy,ptAz",
+        { notsa::rr::IsoDepthNow(), o142z, o142y, o142x, i142z, i142y, i142x, (unsigned)l142z, (unsigned)l142y, (unsigned)l142x, raw142z, raw142y, raw142x,
+          ptBefore114.x, ptBefore114.y, ptBefore114.z, spread, pt.x, pt.y, pt.z }, false, true);
 #endif
 }
 
@@ -1836,11 +1853,18 @@ static void FireInstantHit_ApplyAimSway(CVector& pt, const CVector& sinDir, cons
 static CVector FireInstantHit_PointAlongDir(const CVector& start, const CVector& dir, double range) {
     const auto offsY = (float)(X87R((double)dir.y * range));
     const auto offsZ = (float)(X87R((double)dir.z * range));
+#ifdef NOTSA_STATEHASH
+    const CVector res142{ (float)(start.x + X87R((double)dir.x * range)), offsY + start.y, start.z + offsZ };
+    notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "shot.along", nullptr, "startx,starty,startz,dirx,diry,dirz,rangeF,rangeBits,resx,resy,resz",
+        { start.x, start.y, start.z, dir.x, dir.y, dir.z, (float)range, (long long)std::bit_cast<uint64_t>(range), res142.x, res142.y, res142.z }, false, false);
+    return res142;
+#else
     return {
         (float)(start.x + X87R((double)dir.x * range)),
         offsY + start.y,
         start.z + offsZ
     };
+#endif
 }
 
 // 0x73FB10

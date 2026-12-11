@@ -6,6 +6,8 @@
 #include "sh7log.h"
 #include "parity.h"
 #include "Scripts/TheScripts.h"
+#include "TrafficLights.h"
+#include "Glass.h"
 #include "Audio/AudioEngine.h"
 #include "Tasks/TaskTypes/TaskSimpleUseGun.h"
 #include "Audio/Hardware/AEAudioHardware.h"

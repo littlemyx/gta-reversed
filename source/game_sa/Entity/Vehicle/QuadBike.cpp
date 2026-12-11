@@ -158,16 +158,20 @@ void CQuadBike::ProcessControl() {
         const auto wheelRatios = m_fWheelsSuspensionCompression;
         if (wheelRatios[0] == 1.0f && wheelRatios[2] == 1.0f) { // Front wheels in the air => wheelie
             if ((wheelRatios[1] < 1.0f || wheelRatios[3] < 1.0f) && GetForward().z > 0.0f) {
-                const auto error = std::fabs(m_pHandling->m_fWheelieAng - GetForward().z) * 0.25f;
-                pitchDamp = (x87d)vecQuadResistance.x - (x87d)std::min(error, 0.07f);
+                // 0x6CDD82..0x6CDDAD: fld/fsub/fabs/fmul stay on the x87 stack (no fstp before the min and the fsubr)
+                const x87d error = std::fabs((x87d)m_pHandling->m_fWheelieAng - (x87d)GetForward().z) * (x87d)0.25f;
+                const x87d lim   = (x87d)0.07f;
+                pitchDamp = (x87d)vecQuadResistance.x - (lim < error ? lim : error); // fcomp / test ah,5 / jp: 0.07 replaces error only for an ordered 0.07 < error (NaN keeps error)
             } else {
                 pitchDamp = QUAD_PITCH_DAMP_COEF;
                 rollCoef  = QUAD_ROLL_DAMP_COEF_AIR;
             }
         } else if (m_WheelCounts[1] == 1.0f && m_WheelCounts[3] == 1.0f) { // Front wheels on the ground, rear ones in the air => stoppie
             if (GetForward().z < 0.0f) {
-                const auto error = std::fabs(m_pHandling->m_fStoppieAng - GetForward().z) * 0.3f;
-                pitchDamp = ((x87d)std::min(error, 0.1f) + (x87d)0.9f) * (x87d)vecQuadResistance.x;
+                // 0x6CDDED..0x6CDE22: same, unrounded error through the min, +0.9, *res.x
+                const x87d error = std::fabs((x87d)m_pHandling->m_fStoppieAng - (x87d)GetForward().z) * (x87d)0.3f;
+                const x87d lim   = (x87d)0.1f;
+                pitchDamp = ((lim < error ? lim : error) + (x87d)0.9f) * (x87d)vecQuadResistance.x;
             }
         } else {
             pitchCoef = QUAD_PITCH_DAMP_COEF_AIR;

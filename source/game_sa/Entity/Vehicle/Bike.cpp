@@ -2603,15 +2603,16 @@ void CBike::PlaceOnRoadProperly() {
     }
 
     const float length = rear + front;
-    const float pitch  = x87::atan2((zFront - zRear) / length, 1.0f);
-    const float cosP   = x87::cos(pitch);
+    // 0x6BF104..0x6BF150: fpatan -> fld st0 -> fcos / ... -> fsin all work on the unrounded x87 values, nothing is spilled to a float until the matrix stores
+    const x87d pitch = x87::atan2((zFront - zRear) / length, 1.0f);
+    const x87d cosP  = x87::cos(pitch);
 
     auto& right = GetRight();
     right.x = (frontY - rearY) / length;
     right.y = -((frontX - rearX) / length);
     right.z = 0.0f;
 
-    GetForward() = CVector{ -(cosP * right.y), cosP * right.x, (float)(x87::sin(pitch)) };
+    GetForward() = CVector{ (float)(-(cosP * right.y)), (float)(cosP * right.x), (float)(x87::sin(pitch)) };
     GetUp()      = CrossProduct(GetRight(), GetForward());
 
     const float midX = (frontX + rearX) * 0.5f;

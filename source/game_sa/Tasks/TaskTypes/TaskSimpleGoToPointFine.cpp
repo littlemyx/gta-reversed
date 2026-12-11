@@ -116,9 +116,11 @@ void CTaskSimpleGoToPointFine::SetBlendedMoveAnim(CPed* ped) {
     }
 
     eMoveState moveState = PEDMOVE_WALK;
-    if (m_fMoveRatio > 1.0f) {
-        if (m_fMoveRatio > 2.0f) {
-            if (m_fMoveRatio > 3.0f)
+    // 0x65F138/0x65F1A8/0x65F259: `fcomp [1.0/2.0/3.0 as double] / test ah,0x41 / jp` is taken for ratio > N *or NaN*,
+    // so a NaN ratio ends up in the "> 3.0" return (no move state set)
+    if (!(m_fMoveRatio <= 1.0f)) {
+        if (!(m_fMoveRatio <= 2.0f)) {
+            if (!(m_fMoveRatio <= 3.0f))
                 return;
 
             delete walkAnimAssoc;

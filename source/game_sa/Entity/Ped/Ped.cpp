@@ -1463,18 +1463,21 @@ void CPed::PositionAttachedPed()
         }
         desiredHeading = CGeneral::LimitRadianAngle(desiredHeading);
 
-        m_fCurrentRotation = CGeneral::LimitRadianAngle(m_fCurrentRotation);
+        // 0x5DFFA1..0x5E0013: LimitRadianAngle returns unrounded in st0, fst stores the float copy, but diff = st0 - desired, +-2pi and both compares with
+        // +-m_fTurretAngleB stay on the x87 stack (fcom / test ah,0x41 / jne; fcompp / test ah,5 / jp: ordered compares only)
+        const double curRotExt = CGeneral::LimitRadianAngleExt(m_fCurrentRotation);
+        m_fCurrentRotation = (float)curRotExt;
 
-        float diff = m_fCurrentRotation - desiredHeading;
-        if (diff > PI) {
-            diff -= TWO_PI;
-        } else if (diff < -PI) {
-            diff += TWO_PI;
+        x87d diff = (x87d)curRotExt - (x87d)desiredHeading;
+        if (diff > (x87d)PI) {
+            diff -= (x87d)TWO_PI;
+        } else if (diff < -(x87d)PI) {
+            diff += (x87d)TWO_PI;
         }
 
-        if (diff > m_fTurretAngleB) {
+        if (diff > (x87d)m_fTurretAngleB) {
             m_fCurrentRotation = desiredHeading + m_fTurretAngleB;
-        } else if (diff < -m_fTurretAngleB) {
+        } else if (diff < -(x87d)m_fTurretAngleB) {
             m_fCurrentRotation = desiredHeading - m_fTurretAngleB;
         }
 

@@ -75,7 +75,8 @@ void CTrailer::SetupSuspensionLines() {
         colData->m_pLines[i].m_vecStart = lineStart;
 
         CVector lineEnd = lineStart;
-        lineEnd.z += m_pHandlingData->m_fSuspensionLowerLimit - m_pHandlingData->m_fSuspensionUpperLimit - mi->m_fWheelSizeFront / 2;
+        // 0x6CF26C..0x6CF285: ((lower - upper) - wheelSize * 0.5) + start.z all in extended precision, rounded once when stored
+        lineEnd.z = (float)(((x87d)m_pHandlingData->m_fSuspensionLowerLimit - m_pHandlingData->m_fSuspensionUpperLimit - (x87d)mi->m_fWheelSizeFront * 0.5f) + lineStart.z);
         colData->m_pLines[i].m_vecEnd = lineEnd;
 
         m_aSuspensionSpringLength[i] = m_pHandlingData->m_fSuspensionUpperLimit - m_pHandlingData->m_fSuspensionLowerLimit;

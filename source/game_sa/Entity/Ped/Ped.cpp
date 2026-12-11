@@ -3071,7 +3071,8 @@ void CPed::DoFootLanded(bool leftFoot, uint8 arg1) {
         splashPos.y = (dy + dy) + pos.y;
         splashPos.z = waterZ;
 
-        if (pos.z - 0.4f <= waterZ) {
+        // 0x5E5712-0x5E5721: `fcomp [waterZ]; test ah,0x41; jne 0x5E57E3 (return)`: C0|C3 = (z - 0.4) < waterZ, == waterZ or UNORDERED (NaN sets C0,C2,C3), so NaN returns too
+        if (!(pos.z - 0.4f > waterZ)) {
             return;
         }
     } else {

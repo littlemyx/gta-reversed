@@ -1529,8 +1529,17 @@ void CPopulation::PlaceCouple(ePedType husbandPedType, eModelID husbandModelId, 
 
     // 0x614028
     const auto wifeyIsLeader = wifeyWalkSpeed > husbWalkSpeed; // Whoever is faster is the leader (if equal => the husband)
-    wifey->GetTaskManager().SetTask(new CTaskComplexBeInCouple{ husb, wifeyIsLeader }, TASK_PRIMARY_PRIMARY);
-    husb->GetTaskManager().SetTask(new CTaskComplexBeInCouple{ wifey, !wifeyIsLeader }, TASK_PRIMARY_PRIMARY);
+    // exe 0x613FA0-0x614099: the task pool order differs per branch. `fcomp wife, husb / test ah,0x41 / jne 0x614028`:
+    //  - wife strictly faster (fall-through 0x613FA6): task #1 (partner=wife, leader=0) is allocated + set on the HUSBAND (0x613FD0), then task #2 (partner=husband, leader=1) on the WIFE
+    //  - otherwise (0x614028): task #1 (partner=husband, leader=0) on the WIFE (0x614067), then task #2 (partner=wife, leader=1) on the HUSBAND (0x6140AE)
+    // The port always did wife first, so in the first case the pool slots / SetTask order were swapped.
+    if (wifeyIsLeader) {
+        husb->GetTaskManager().SetTask(new CTaskComplexBeInCouple{ wifey, !wifeyIsLeader }, TASK_PRIMARY_PRIMARY);
+        wifey->GetTaskManager().SetTask(new CTaskComplexBeInCouple{ husb, wifeyIsLeader }, TASK_PRIMARY_PRIMARY);
+    } else {
+        wifey->GetTaskManager().SetTask(new CTaskComplexBeInCouple{ husb, wifeyIsLeader }, TASK_PRIMARY_PRIMARY);
+        husb->GetTaskManager().SetTask(new CTaskComplexBeInCouple{ wifey, !wifeyIsLeader }, TASK_PRIMARY_PRIMARY);
+    }
 
     // Move the WIFE next to the husband
     bool bGroundHit{};

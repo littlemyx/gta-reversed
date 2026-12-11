@@ -2709,9 +2709,10 @@ void CAutomobile::SetupSuspensionLines() {
             const auto sphBottomZ = sph.m_vecCenter.z - sph.m_fRadius;
             if (sphBottomZ < sphBottomMinZ) {
                 if (sph.m_fRadius > 0.4f) {
-                    // 0x6A6958-0x6A6976: the radius becomes max(0.4, centre.z - minBottom)
+                    // 0x6A6958-0x6A6976: the radius becomes max(0.4, centre.z - minBottom). 0x6A695F `fld 0.4 / fcomp st(1) / test ah,0x41 /
+                    // jne 0x6A6976` keeps newRadius for 0.4 < newRadius, == and NaN; only an ordered newRadius < 0.4 stores 0.4
                     const auto newRadius = sph.m_vecCenter.z - sphBottomMinZ;
-                    sph.m_fRadius = newRadius >= 0.4f ? newRadius : 0.4f;
+                    sph.m_fRadius = newRadius < 0.4f ? 0.4f : newRadius;
                 }
                 // 0x6A6979-0x6A6987: the centre is lifted to minBottom + radius for EVERY sphere below the clearance: the `radius > 0.4` test
                 // (0x6A6956 `jne 0x6A6979`) only skips the radius change above, not this store
@@ -5778,13 +5779,17 @@ void CAutomobile::ProcessSwingingDoor(eCarNodes nodeIdx, eDoors doorIdx)
 
             // Apply some additional forces to the flying component
             if (flyingObj) {
-                // Apply move speedsq (with some randomness in up/down direction)
-                flyingObj->m_vecMoveSpeed = m_vecMoveSpeed * 0.4f + m_matrix->GetRight() * 0.1f;
+                // Apply move speed (with some randomness in the sideways direction).
+                // exe 0x6AA096 (rand() & 1; ONE rand call, nothing else draws): `je 0x6AA0FE` is the EVEN arm.
+                //  odd : 0x6AA0E6 call 0x40FE30 (a+b): (moveSpeed*0.4 + right*0.1) then 0x6AA150 call 0x40FE30: + up*0.5
+                //  even: 0x6AA142 call 0x40FE60 (a-b): (moveSpeed*0.4 - right*0.1) then 0x6AA150 call 0x40FE30: + up*0.5
+                // The port added right*0.1 on both arms and flipped the sign of up/2 instead.
                 if (CGeneral::GetRandomNumber() % 2) {
-                    flyingObj->m_vecMoveSpeed += m_matrix->GetUp() / 2.f;
+                    flyingObj->m_vecMoveSpeed = m_vecMoveSpeed * 0.4f + m_matrix->GetRight() * 0.1f;
                 } else {
-                    flyingObj->m_vecMoveSpeed -= m_matrix->GetUp() / 2.f;
+                    flyingObj->m_vecMoveSpeed = m_vecMoveSpeed * 0.4f - m_matrix->GetRight() * 0.1f;
                 }
+                flyingObj->m_vecMoveSpeed += m_matrix->GetUp() / 2.f;
                 flyingObj->ApplyTurnForce(m_matrix->GetUp() * 10.f, m_matrix->GetForward());
             }
         }

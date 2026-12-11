@@ -504,6 +504,9 @@ float CWeapon::TargetWeaponRangeMultiplier(CEntity* target, CEntity* weaponOwner
 void CWeapon::DoBulletImpact(CEntity* firedBy, CEntity* victim, const CVector& startPoint, const CVector& endPoint, const CColPoint& hitCP, int32 incrementalHit) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog34Impact(firedBy, victim, startPoint, endPoint, hitCP, incrementalHit, _ReturnAddress());
+    // BOOTLOG121 NOTSA_BOOTLOG_TRACE (log only, pure reads): the hit (victim entity = e)
+    notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.impact", victim, "firedByType,firedByModel,sx,sy,sz,ex,ey,ez,hitx,hity,hitz,incr,victimTestShotInVeh", { firedBy ? (int)firedBy->GetType() : -1, firedBy ? (int)firedBy->m_nModelIndex : -1,
+        startPoint.x, startPoint.y, startPoint.z, endPoint.x, endPoint.y, endPoint.z, hitCP.m_vecPoint.x, hitCP.m_vecPoint.y, hitCP.m_vecPoint.z, (int)incrementalHit, victim && victim->GetIsTypePed() ? (victim->AsPed()->bTestForShotInVehicle ? 1 : 0) : -1 });
 #endif
     const auto firedByPed = firedBy && firedBy->GetIsTypePed() // exe 0x73B586: firedBy may be null here
         ? firedBy->AsPed()

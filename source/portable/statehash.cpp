@@ -4526,16 +4526,16 @@ void BootLog120Boat(const char* tag, const CEntity* veh, const char* names, std:
 
 // BOOTLOG121 (log only, off by default, pure reads). See statehash.h.
 static FILE* Bl121File(int which) {
-    static FILE* f[8] = {}; static bool init[8] = {};
-    static const char* const envs[8] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM", "NOTSA_BOOTLOG_GCCC", "NOTSA_BOOTLOG_IPL" };
+    static FILE* f[10] = {}; static bool init[10] = {};
+    static const char* const envs[10] = { "NOTSA_BOOTLOG_GUNCTL", "NOTSA_BOOTLOG_ATTR", "NOTSA_BOOTLOG_OBJ", "NOTSA_BOOTLOG_VDMG", "NOTSA_BOOTLOG_EXPCHK", "NOTSA_BOOTLOG_MEM", "NOTSA_BOOTLOG_GCCC", "NOTSA_BOOTLOG_IPL", "NOTSA_BOOTLOG_TRACE", "NOTSA_BOOTLOG_PHYS" };
     return Boot8File(envs[which], f[which], init[which]);
 }
 bool BootLog121On(int which, bool always) {
     if (!Bl121File(which)) return false;
     if (always) return true;
-    static const char* const recs[8] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC", "NOTSA_BOOTLOG_GCCC_REC", "NOTSA_BOOTLOG_IPL_REC" };
-    static const char* const defs[8] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162", "11080-11082", "2160-2162" };
-    static std::vector<std::pair<int, int>> ranges[8]; static bool rinit[8] = {};
+    static const char* const recs[10] = { "NOTSA_BOOTLOG_GUNCTL_REC", "NOTSA_BOOTLOG_ATTR_REC", "NOTSA_BOOTLOG_OBJ_REC", "NOTSA_BOOTLOG_VDMG_REC", "NOTSA_BOOTLOG_EXPCHK_REC", "NOTSA_BOOTLOG_MEM_REC", "NOTSA_BOOTLOG_GCCC_REC", "NOTSA_BOOTLOG_IPL_REC", "NOTSA_BOOTLOG_TRACE_REC", "NOTSA_BOOTLOG_PHYS_REC" };
+    static const char* const defs[10] = { "14630-14672", "1290-1301", "7440-7451", "8860-8862", "0-999999", "2160-2162", "11080-11082", "2160-2162", "6736-6736", "14585-14585" };
+    static std::vector<std::pair<int, int>> ranges[10]; static bool rinit[10] = {};
     if (!rinit[which]) { rinit[which] = true; ranges[which] = Boot30Ranges(recs[which], defs[which]); }
     return g_recording && Boot30In(ranges[which], LoadLogRecFrame());
 }
@@ -4572,7 +4572,7 @@ void BootLog121RowV(int which, const char* tag, const char* names, const std::ve
 static void Bl121Emit(int which, const char* tag, const CEntity* e, const char* names, const Bl121V* vb, const Bl121V* ve, bool always, bool callers, const char* extra) {
     if (!BootLog121On(which, always)) return;
     FILE* h = Bl121File(which);
-    static unsigned lastFc[8] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[8] = {};
+    static unsigned lastFc[10] = { ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u, ~0u }; static int seq[10] = {};
     const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if (fc != lastFc[which]) { lastFc[which] = fc; seq[which] = 0; }
     std::fprintf(h, "K rec=%d fc=%u seq=%d rand=%llu lcg=%08x now=%u %s", g_recording ? LoadLogRecFrame() : -1, fc, seq[which]++, (unsigned long long)RandCount(), (unsigned)RngState(), (unsigned)CTimer::GetTimeInMS(), tag);
     if (e) Ug114Ent(h, "e", e);

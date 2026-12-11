@@ -701,7 +701,12 @@ struct Bl121V {
 //!   impactDir, ped mass), "vd.out" (health before / after = health loss). Pair it with NOTSA_BOOTLOG_COL29 (_MODEL=420, same _REC): ApplyCollision / ApplyCollisionAlt rows with speeds, masses, intensities.
 //!   NOTSA_BOOTLOG_EXPCHK=<file> (no REC filter, rec -1 = boot): "ex.nonveh" = CExplosion::AddExplosion's car / quick car branch reached with a victim that is NOT a vehicle (the engine dummy lookup reads vehicle model info
 //!   of a ped / object model): explosion type, victim type / slot / model, the model info type, has RwObject, callers. Run it over all refs; an empty file = never happens.
-enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5, BL121_GCCC = 6, BL121_IPL = 7 };
+enum { BL121_GUNCTL = 0, BL121_ATTR = 1, BL121_OBJ = 2, BL121_VDMG = 3, BL121_EXPCHK = 4, BL121_MEM = 5, BL121_GCCC = 6, BL121_IPL = 7, BL121_TRACE = 8, BL121_PHYS = 9 };
+//!   NOTSA_BOOTLOG_TRACE=<file> (+ _REC, default 6736-6736): "tr.add" = CBulletTraces::AddTrace (muzzle, hit, lenOrig, lenNew, remaining, the 1st rand(2,5), whether the 2nd was drawn, the radius, callers; e = shooter),
+//!   "tr.impact" = CWeapon::DoBulletImpact (e = victim, shooter type/model, start / end / hit point, victim bTestForShotInVehicle), "tr.los.ped" = every ped a line-of-sight test considers (usesCollision, attached, alive,
+//!   bInVehicle, bTestForShotInVehicle, bIncludeBikers, bIncludeDeadPeds), "tr.pc" = CPed::ProcessControl entry (the ped order of the frame).
+//!   NOTSA_BOOTLOG_PHYS=<file> (+ _REC, default 14585-14585): CPhysical::ApplyCollisionAlt bDisableTurnForce branch: "alt.dtf" per call (e = this, other type / model, col point, normal, depth, moveSpeed before, dot, mass;
+//!   seq = call index in the frame), "alt.force" after ApplyMoveForce (force = damageIntensity, moveSpeed after). The camera rows for m28 are "ped.spd" / "ped.vec" in NOTSA_BOOTLOG_CAM26.
 //!   NOTSA_BOOTLOG_IPL=<file> (+ _REC, default 2160-2162): CIplStore::LoadIpls, stream IPL slot 77 (id 25332): "ipl.in" (point, avoidVeh flag, ms_disableStreaming, currArea, gbIplsNeededAtPosn + point, the slot's bbox
 //!   (left,bottom,right,top), loaded / loadRequested / ignoreWhenDeleted / disableDynamicStreaming / isInterior, point-in-bbox at margin -140 / -160 / -190 / 0, streaming load state), "ipl.req1" / "ipl.req2" = after SetIplsRequired
 //!   (point / needed point), "ipl.mce" = each CTheScripts::MissionCleanUp entity (type, handle, entity found, ped state / vehicle status, pos, area code, skip reason or processed, its pos in the bbox at -160,

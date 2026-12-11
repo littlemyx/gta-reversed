@@ -5041,6 +5041,7 @@ void CPed::ProcessControl()
     const notsa::rr::Ped45Scope ped45("CPed::ProcessControl", this); // BOOTLOG45 (log only)
     const notsa::rr::Tm64Scope tm64(this); // BOOTLOG64 (log only)
     const notsa::rr::Los92Scope los92(this); // BOOTLOG92 (log only)
+    notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.pc", this, "inVeh,testShotInVeh,usesCol", { bInVehicle ? 1 : 0, bTestForShotInVehicle ? 1 : 0, GetUsesCollision() ? 1 : 0 }); // BOOTLOG121 NOTSA_BOOTLOG_TRACE: ProcessControl order (log only)
 #endif
     // x87 keeps the (x*x + y*y) + z*z sum in extended precision (0x406DA0 returns it in ST0 without a sqrt)
     const auto SquaredMagnitudeExt = [](const CVector& v) -> double {

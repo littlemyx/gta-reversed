@@ -6632,6 +6632,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     }
     gFollowPedLastBeta = m_fHorizontalAngle;
     CAM26("ped.ab", "alpha,beta,zoomDist,clipDist,tgtx,tgty,tgtz", m_fVerticalAngle, m_fHorizontalAngle, zoomDist, clipDist, tgt.x, tgt.y, tgt.z);
+    CAM26("ped.spd", "alphaSpd,betaSpd,alphaSpd1f,betaSpd1f,ts,pedRot,pedAimRot,pedMvx,pedMvy,pedMvz,pedx,pedy,pedz", m_fAlphaSpeed, m_fBetaSpeed, m_fAlphaSpeedOverOneFrame, m_fBetaSpeedOverOneFrame, ts, ped->m_fCurrentRotation, ped->m_fAimingRotation, ped->GetMoveSpeed().x, ped->GetMoveSpeed().y, ped->GetMoveSpeed().z, ped->GetPosition().x, ped->GetPosition().y, ped->GetPosition().z); // BOOTLOG26 m28 13386-13388 (log only)
 
     {
         const double cosV = x87::cos((double)m_fVerticalAngle);
@@ -6713,6 +6714,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     GetVectorsReadyForRW();
 
     CAM26("ped.end", "srcx,srcy,srcz,curDist,areaIdx", m_vecSource.x, m_vecSource.y, m_vecSource.z, gCurDistForCam, (float)areaIdx);
+    CAM26("ped.vec", "frx,fry,frz,upx,upy,upz,up1x,up1y,up1z,tgtx,tgty,tgtz,alpha,beta", m_vecFront.x, m_vecFront.y, m_vecFront.z, m_vecUp.x, m_vecUp.y, m_vecUp.z, m_vecUpOverOneFrame.x, m_vecUpOverOneFrame.y, m_vecUpOverOneFrame.z, tgt.x, tgt.y, tgt.z, m_fVerticalAngle, m_fHorizontalAngle); // BOOTLOG26 (log only)
     if (areaIdx == 0
         && TheCamera.m_nWhoIsInControlOfTheCamera != 1u
         && ped->bIsStanding

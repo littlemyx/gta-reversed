@@ -1,5 +1,8 @@
 #include "StdInc.h"
 #include "BulletTraces.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CBulletTraces::InjectHooks()
 {
@@ -148,7 +151,16 @@ void CBulletTraces::AddTrace(const CVector& posMuzzle, const CVector& posBulletH
 
     const float traceLengthNew = CGeneral::GetRandomNumberInRange(0.0f, traceLengthOriginal);
     const float remaining      = traceLengthOriginal - traceLengthNew;
+#ifdef NOTSA_STATEHASH
+    // Same draws and order as the #else line (the 2nd rand only when the 1st is < remaining), split to log the values. BOOTLOG121 NOTSA_BOOTLOG_TRACE (log only)
+    const float trR1      = CGeneral::GetRandomNumberInRange(2.0f, 5.0f);
+    const bool  trSecond  = trR1 < remaining;
+    const float fRadius   = trSecond ? CGeneral::GetRandomNumberInRange(2.0f, 5.0f) : remaining;
+    notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.add", fromEntity, "mzx,mzy,mzz,hitx,hity,hitz,lenOrig,lenNew,remaining,r1,second,radius,weapon", { posMuzzle.x, posMuzzle.y, posMuzzle.z, posBulletHit.x, posBulletHit.y, posBulletHit.z,
+        traceLengthOriginal, traceLengthNew, remaining, trR1, trSecond ? 1 : 0, fRadius, (int)weaponType }, false, true);
+#else
     const float fRadius        = CGeneral::GetRandomNumberInRange(2.0f, 5.0f) < remaining ? CGeneral::GetRandomNumberInRange(2.0f, 5.0f) : remaining;
+#endif
 
     CVector from = posMuzzle + dir * traceLengthNew;
     CVector to = from + dir * fRadius;

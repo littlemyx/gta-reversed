@@ -1678,10 +1678,18 @@ bool CPhysical::ApplyCollisionAlt(CPhysical* entity, CColPoint& colPoint, float&
     if (physicalFlags.bDisableTurnForce)
     {
         float fSpeedDotProduct = DotProduct(&m_vecMoveSpeed, &colPoint.m_vecNormal);
+#ifdef NOTSA_STATEHASH
+        // BOOTLOG121 NOTSA_BOOTLOG_PHYS (log only, pure reads): ApplyCollisionAlt bDisableTurnForce branch, per call (seq = call index in the frame)
+        notsa::rr::BootLog121Row(notsa::rr::BL121_PHYS, "alt.dtf", this, "otherType,otherModel,ptx,pty,ptz,nx,ny,nz,depth,mvx,mvy,mvz,dot,mass", { entity ? (int)entity->GetType() : -1, entity ? (int)entity->m_nModelIndex : -1,
+            colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z, fSpeedDotProduct, m_fMass });
+#endif
         if (fSpeedDotProduct < 0.0f)
         {
             damageIntensity = -(fSpeedDotProduct * m_fMass);
             ApplyMoveForce(colPoint.m_vecNormal * damageIntensity);
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog121Row(notsa::rr::BL121_PHYS, "alt.force", this, "force,mvx,mvy,mvz", { damageIntensity, m_vecMoveSpeed.x, m_vecMoveSpeed.y, m_vecMoveSpeed.z });
+#endif
 
             float fCollisionImpact1 = damageIntensity / m_fMass;
             AudioEngine.ReportCollision(

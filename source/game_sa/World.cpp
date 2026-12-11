@@ -1848,6 +1848,11 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
         switch (entity->GetType()) {
         case ENTITY_TYPE_PED: {
             const auto ped = entity->AsPed();
+#ifdef NOTSA_STATEHASH
+            // BOOTLOG121 NOTSA_BOOTLOG_TRACE (log only, pure reads): every ped a line-of-sight test considers
+            notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.los.ped", ped, "usesCol,attached,alive,inVeh,testShotInVeh,inclBikers,inclDead", { ped->GetUsesCollision() ? 1 : 0, ped->m_pAttachedTo ? 1 : 0, ped->IsAlive() ? 1 : 0,
+                ped->bInVehicle ? 1 : 0, ped->bTestForShotInVehicle ? 1 : 0, bIncludeBikers ? 1 : 0, bIncludeDeadPeds ? 1 : 0 });
+#endif
             if (ped->GetUsesCollision()
                 || ped->m_pAttachedTo
                 || (bIncludeDeadPeds && !ped->IsAlive())

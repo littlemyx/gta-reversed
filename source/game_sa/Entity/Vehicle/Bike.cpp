@@ -2391,24 +2391,26 @@ void CBike::DoSoftGroundResistance(uint32& extraHandlingFlags) {
 
     if (IsAnyWheelOnSurface([](auto surface) { return g_surfaceInfos.GetAdhesionGroup(surface) == ADHESION_GROUP_SAND; })) {
         // Speed component along the up vector
-        const x87d upSpeed = m_vecMoveSpeed.z * up.z + m_vecMoveSpeed.y * up.y + m_vecMoveSpeed.x * up.x;
+        // 0x6B6DFD..0x6B6E11: every product / sum is on the x87 stack (no float rounding before the three fstp at 0x6B6E18/0x6B6E1E/0x6B6E28)
+        const x87d upSpeed = (x87d)m_vecMoveSpeed.z * (x87d)up.z + (x87d)m_vecMoveSpeed.y * (x87d)up.y + (x87d)m_vecMoveSpeed.x * (x87d)up.x;
 
         const float upX = (float)(upSpeed * up.x);
         const float upY = (float)(upSpeed * up.y);
         const float upZ = (float)(upSpeed * up.z);
 
-        x87d vx = m_vecMoveSpeed.x - upX;
-        x87d vy = m_vecMoveSpeed.y - upY;
-        float  vz = (float)(m_vecMoveSpeed.z - upZ);
+        x87d vx = (x87d)m_vecMoveSpeed.x - (x87d)upX; // 0x6B6E2C..0x6B6E3D: fsub of the spilled floats, results stay on the stack (only vz is fstp'd at 0x6B6E41)
+        x87d vy = (x87d)m_vecMoveSpeed.y - (x87d)upY;
+        float  vz = (float)((x87d)m_vecMoveSpeed.z - (x87d)upZ);
 
         if (m_GasPedal > 0.3f) {
-            if (vz * vz + vy * vy + vx * vx < 0.3f * 0.3f) {
+            // 0x6B6E58..0x6B6E7F: vz*vz + vy*vy + vx*vx unrounded against 0.3*0.3 (fld/fmul of the float constant, fcompp / test ah,0x41 / jne: add 4 only for an ordered sum < r*r)
+            if ((x87d)vz * (x87d)vz + vy * vy + vx * vx < (x87d)0.3f * (x87d)0.3f) {
                 extraHandlingFlags += 4;
             }
 
             // Remove the forward component
             const auto& fwd = GetForward();
-            const x87d fwdSpeed = vz * fwd.z + vy * fwd.y + vx * fwd.x;
+            const x87d fwdSpeed = (x87d)vz * (x87d)fwd.z + vy * (x87d)fwd.y + vx * (x87d)fwd.x; // 0x6B6E8B..0x6B6E9E, vz is the float spilled at 0x6B6E41
 
             const float  fwdX = (float)(fwdSpeed * fwd.x);
             const float  fwdY = (float)(fwdSpeed * fwd.y);
@@ -2419,21 +2421,22 @@ void CBike::DoSoftGroundResistance(uint32& extraHandlingFlags) {
             vz = (float)(vz - fwdZ);
         }
 
-        const x87d mult  = -(CTimer::GetTimeStep() * m_fMass * 0.02f);
+        const x87d mult  = -((x87d)CTimer::GetTimeStep() * (x87d)m_fMass * (x87d)0.02f); // 0x6B6ED1..0x6B6EE8: fld/fmul/fmul/fchs on the stack, fst only spills a float copy
         const float  multF = (float)mult; // `fst` spills it, the x product still uses the register
         ApplyMoveForce(CVector{ (float)(mult * vx), (float)(vy * multF), vz * multF });
         return;
     }
 
     if (IsAnyWheelOnSurface([](auto surface) { return surface == SURFACE_RAILTRACK; })) {
-        const x87d upSpeed = m_vecMoveSpeed.z * up.z + m_vecMoveSpeed.y * up.y + m_vecMoveSpeed.x * up.x;
+        // 0x6B6FA5..0x6B6FE8: products and sums unrounded; x of the up part stays on the stack (fsubr [esi+0x44]), y / z are fstp'd first (0x6B6FC8 / 0x6B6FD3), vz is fstp'd at 0x6B6FE8
+        const x87d upSpeed = (x87d)m_vecMoveSpeed.z * (x87d)up.z + (x87d)m_vecMoveSpeed.y * (x87d)up.y + (x87d)m_vecMoveSpeed.x * (x87d)up.x;
         const x87d upX     = upSpeed * up.x; // stays in the register
         const float  upY     = (float)(upSpeed * up.y);
         const float  upZ     = (float)(upSpeed * up.z);
-        const x87d vx      = m_vecMoveSpeed.x - upX;
-        const x87d vy      = m_vecMoveSpeed.y - upY;
-        const float  vz      = (float)(m_vecMoveSpeed.z - upZ);
-        const float  mult    = (float)-(CTimer::GetTimeStep() * m_fMass * 0.003f);
+        const x87d vx      = (x87d)m_vecMoveSpeed.x - upX;
+        const x87d vy      = (x87d)m_vecMoveSpeed.y - (x87d)upY;
+        const float  vz      = (float)((x87d)m_vecMoveSpeed.z - (x87d)upZ);
+        const float  mult    = (float)-((x87d)CTimer::GetTimeStep() * (x87d)m_fMass * (x87d)0.003f); // 0x6B6FEC..0x6B7000: fld/fmul/fmul/fchs, one fstp float
         ApplyMoveForce(CVector{ (float)(vx * mult), (float)(vy * mult), vz * mult });
     }
 }

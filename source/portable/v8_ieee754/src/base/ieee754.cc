@@ -16,6 +16,8 @@
 #include "src/base/ieee754.h"
 
 #include <cmath>
+#include <cstdint>
+#include <cstring>
 #include <limits>
 
 #include "src/base/build_config.h"
@@ -27,6 +29,17 @@ namespace base {
 namespace ieee754 {
 
 namespace {
+
+// NOTSA (GTA SA parity): a domain error returns the real indefinite = negative quiet NaN 0xFFF8000000000000 (ffc00000 as float), like the x87 and the exe's MSVC CRT
+// (acos / asin 0x822380 / 0x821E70 load it from 0x8E3130; log / pow return it too). Upstream V8 returned +NaN (signaling_NaN / quiet_NaN, 7ff8... after quieting).
+// A NaN input still comes back as that NaN (x + x). m77 rec 9074: acos(1.00000072) gave 7fc00000 here, -NaN in the exe.
+inline double DomainErrorNaN() {
+  const uint64_t bits = 0xFFF8000000000000ull;
+  double d;
+  std::memcpy(&d, &bits, sizeof(d));
+  return d;
+}
+
 
 /* Disable "potential divide by 0" warning in Visual Studio compiler. */
 
@@ -889,7 +902,7 @@ double acos(double x) {
       else
         return pi + 2.0 * pio2_lo; /* acos(-1)= pi */
     }
-    return std::numeric_limits<double>::signaling_NaN();  // acos(|x|>1) is NaN
+    return DomainErrorNaN();  // acos(|x|>1) is NaN
   }
   if (ix < 0x3FE00000) {                            /* |x| < 0.5 */
     if (ix <= 0x3C600000) return pio2_hi + pio2_lo; /*if|x|<2**-57*/
@@ -942,7 +955,7 @@ double acosh(double x) {
   uint32_t lx;
   EXTRACT_WORDS(hx, lx, x);
   if (hx < 0x3FF00000) { /* x < 1 */
-    return std::numeric_limits<double>::signaling_NaN();
+    return DomainErrorNaN();
   } else if (hx >= 0x41B00000) { /* x > 2**28 */
     if (hx >= 0x7FF00000) {      /* x is inf of NaN */
       return x + x;
@@ -1019,7 +1032,7 @@ double asin(double x) {
     if (((ix - 0x3FF00000) | lx) == 0) { /* asin(1)=+-pi/2 with inexact */
       return x * pio2_hi + x * pio2_lo;
     }
-    return std::numeric_limits<double>::signaling_NaN();  // asin(|x|>1) is NaN
+    return DomainErrorNaN();  // asin(|x|>1) is NaN
   } else if (ix < 0x3FE00000) {     /* |x|<0.5 */
     if (ix < 0x3E400000) {          /* if |x| < 2**-27 */
       if (huge + x > one) return x; /* return x with inexact if x!=0*/
@@ -1561,7 +1574,7 @@ double atanh(double x) {
   ix = hx & 0x7FFFFFFF;
   if ((ix | ((lx | NegateWithWraparound<int32_t>(lx)) >> 31)) > 0x3FF00000) {
     /* |x|>1 */
-    return std::numeric_limits<double>::signaling_NaN();
+    return DomainErrorNaN();
   }
   if (ix == 0x3FF00000) {
     return x > 0 ? std::numeric_limits<double>::infinity()
@@ -1658,7 +1671,7 @@ double log(double x) {
       return -std::numeric_limits<double>::infinity(); /* log(+-0)=-inf */
     }
     if (hx < 0) {
-      return std::numeric_limits<double>::signaling_NaN(); /* log(-#) = NaN */
+      return DomainErrorNaN(); /* log(-#) = NaN */
     }
     k -= 54;
     x *= two54; /* subnormal number, scale up x */
@@ -1803,7 +1816,7 @@ double log1p(double x) {
       if (x == -1.0)
         return -std::numeric_limits<double>::infinity(); /* log1p(-1)=+inf */
       else
-        return std::numeric_limits<double>::signaling_NaN();  // log1p(x<-1)=NaN
+        return DomainErrorNaN();  // log1p(x<-1)=NaN
     }
     if (ax < 0x3E200000) {    /* |x| < 2**-29 */
       if (two54 + x > zero    /* raise inexact */
@@ -1984,7 +1997,7 @@ double log2(double x) {
       return -std::numeric_limits<double>::infinity(); /* log(+-0)=-inf */
     }
     if (hx < 0) {
-      return std::numeric_limits<double>::signaling_NaN(); /* log(-#) = NaN */
+      return DomainErrorNaN(); /* log(-#) = NaN */
     }
     k -= 54;
     x *= two54; /* subnormal number, scale up x */
@@ -2091,7 +2104,7 @@ double log10(double x) {
       return -std::numeric_limits<double>::infinity(); /* log(+-0)=-inf */
     }
     if (hx < 0) {
-      return std::numeric_limits<double>::quiet_NaN(); /* log(-#) = NaN */
+      return DomainErrorNaN(); /* log(-#) = NaN */
     }
     k -= 54;
     x *= two54; /* subnormal number, scale up x */
@@ -2743,7 +2756,7 @@ double pow(double x, double y) {
       if (hx < 0) {
         if (((ix - 0x3ff00000) | yisint) == 0) {
           /* (-1)**non-int is NaN */
-          z = std::numeric_limits<double>::signaling_NaN();
+          z = DomainErrorNaN();
         } else if (yisint == 1) {
           z = -z; /* (x<0)**odd = -(|x|**odd) */
         }
@@ -2756,7 +2769,7 @@ double pow(double x, double y) {
 
   /* (x<0)**(non-int) is NaN */
   if ((n | yisint) == 0) {
-    return std::numeric_limits<double>::signaling_NaN();
+    return DomainErrorNaN();
   }
 
   s = one; /* s (sign of result -ve**odd) = -1 else = 1 */

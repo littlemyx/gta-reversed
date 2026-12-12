@@ -5475,7 +5475,46 @@ void BootLog148Take(const CReference* node) {
     Rs2Entry& e = g_rs2[idx]; e.set = true;
     for (int i = 0; i < 3; i++) e.ra[i] = bt[i] ? (uint32_t)((uintptr_t)bt[i] - modBase) : 0u;
 }
-static void BootLogRefSites2Frame() {
+// BOOTLOG150 OBJNEW (log only, off by default, pure reads). NOTSA_BOOTLOG_OBJNEW=<file>, NOTSA_BOOTLOG_OBJNEW_REC=lo-hi[,lo-hi..] recorded frames (default 2-6). See statehash.h.
+static FILE* Objnew150File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_OBJNEW", f, init); }
+static bool Objnew150Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_OBJNEW") != nullptr;
+    if (!any || !Objnew150File() || !g_recording) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_OBJNEW_REC", "2-6");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLog150Row(const char* tag, const CObject* o, int model) {
+    if (!Objnew150Win()) return;
+    FILE* h = Objnew150File();
+    int slot = -1;
+    if (o) { auto* pool = GetObjectPool(); if (pool && pool->IsPtrFromPool(const_cast<CObject*>(o))) slot = (int)pool->GetIndex(o); }
+    std::fprintf(h, "objnew rec=%d fc=%u tag=%s slot=%d model=%d obj=%p callers=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag, slot, model, (const void*)o);
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[12] = {}; const USHORT c = RtlCaptureStackBackTrace(1, 12, bt, nullptr); // skip 1 = inside the hooked function (ctor / Create / new); bt[0] = it, bt[1] = its caller ...
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+static void BootLog150Frame() {
+    if (!Objnew150Win()) return;
+    auto* pool = GetObjectPool(); if (!pool) return;
+    FILE* h = Objnew150File();
+    static std::vector<const CObject*> prev; // pointer per slot at the previous frame end (null = free)
+    const int n = (int)pool->GetSize(); if ((int)prev.size() < n) prev.resize(n, nullptr);
+    for (int s = 0; s < n; s++) {
+        const CObject* o = pool->GetAt(s);
+        if (o && prev[s] != o) {
+            const auto& p = o->GetPosition();
+            std::fprintf(h, "objnew.new rec=%d fc=%u slot=%d model=%d objType=%d dummy=%d pos=%.3f,%.3f,%.3f usesCol=%d isStatic=%d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), s, (int)o->m_nModelIndex, (int)o->m_nObjectType, o->m_pDummyObject ? 1 : 0, p.x, p.y, p.z, (int)o->m_bUsesCollision, (int)o->m_bIsStatic);
+        }
+        prev[s] = o;
+    }
+    std::fflush(h);
+}static void BootLogRefSites2Frame() {
     FILE* h = RefSites2File(); if (!h || !g_recording) return;
     static std::vector<std::pair<int, int>> ranges; static bool rinit = false;
     if (!rinit) { rinit = true; const char* p = std::getenv("NOTSA_BOOTLOG_REFSITES2_REC"); std::string s = (p && p[0]) ? p : "500,3000,12000,35000"; size_t i = 0; while (i < s.size()) { size_t j = s.find(',', i); if (j == std::string::npos) j = s.size(); if (j > i) { const std::string tok = s.substr(i, j - i); const size_t d = tok.find('-'); const int lo = std::atoi(tok.c_str()); const int hi = d == std::string::npos ? lo : std::atoi(tok.c_str() + d + 1); ranges.emplace_back(lo, hi); } i = j + 1; } }
@@ -5575,6 +5614,7 @@ static void BootLogRefSitesFrame() {
     BootLogRefsFrame(); // REFS
     BootLogRefSitesFrame(); // REFSITES
     BootLogRefSites2Frame(); // REFSITES2 (BOOTLOG148)
+    BootLog150Frame(); // BOOTLOG150
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

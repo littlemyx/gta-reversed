@@ -779,6 +779,8 @@ void BootLog121LlDel(const char* tag, int id, bool mission); //!< LLIST: SetMode
 void BootLog121LlDump(); //!< LLIST: once per CStreaming::Update inside _REC
 void BootLogRefsFail(const CEntity* e); //!< NOTSA_BOOTLOG_REFS=<file>: one "# firstfail" line when RegisterReference finds the free list empty (per-frame "<rec> <used>" lines come from OnFrame)
 void BootLog148Take(const CReference* node); //!< NOTSA_BOOTLOG_REFSITES2=<file>: RegisterReference took this CReferences node; side table of the registering call-site return addresses (log only)
+//! BOOTLOG150 OBJNEW (log only, off by default, pure reads): NOTSA_BOOTLOG_OBJNEW=<file>, NOTSA_BOOTLOG_OBJNEW_REC=lo-hi[,..] (default 2-6). Row from every CObject ctor / CObject::Create / operator new: `objnew rec= fc= tag= slot= model= obj= callers=<12 RVAs rel. to the exe module base>` (callers[0] = the hooked function). At frame end `objnew.new` rows for every object pool slot that appeared since the previous frame end.
+void BootLog150Row(const char* tag, const CObject* o, int model);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)
 void BootLog121EntStr(const CEntity* e, const char* name, char* buf, size_t sz); //!< "name=tTYPE:slotN:mMODEL name.pos=hex/dec" (for the extra arg of a row)

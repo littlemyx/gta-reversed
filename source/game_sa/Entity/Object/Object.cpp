@@ -82,6 +82,9 @@ CObject::CObject() : CPhysical() {
     m_pDummyObject = nullptr;
     Init();
     m_nObjectType = eObjectType::OBJECT_UNKNOWN;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog150Row("ctor.default", this, (int)m_nModelIndex); // BOOTLOG150
+#endif
 }
 
 // 0x5A1D70
@@ -93,6 +96,9 @@ CObject::CObject(int32 modelId, bool bCreate) : CPhysical() {
         CEntity::SetModelIndexNoCreate(modelId);
 
     Init();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog150Row(bCreate ? "ctor.model.create" : "ctor.model.nocreate", this, (int)m_nModelIndex); // BOOTLOG150
+#endif
 }
 
 // 0x5A1DF0
@@ -141,6 +147,7 @@ CObject::CObject(CDummyObject* dummyObj) : CPhysical() {
         const auto& p = GetPosition(); const float h = GetHeading(); uint32 hb, db; std::memcpy(&hb, &h, 4); std::memcpy(&db, &dummyHeading79, 4);
         notsa::rr::BootLog79(m_nModelIndex, "N", "obj=%p dummy=%p dummyHadRw=%d pos=%.3f,%.3f,%.3f dummyHeading=%.9g/%08x heading=%.9g/%08x", (const void*)this, (const void*)dummyObj, dummyHadRw79, p.x, p.y, p.z, dummyHeading79, db, h, hb);
     }
+    notsa::rr::BootLog150Row("ctor.dummy", this, (int)m_nModelIndex); // BOOTLOG150
 #endif
 }
 
@@ -182,12 +189,20 @@ CObject::~CObject() {
 
 // 0x5A1EE0
 void* CObject::operator new(size_t size) {
-    return GetObjectPool()->New();
+    auto* const p150 = GetObjectPool()->New();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog150Row("new", (const CObject*)p150, -1); // BOOTLOG150
+#endif
+    return p150;
 }
 
 // 0x5A1EF0
 void* CObject::operator new(size_t size, int32 poolRef) {
-    return GetObjectPool()->NewAt(poolRef);
+    auto* const p150 = GetObjectPool()->NewAt(poolRef);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog150Row("newAt", (const CObject*)p150, -1); // BOOTLOG150
+#endif
+    return p150;
 }
 
 // 0x5A1F20
@@ -1390,6 +1405,9 @@ bool CObject::CanBeUsedToTakeCoverBehind() {
 
 // 0x5A1F60
 CObject* CObject::Create(int32 modelIndex, bool bUnused) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog150Row("Create.model", nullptr, modelIndex); // BOOTLOG150
+#endif
     GetObjectPool()->SetDealWithNoMemory(true);
     auto* obj = new CObject(modelIndex, false); //BUG? most likely the unused parameter was supposed to be passed to the constructor
     GetObjectPool()->SetDealWithNoMemory(false);
@@ -1405,6 +1423,9 @@ CObject* CObject::Create(int32 modelIndex, bool bUnused) {
 
 // 0x5A2070
 CObject* CObject::Create(CDummyObject* dummyObject) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog150Row("Create.dummy", nullptr, dummyObject ? (int)dummyObject->m_nModelIndex : -1); // BOOTLOG150
+#endif
     GetObjectPool()->SetDealWithNoMemory(true);
     auto* obj = new CObject(dummyObject);
     GetObjectPool()->SetDealWithNoMemory(false);

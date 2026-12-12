@@ -3,6 +3,10 @@
 #ifdef NOTSA_STATEHASH
 #include "portable/statehash.h"
 #define CAM26(tag, names, ...) notsa::rr::BootLog26Cam(tag, names, { __VA_ARGS__ }) // BOOTLOG26 (log only)
+// BOOTLOG159 CAMSTR (log only, pure reads): rows go to the CT86 / CAMSTR file; every float as hex/%.9g; at most 32 floats per row (ring of BootLog13F)
+#define CSF(v) notsa::rr::BootLog13F(v)
+#define CS3(v) CSF((v).x), CSF((v).y), CSF((v).z)
+#define CSROW(tag, ...) do { if (notsa::rr::Ct86Want()) notsa::rr::BootLog86(tag, __VA_ARGS__); } while (0)
 #ifdef _MSC_VER
 #include <intrin.h>
 #define CAM26RA(tag) notsa::rr::BootLog26Ra(tag, _ReturnAddress()) // BOOTLOG27 (log only)
@@ -12,6 +16,9 @@
 #else
 #define CAM26(...)
 #define CAM26RA(...)
+#define CSROW(...) do {} while (0)
+#define CSF(v) ""
+#define CS3(v) "", "", ""
 #endif
 #include <numbers>
 
@@ -229,9 +236,11 @@ static float LimitPrecision(float v, int32 digits) {
 
 // 0x50A120
 static void LimitPrecision(CVector& v) {
+    CSROW("cs.lp.in", "v=%s,%s,%s", CS3(v));
     v.x = LimitPrecision(v.x, 4);
     v.y = LimitPrecision(v.y, 4);
     v.z = LimitPrecision(v.z, 4);
+    CSROW("cs.lp.out", "v=%s,%s,%s", CS3(v));
 }
 
 // 0x509CA0 (a `CCam` method in the original, `this->m_pCamTargetEntity` is passed in here)
@@ -768,12 +777,15 @@ bool CCam::GetLookFromLampPostPos(CEntity* target, CPed* cop, const CVector& vec
 
 // 0x509CE0
 void CCam::GetVectorsReadyForRW() {
+    CSROW("cs.gvr.in", "cam=%d mode=%d front=%s,%s,%s up=%s,%s,%s", (int)(this - TheCamera.m_aCams.data()), (int)m_nMode, CS3(m_vecFront), CS3(m_vecUp));
     m_vecFront.Normalise();
+    CSROW("cs.gvr.norm", "cam=%d front=%s,%s,%s", (int)(this - TheCamera.m_aCams.data()), CS3(m_vecFront));
     if (m_vecFront.x == 0.0f && m_vecFront.y == 0.0f) {
         m_vecFront.x = m_vecFront.y = 0.0001f;
     }
     const auto a = CrossProduct(m_vecFront, { 0.0f, 0.0f, 1.0f }).Normalized();
     m_vecUp = CrossProduct(a, m_vecFront);
+    CSROW("cs.gvr.out", "cam=%d front=%s,%s,%s right=%s,%s,%s up=%s,%s,%s", (int)(this - TheCamera.m_aCams.data()), CS3(m_vecFront), CS3(a), CS3(m_vecUp));
 }
 
 // 0x513E40 -- not tested
@@ -5416,6 +5428,10 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
     const bool bReset = m_bResetStatics;
     m_fCaMaxDistance  = dist;
     m_fCaMinDistance  = 3.5f;
+    { const auto& vm = veh->GetMatrix(); const auto* te = m_pCamTargetEntity; // BOOTLOG159 (log only, pure reads)
+      CSROW("cs.car.in1", "mode=%d camType=%d veh=%d/%d target=%s,%s,%s tgt=%s,%s,%s vpos=%s,%s,%s tePos=%s,%s,%s ts=%s", (int)m_nMode, (int)camType, (int)veh->m_nModelIndex, (int)veh->m_nVehicleSubType, CS3(target), CS3(tgt), CS3(veh->GetPosition()), CS3(te->GetPosition()), CSF(ts));
+      CSROW("cs.car.in2", "right=%s,%s,%s fwd=%s,%s,%s up=%s,%s,%s moveSpeed=%s,%s,%s turnSpeed=%s,%s,%s", CS3(vm.GetRight()), CS3(vm.GetForward()), CS3(vm.GetUp()), CS3(veh->m_vecMoveSpeed), CS3(veh->m_vecTurnSpeed));
+      CSROW("cs.car.in3", "caMaxDist=%s caMinDist=%s dist=%s minDist=%s maxDist=%s elev=%s zoomSmoothed=%s tweakDist=%s tweakAngle=%s tweakAlt=%s carZoom=%d bReset=%d camBehind=%d camInFront=%d bFlag=%d fov=%s alphaSpd=%s betaSpd=%s dist_=%s", CSF(m_fCaMaxDistance), CSF(m_fCaMinDistance), CSF(dist), CSF(minDist), CSF(maxDist), CSF(elevAngle), CSF(TheCamera.m_fCarZoomSmoothed), CSF(TheCamera.m_fCurrentTweakDistance), CSF(TheCamera.m_fCurrentTweakAngle), CSF(TheCamera.m_fCurrentTweakAltitude), (int)TheCamera.m_nCarZoom, (int)bReset, (int)TheCamera.m_bCamDirectlyBehind, (int)TheCamera.m_bCamDirectlyInFront, (int)bFlag, CSF(m_fFOV), CSF(m_fAlphaSpeed), CSF(m_fBetaSpeed), CSF(m_fDistance)); }
 
     if (!bReset) {
         if (veh->m_nVehicleSubType == VEHICLE_TYPE_AUTOMOBILE || veh->m_nVehicleSubType == VEHICLE_TYPE_BIKE) {
@@ -5548,6 +5564,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         betaVel = (float)((wantedBeta - (x87d)m_fHorizontalAngle) / (x87d)(1.0f > ts ? 1.0f : ts));
     }
 
+    CSROW("cs.car.beta", "behindBeta=%s moveBeta=%s betaVel=%s betaStepLimit=%s betaCatchUp=%s front=%s,%s,%s", CSF((float)behindBeta), CSF((float)moveBeta), CSF(betaVel), CSF(betaStepLimit), CSF((float)betaCatchUp), CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
     // Vertical angle at which the camera looks at the vehicle (at the moment)
     float alphaTarget = (float)x87::asin((double)std::clamp(m_vecFront.z, -1.0f, 1.0f));
 
@@ -5807,6 +5824,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         m_fAlphaSpeed    = 0.0f;
     }
 
+    CSROW("cs.car.spd", "pitchIn=%s yawIn=%s alphaSpd=%s betaSpd=%s alphaDelta=%s alphaStep=%s alphaTarget=%s maxAlpha=%s bMouse=%d alpha=%s beta=%s", CSF(pitchIn), CSF(yawIn), CSF(m_fAlphaSpeed), CSF(m_fBetaSpeed), CSF(alphaDelta), CSF(alphaStep), CSF(alphaTarget), CSF(maxAlpha), (int)bMouse, CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle)); // BOOTLOG159 (log only, pure reads)
     // Get rid of tiny changes
     if (std::fabs((x87d)gFollowCarPrevAlpha - (x87d)m_fVerticalAngle) < 0.0001f) {
         m_fVerticalAngle = gFollowCarPrevAlpha;
@@ -5825,6 +5843,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         m_vecFront.z      = (float)x87::sin((double)m_fVerticalAngle);
     }
 
+    CSROW("cs.car.fr0", "front=%s,%s,%s alpha=%s beta=%s", CS3(m_vecFront), CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle)); // BOOTLOG159 (log only, pure reads)
     // NOTE: This rounds the *previous* source, it's overwritten below
     LimitPrecision(m_vecSource);
     GetVectorsReadyForRW();
@@ -5865,6 +5884,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
         m_avecTargetHistoryPos[1].z = (float)((x87d)tgt.z - (x87d)sinAf * (x87d)dist);
     }
 
+    CSROW("cs.car.hist", "h0=%s,%s,%s h1=%s,%s,%s h2=%s,%s,%s fudge=%s,%s,%s alphaTargetPlusElev=%s dist=%s minDist=%s", CS3(m_avecTargetHistoryPos[0]), CS3(m_avecTargetHistoryPos[1]), CS3(m_avecTargetHistoryPos[2]), CS3(m_vecTargetCoorsForFudgeInter), CSF(alphaTarget), CSF(dist), CSF(minDist)); // BOOTLOG159 (log only, pure reads)
     CCamera::SetColVarsVehicle(static_cast<eVehicleType>(camType), static_cast<int32>(TheCamera.m_nCarZoom));
 
     if (gCameraDirection == 3) {
@@ -5887,6 +5907,7 @@ void CCam::Process_FollowCar_SA(const CVector& target, float orientation, float 
     GetVectorsReadyForRW();
 
     CAM26("car.exit", "srcx,srcy,srcz,alpha,beta", m_vecSource.x, m_vecSource.y, m_vecSource.z, m_fVerticalAngle, m_fHorizontalAngle);
+    CSROW("cs.car.exit", "src=%s,%s,%s front=%s,%s,%s up=%s,%s,%s fov=%s alpha=%s beta=%s alphaSpd=%s betaSpd=%s caMax=%s caMin=%s", CS3(m_vecSource), CS3(m_vecFront), CS3(m_vecUp), CSF(m_fFOV), CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle), CSF(m_fAlphaSpeed), CSF(m_fBetaSpeed), CSF(m_fCaMaxDistance), CSF(m_fCaMinDistance)); // BOOTLOG159 (log only, pure reads)
     gCamFollowCarLookAt = tgt;
 }
 
@@ -6180,6 +6201,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         minDist = zoomDist;
     }
     CAM26("ped.entry", "tgtx,tgty,tgtz,zoomDist,minDist,alpha,beta,srcx,srcy,srcz,curDist,h0x,h0y,h0z,h1x,h1y,h1z", tgt.x, tgt.y, tgt.z, zoomDist, minDist, m_fVerticalAngle, m_fHorizontalAngle, m_vecSource.x, m_vecSource.y, m_vecSource.z, gCurDistForCam, m_avecTargetHistoryPos[0].x, m_avecTargetHistoryPos[0].y, m_avecTargetHistoryPos[0].z, m_avecTargetHistoryPos[1].x, m_avecTargetHistoryPos[1].y, m_avecTargetHistoryPos[1].z);
+    CSROW("cs.ped.in", "mode=%d target=%s,%s,%s tgt=%s,%s,%s alpha=%s beta=%s src=%s,%s,%s front=%s,%s,%s bFlag=%d bReset=%d camBehind=%d camInFront=%d garage=%d transState=%d fov=%s ts=%s zoomDist=%s minDist=%s pedHead=%s", (int)m_nMode, CS3(target), CS3(tgt), CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle), CS3(m_vecSource), CS3(m_vecFront), (int)bFlag, (int)m_bResetStatics, (int)TheCamera.m_bCamDirectlyBehind, (int)TheCamera.m_bCamDirectlyInFront, (int)TheCamera.m_bJustCameOutOfGarage, (int)TheCamera.m_bTransitionState, CSF(m_fFOV), CSF(ts), CSF(zoomDist), CSF(minDist), CSF((float)PedHeadingExt(ped))); // BOOTLOG159 (log only, pure reads)
     gFollowPedLastZoomDist = zoomDist; // NOTE: Stored back into `TheCamera.m_fPedZoomSmoothed` on reset (see below)
 
     // Not-yet-"extended" alpha offset
@@ -6246,12 +6268,14 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         m_bCollisionChecksOn       = true;
 
         const bool bKeepAngles = TheCamera.m_bJustCameOutOfGarage || bFlag;
+        CSROW("cs.ped.rst0", "alphaBefore=%s betaBefore=%s keepAngles=%d tgt=%s,%s,%s alphaOff=%s pedHeadExt=%s/%.17g", CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle), (int)bKeepAngles, CS3(tgt), CSF(alphaOff), CSF((float)PedHeadingExt(ped)), (double)PedHeadingExt(ped)); // BOOTLOG159 (log only, pure reads)
         if (!bKeepAngles) {
             const x87d a     = X87R(PedHeadingExt(ped) - (double)HALF_PI);
             m_fHorizontalAngle = (float)a;
             if (TheCamera.m_bCamDirectlyInFront) {
                 m_fHorizontalAngle = (float)(a + (x87d)PI);
             }
+            CSROW("cs.ped.rst1", "a=%s/%.17g beta=%s", CSF((float)a), (double)a, CSF(m_fHorizontalAngle)); // BOOTLOG159 (log only, pure reads)
         }
 
         m_fBetaSpeed  = 0.0f;
@@ -6271,12 +6295,14 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
                 m_fVerticalAngle = (float)-x87::asin((double)c);
             }
         }
+        CSROW("cs.ped.rst2", "alpha=%s beta=%s bIsStanding=%d field578=%s,%s,%s fwd=%s,%s,%s", CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle), (int)ped->bIsStanding, CS3(ped->field_578), CS3(ped->GetForward())); // BOOTLOG159 (log only, pure reads)
 
         {
             const double cosV = x87::cos((double)m_fVerticalAngle);
             m_vecFront.x      = (float)-(X87R(x87::cos((double)m_fHorizontalAngle) * cosV));
             m_vecFront.y      = (float)-(X87R(x87::sin((double)m_fHorizontalAngle) * cosV));
             m_vecFront.z      = (float)x87::sin((double)m_fVerticalAngle);
+            CSROW("cs.ped.rst3", "cosV=%s/%.17g cosBeta=%s/%.17g sinBeta=%s/%.17g sinAlpha=%s/%.17g frontAfterSinCos=%s,%s,%s", CSF((float)cosV), cosV, CSF((float)x87::cos((double)m_fHorizontalAngle)), x87::cos((double)m_fHorizontalAngle), CSF((float)x87::sin((double)m_fHorizontalAngle)), x87::sin((double)m_fHorizontalAngle), CSF((float)x87::sin((double)m_fVerticalAngle)), x87::sin((double)m_fVerticalAngle), CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
         }
 
         // NOTE: The x/y products stay in the FPU registers (exact), only the z one is stored to a float first
@@ -6293,9 +6319,11 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         m_avecTargetHistoryPos[1] = Offset(zoomDist);
         m_nCurrentHistoryPoints   = 0;
 
+        CSROW("cs.ped.rst4", "h0=%s,%s,%s h1=%s,%s,%s zoomDist=%s clipDist=%s tgt=%s,%s,%s", CS3(m_avecTargetHistoryPos[0]), CS3(m_avecTargetHistoryPos[1]), CSF(zoomDist), CSF(clipDist), CS3(tgt)); // BOOTLOG159 (log only, pure reads)
         if (!TheCamera.m_bJustCameOutOfGarage && !bFlag) {
             m_fVerticalAngle = -alphaOff;
         }
+        CSROW("cs.ped.rst5", "alphaAfterNegAlphaOff=%s alphaOff=%s swim=%d jetpack=%d", CSF(m_fVerticalAngle), CSF(alphaOff), (int)(ped->GetIntelligence()->GetTaskSwim() != nullptr), (int)(ped->GetIntelligence()->GetTaskJetPack() != nullptr)); // BOOTLOG159 (log only, pure reads)
 
         if (const auto* const swim = ped->GetIntelligence()->GetTaskSwim(); swim && swim->m_nSwimState != SWIM_UNDERWATER_SPRINTING) {
             m_fVerticalAngle = -0.261799395f + m_fVerticalAngle; // -15 deg
@@ -6327,7 +6355,9 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     m_vecFront.x = tgt.x - m_avecTargetHistoryPos[0].x;
     m_vecFront.y = tgt.y - m_avecTargetHistoryPos[0].y;
     m_vecFront.z = tgt.z - m_avecTargetHistoryPos[0].z;
+    CSROW("cs.ped.fr0", "tgt=%s,%s,%s h0=%s,%s,%s frontRaw=%s,%s,%s alphaAfterReset=%s betaAfterReset=%s", CS3(tgt), CS3(m_avecTargetHistoryPos[0]), CS3(m_vecFront), CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle)); // BOOTLOG159 (log only, pure reads)
     m_vecFront.Normalise();
+    CSROW("cs.ped.fr1", "frontNorm=%s,%s,%s", CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
 
     {
         const x87d dx   = (x87d)tgt.x - (x87d)m_avecTargetHistoryPos[1].x;
@@ -6425,6 +6455,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         const float c  = (1.0f < fz) ? 1.0f : ((fz < -1.0f) ? -1.0f : fz);
         alphaCur       = (float)x87::asin((double)c);
     }
+    CSROW("cs.ped.a0", "asinFz=%s pedBeta=%s camBeta=%s betaVelTarget=%s sp1=%s sp2=%s betaDelta=%s rotScale=%s pitchScale=%s gbBehind=%d moveSpd=%s,%s,%s", CSF(alphaCur), CSF(pedBeta), CSF(camBeta), CSF(betaVelTarget), CSF(sp1), CSF(sp2), CSF((float)betaDelta), CSF(rotScale), CSF(pitchScale), (int)gbFollowPedCamBehindPlayer, CS3(ped->m_vecMoveSpeed)); // BOOTLOG159 (log only, pure reads)
 
     {
         // Don't look up/down too much if the ped is walking away from the camera
@@ -6476,6 +6507,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         }
         pitchDelta = v;
     }
+    CSROW("cs.ped.a1", "alphaBeforeOff=%s pitchDelta=%s/%.17g alphaOff=%s alphaMax=%s alphaMinMag=%s", CSF(alphaCur), CSF((float)pitchDelta), (double)pitchDelta, CSF(alphaOff), CSF(alphaMax), CSF(alphaMinMag)); // BOOTLOG159 (log only, pure reads)
     alphaCur = (float)(((x87d)alphaCur + pitchDelta) - (x87d)alphaOff);
 
     if (alphaCur > alphaMax) {
@@ -6613,6 +6645,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         vertDelta = alphaStep;
     }
 
+    CSROW("cs.ped.a2", "alphaCurFinal=%s alphaStep=%s vertDelta=%s alphaPrev=%s stickUD=%s stickLR=%s alphaSpd=%s betaSpd=%s bMouseCam=%d", CSF(alphaCur), CSF(alphaStep), CSF(vertDelta), CSF(m_fVerticalAngle), CSF(stickUD), CSF(stickLR), CSF(m_fAlphaSpeed), CSF(m_fBetaSpeed), (int)bMouseCam); // BOOTLOG159 (log only, pure reads)
     m_fVerticalAngle = vertDelta + m_fVerticalAngle;
     if (m_fVerticalAngle > alphaMax) {
         m_fVerticalAngle = alphaMax;
@@ -6640,6 +6673,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         m_vecFront.y      = (float)-(X87R(x87::sin((double)m_fHorizontalAngle) * cosV));
         m_vecFront.z      = (float)x87::sin((double)m_fVerticalAngle);
     }
+    CSROW("cs.ped.fr2", "alpha=%s beta=%s frontAfterSinCos=%s,%s,%s", CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle), CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
     GetVectorsReadyForRW();
 
     TheCamera.m_bCamDirectlyBehind  = false;
@@ -6692,6 +6726,7 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
 
     TheCamera.HandleCameraMotionForDucking(ped, &m_vecSource, &tgt, false);
     m_vecTargetCoorsForFudgeInter = tgt;
+    CSROW("cs.ped.duck", "src=%s,%s,%s tgt=%s,%s,%s front=%s,%s,%s", CS3(m_vecSource), CS3(tgt), CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
     LimitPrecision(m_vecSource);
     CAM26("ped.duck", "srcx,srcy,srcz,tgtx,tgty,tgtz,camDir", m_vecSource.x, m_vecSource.y, m_vecSource.z, tgt.x, tgt.y, tgt.z, (float)gCameraDirection);
 
@@ -6703,7 +6738,9 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         CCollision::bCamCollideWithObjects  = true;
         CCollision::bCamCollideWithPeds     = true;
         TheCamera.CameraColDetAndReact(&m_vecSource, &tgt);
+        CSROW("cs.ped.col", "afterColDetAndReact src=%s,%s,%s tgt=%s,%s,%s front=%s,%s,%s", CS3(m_vecSource), CS3(tgt), CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
         TheCamera.ImproveNearClip(nullptr, ped, &m_vecSource, &tgt);
+        CSROW("cs.ped.col2", "afterImproveNearClip src=%s,%s,%s front=%s,%s,%s", CS3(m_vecSource), CS3(m_vecFront)); // BOOTLOG159 (log only, pure reads)
         LimitPrecision(m_vecSource);
         CAM26("ped.near", "srcx,srcy,srcz", m_vecSource.x, m_vecSource.y, m_vecSource.z);
     }
@@ -6714,6 +6751,8 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
     GetVectorsReadyForRW();
 
     CAM26("ped.end", "srcx,srcy,srcz,curDist,areaIdx", m_vecSource.x, m_vecSource.y, m_vecSource.z, gCurDistForCam, (float)areaIdx);
+    CSROW("cs.ped.end", "src=%s,%s,%s front=%s,%s,%s up=%s,%s,%s tgt=%s,%s,%s alpha=%s beta=%s fov=%s", CS3(m_vecSource), CS3(m_vecFront), CS3(m_vecUp), CS3(tgt), CSF(m_fVerticalAngle), CSF(m_fHorizontalAngle), CSF(m_fFOV)); // BOOTLOG159 (log only, pure reads)
+    CSROW("cs.ped.idlecond", "areaIdx=%u whoInControl=%u standing=%d coop=%d fovLerp=%d moveLin=%d trackLin=%d sqMagMove=%s idleTicker=%d idleKickIn=%s idleLastFrame=%u fc=%u", (unsigned)areaIdx, (unsigned)TheCamera.m_nWhoIsInControlOfTheCamera, (int)ped->bIsStanding, (int)CGameLogic::IsCoopGameGoingOn(), (int)TheCamera.m_bFOVLerpProcessed, (int)TheCamera.m_bVecMoveLinearProcessed, (int)TheCamera.m_bVecTrackLinearProcessed, CSF((float)SqMagExt(ped->m_vecMoveSpeed)), (int)gIdleCam.m_IdleTickerFrames, CSF(gIdleCam.m_TimeControlsIdleForIdleToKickIn), (unsigned)gIdleCam.m_LastFrameProcessed, (unsigned)CTimer::GetFrameCounter()); // BOOTLOG159 (log only, pure reads)
     CAM26("ped.vec", "frx,fry,frz,upx,upy,upz,up1x,up1y,up1z,tgtx,tgty,tgtz,alpha,beta", m_vecFront.x, m_vecFront.y, m_vecFront.z, m_vecUp.x, m_vecUp.y, m_vecUp.z, m_vecUpOverOneFrame.x, m_vecUpOverOneFrame.y, m_vecUpOverOneFrame.z, tgt.x, tgt.y, tgt.z, m_fVerticalAngle, m_fHorizontalAngle); // BOOTLOG26 (log only)
     if (areaIdx == 0
         && TheCamera.m_nWhoIsInControlOfTheCamera != 1u
@@ -6724,7 +6763,9 @@ void CCam::Process_FollowPed_SA(const CVector& target, float orientation, float 
         && !TheCamera.m_bVecTrackLinearProcessed
         && SqMagExt(ped->m_vecMoveSpeed) <= (double)0.0001f
     ) {
-        gIdleCam.Process();
+        CSROW("cs.ped.idleRun", "before front=%s,%s,%s src=%s,%s,%s", CS3(m_vecFront), CS3(m_vecSource)); // BOOTLOG159 (log only, pure reads)
+        const bool idleRan = gIdleCam.Process();
+        CSROW("cs.ped.idleRet", "idleCamProcessReturned=%d after front=%s,%s,%s up=%s,%s,%s src=%s,%s,%s", (int)idleRan, CS3(m_vecFront), CS3(m_vecUp), CS3(m_vecSource)); // BOOTLOG159 (log only, pure reads)
         m_bResetStatics = false;
         return;
     }

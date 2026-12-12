@@ -1,4 +1,15 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+// BOOTLOG159 CAMSTR (log only, pure reads): rows go to the CT86 / CAMSTR file; every float as hex/%.9g
+#define CSF(v) notsa::rr::BootLog13F(v)
+#define CS3(v) CSF((v).x), CSF((v).y), CSF((v).z)
+#define CSROW(tag, ...) do { if (notsa::rr::Ct86Want()) notsa::rr::BootLog86(tag, __VA_ARGS__); } while (0)
+#else
+#define CSROW(...) do {} while (0)
+#define CSF(v) ""
+#define CS3(v) "", "", ""
+#endif
 
 #include "IdleCam.h"
 #include "InterestingEvents.h"
@@ -407,6 +418,7 @@ float CIdleCam::ProcessSlerp(float& outX, float& outZ) {
 
     // exe: `GetATanOfXY` leaves its result unrounded on the x87 stack; only the first atan of each vector (+ pi) and the 2nd atan of the
     // slerp-from vector are spilled to float, the 2nd atan of the look-at vector stays in extended precision until the final store
+    CSROW("cs.idle.slerp0", "lookAt=%s,%s,%s losCounter=%d losReject=%d slerpFrom=%s,%s,%s lastIdlePos=%s,%s,%s camSrc=%s,%s,%s target=%p beginTime=%u timeLastTargetSelected=%s slerpDuration=%s", CS3(lookAtPos), (int)m_TargetLOSCounter, (int)m_TargetLOSFramestoReject, CS3(m_PositionToSlerpFrom), CS3(m_LastIdlePos), CS3(m_Cam->m_vecSource), (const void*)m_Target, (unsigned)beginTime, CSF(m_TimeLastTargetSelected), CSF(m_SlerpDuration)); // BOOTLOG159 (log only, pure reads)
     const CVector fromVec = m_PositionToSlerpFrom - m_Cam->m_vecSource;
     // exe: x*x + y*y stays on the x87 stack (extended exponent range, no float overflow) and only the sqrt is spilled to float
     const auto Mag2D = [](const CVector& v) { return (float)std::sqrt((x87d)v.x * (x87d)v.x + (x87d)v.y * (x87d)v.y); };
@@ -440,6 +452,7 @@ float CIdleCam::ProcessSlerp(float& outX, float& outZ) {
     // NOTE: NOT the common.h `lerp` (that one is `to * t + from * (1 - t)`); the exe computes `(to - from) * t + from`
     outX = (float)(X87R((X87R(lookAtDistAtan - (double)slerpDistAtan)) * lerpT) + (x87d)slerpDistAtan);
     outZ = (float)(X87R(((x87d)lookAtAtan - (x87d)slerpAtan) * lerpT) + (x87d)slerpAtan);
+    CSROW("cs.idle.slerp1", "slerpAtan=%s slerpDistAtan=%s lookAtAtan=%s lookAtDistAtan=%s/%.17g slerpT=%s lerpT=%s/%.17g outX=%s outZ=%s", CSF(slerpAtan), CSF(slerpDistAtan), CSF(lookAtAtan), CSF((float)lookAtDistAtan), (double)lookAtDistAtan, CSF(slerpT), CSF((float)lerpT), (double)lerpT, CSF(outX), CSF(outZ)); // BOOTLOG159 (log only, pure reads)
     return slerpT;
 }
 
@@ -448,6 +461,7 @@ void CIdleCam::FinaliseIdleCamera(float curAngleX, float curAngleY, float shakeD
     // NOTE: the original declaration here was `auto &vecFwd = ..., vecUp = ...;` => `vecUp` was a COPY
     auto& vecFwd = m_Cam->m_vecFront;
     auto& vecUp  = m_Cam->m_vecUp;
+    CSROW("cs.idle.fin0", "curAngleX=%s curAngleY=%s shakeDegree=%s degreeShake=%s frontIn=%s,%s,%s upIn=%s,%s,%s src=%s,%s,%s", CSF(curAngleX), CSF(curAngleY), CSF(shakeDegree), CSF(m_DegreeShakeIdleCam), CS3(vecFwd), CS3(vecUp), CS3(m_Cam->m_vecSource)); // BOOTLOG159 (log only, pure reads)
 
     // x87: the products stay unrounded until the float store
     vecFwd = CVector{
@@ -455,13 +469,17 @@ void CIdleCam::FinaliseIdleCamera(float curAngleX, float curAngleY, float shakeD
         (float)-(X87R(x87::sin((double)curAngleY) * x87::cos((double)curAngleX))),
         (float)x87::sin((double)curAngleX)
     };
+    CSROW("cs.idle.fin1", "frontSinCos=%s,%s,%s", CS3(vecFwd)); // BOOTLOG159 (log only, pure reads)
     vecFwd.Normalise();
     m_LastIdlePos = vecFwd + m_Cam->m_vecSource;
+    CSROW("cs.idle.fin2", "frontNorm=%s,%s,%s lastIdlePos=%s,%s,%s", CS3(vecFwd), CS3(m_LastIdlePos)); // BOOTLOG159 (log only, pure reads)
 
     auto& hs = gHandShaker[0];
     hs.Process(shakeDegree * m_DegreeShakeIdleCam); // exe: `shake * m_DegreeShakeIdleCam`
     const float angle = (hs.m_ang.z * m_DegreeShakeIdleCam) * shakeDegree;
+    CSROW("cs.idle.fin3", "hsAng=%s,%s,%s angle=%s resultMat.right=%s,%s,%s resultMat.fwd=%s,%s,%s resultMat.up=%s,%s,%s", CS3(hs.m_ang), CSF(angle), CS3(hs.m_resultMat.GetRight()), CS3(hs.m_resultMat.GetForward()), CS3(hs.m_resultMat.GetUp())); // BOOTLOG159 (log only, pure reads)
     vecFwd = hs.m_resultMat.InverseTransformVector(vecFwd); // 0x59C810 `Multiply3x3(out, v, m)` (NOT TransformPoint)
+    CSROW("cs.idle.fin4", "frontShaken=%s,%s,%s", CS3(vecFwd)); // BOOTLOG159 (log only, pure reads)
 
     vecUp.Set((float)x87::sin((double)angle), 0.0f, (float)x87::cos((double)angle));
 
@@ -481,10 +499,13 @@ void CIdleCam::FinaliseIdleCamera(float curAngleX, float curAngleY, float shakeD
     FixDegenerateFront();
     Orthonormalise();
 
+    CSROW("cs.idle.fin5", "afterOrtho2 front=%s,%s,%s up=%s,%s,%s", CS3(vecFwd), CS3(vecUp)); // BOOTLOG159 (log only, pure reads)
     vecUp.Set(0.0f, 0.0f, 1.0f);
     vecFwd.Normalise();
+    CSROW("cs.idle.fin6", "frontNormAgain=%s,%s,%s", CS3(vecFwd)); // BOOTLOG159 (log only, pure reads)
     FixDegenerateFront();
     Orthonormalise();
+    CSROW("cs.idle.fin7", "final front=%s,%s,%s up=%s,%s,%s", CS3(vecFwd), CS3(vecUp)); // BOOTLOG159 (log only, pure reads)
     // (no `GetVectorsReadyForRW` here: the exe doesn't call it)
 }
 
@@ -492,6 +513,7 @@ void CIdleCam::FinaliseIdleCamera(float curAngleX, float curAngleY, float shakeD
 void CIdleCam::Run() {
     const auto beginTime = CTimer::GetTimeInMS();
     ProcessTargetSelection();
+    CSROW("cs.idle.run", "target=%p zoomState=%d curFOV=%s timeIdleStarted=%s timeLastTargetSelected=%s slerpDuration=%s shakeBuildUp=%s", (const void*)m_Target, (int)m_ZoomState, CSF(m_CurFOV), CSF(m_TimeIdleCamStarted), CSF(m_TimeLastTargetSelected), CSF(m_SlerpDuration), CSF(m_ShakeBuildUpTime)); // BOOTLOG159 (log only, pure reads)
 
     float angleX{}, angleZ{};
     m_SlerpTime = ProcessSlerp(angleX, angleZ);
@@ -505,6 +527,7 @@ void CIdleCam::Run() {
 bool CIdleCam::Process() {
     ProcessIdleCamTicker();
     if (!IsItTimeForIdleCam()) {
+        CSROW("cs.idle.no", "idle cam not kicked in: tickerFrames=%d kickIn=%s", (int)m_IdleTickerFrames, CSF(m_TimeControlsIdleForIdleToKickIn)); // BOOTLOG159 (log only, pure reads)
         return false;
     }
 
@@ -517,6 +540,7 @@ bool CIdleCam::Process() {
         m_nForceAZoomOut = true;
     }
     m_LastFrameProcessed = CTimer::GetFrameCounter();
+    CSROW("cs.idle.proc", "idleCam ran: tickerFrames=%d kickIn=%s fc=%u", (int)m_IdleTickerFrames, CSF(m_TimeControlsIdleForIdleToKickIn), (unsigned)m_LastFrameProcessed); // BOOTLOG159 (log only, pure reads)
     Run();
     gbCineyCamProcessedOnFrame = m_LastFrameProcessed;
     return true;

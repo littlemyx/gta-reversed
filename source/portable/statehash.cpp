@@ -2507,11 +2507,14 @@ void BootLog25End(int numActive) {
     std::fflush(h);
 }
 // BOOTLOG26 (log only, off by default). See statehash.h.
-static FILE* Cam26File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CAM26", f, init); }
+// BOOTLOG159 CAMSTR (log only, off by default): NOTSA_BOOTLOG_CAMSTR=<file>, NOTSA_BOOTLOG_CAMSTR_REC (default 9499-9506). One shared file for the CAM26 `C` rows and the CT86 rows (both fall back to it when their own env is unset)
+static FILE* CamStrFile() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CAMSTR", f, init); }
+static const char* CamStrRecDefault(const char* own) { const char* e = std::getenv("NOTSA_BOOTLOG_CAMSTR_REC"); return e && *e ? e : own; }
+static FILE* Cam26File() { static FILE* f = nullptr; static bool init = false; const char* c = std::getenv("NOTSA_BOOTLOG_CAM26"); if (!(c && *c)) return CamStrFile(); return Boot8File("NOTSA_BOOTLOG_CAM26", f, init); }
 static bool Cam26In(int& r) {
     static std::vector<std::pair<int, int>> ranges; static bool init = false;
     if (!init) {
-        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_CAM26_REC"); if (!e || !*e) e = "3224-3227,3357-3362";
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_CAM26_REC"); if (!e || !*e) e = CamStrRecDefault(std::getenv("NOTSA_BOOTLOG_CAMSTR") ? "9499-9506" : "3224-3227,3357-3362");
         for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
     }
     r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); return in;
@@ -3520,8 +3523,8 @@ void BootLog82(const char* fmt, ...) {
     char st[200]; Sh12Stack(st, sizeof st, 1); std::fprintf(f, " callers=%s\n", st); std::fflush(f);
 }
 // BOOTLOG86 (log only, off by default). See statehash.h.
-static FILE* Ct86File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CT86", f, init); }
-bool Ct86Want() { static std::vector<std::pair<int, int>> ranges; static bool init = false; return g_recording && Ct86File() && Boot34In("NOTSA_BOOTLOG_CT86_REC", "0-0", ranges, init); }
+static FILE* Ct86File() { static FILE* f = nullptr; static bool init = false; const char* c = std::getenv("NOTSA_BOOTLOG_CT86"); if (!(c && *c)) return CamStrFile(); return Boot8File("NOTSA_BOOTLOG_CT86", f, init); }
+bool Ct86Want() { static std::vector<std::pair<int, int>> ranges; static bool init = false; const char* c = std::getenv("NOTSA_BOOTLOG_CT86"); const bool own = c && *c; return g_recording && Ct86File() && Boot34In(own ? "NOTSA_BOOTLOG_CT86_REC" : "NOTSA_BOOTLOG_CAMSTR_REC", own ? "0-0" : "9499-9506", ranges, init); }
 void BootLog86(const char* tag, const char* fmt, ...) {
     FILE* f = Ct86File(); if (!f) return;
     std::fprintf(f, "%s rec=%d fc=%u rc=%llu ", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount());
@@ -5146,7 +5149,7 @@ void BootLog26Cam(const char* tag, const char* names, std::initializer_list<floa
     FILE* h = Cam26File(); if (!h || !g_recording) return;
     static std::vector<std::pair<int, int>> ranges; static bool init = false;
     if (!init) {
-        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_CAM26_REC"); if (!e || !*e) e = "3224-3227,3357-3362";
+        init = true; const char* e = std::getenv("NOTSA_BOOTLOG_CAM26_REC"); if (!e || !*e) e = CamStrRecDefault(std::getenv("NOTSA_BOOTLOG_CAMSTR") ? "9499-9506" : "3224-3227,3357-3362");
         for (const char* p = e; *p;) { int lo = 0, hi = 0; if (std::sscanf(p, "%d-%d", &lo, &hi) == 2) ranges.emplace_back(lo, hi); while (*p && *p != ',') p++; if (*p) p++; }
     }
     const int r = LoadLogRecFrame(); bool in = false; for (const auto& g : ranges) in = in || (r >= g.first && r <= g.second); if (!in) return;

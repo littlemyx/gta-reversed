@@ -798,13 +798,19 @@ void BootLogIgeqProc(const CInformGroupEvent* e, const char* stage, int groupId,
 void BootLogIgeqPed(const char* tag, const CEntity* e);
 void BootLogIgeqAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted); //!< CPedGroupIntelligence::AddEvent: source entity checked against the ped pool flag first
 //! BOOTLOG155 CJVEL (log only, off by default, pure reads): NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220), player ped (FindPlayerPed()) only. `cj.in` / `cj.out` rows = full state (pos, move / turn speed, anim shift (local + world), rotations, heading, matrix, ground normal field_578 + dots) on entry to / exit from the scoped functions, `cj.upd` = CPed::UpdatePosition's wanted change d, `cj.anim` = RpAnimBlend velocity-extraction steps (per node: anim id, blend, time, root translation), `cj.mark` = plain snapshot; every row has a per-frame sequence number. Rows that start with the record number (`4219 CNV ...`, `4219 UPD ...`) follow the TS trace layout tr133.txt (hex only).
-struct Cjvel155Scope { const char* tag = nullptr; const CEntity* e = nullptr; Cjvel155Scope(const char* t, const CEntity* ent); ~Cjvel155Scope(); };
+struct Cjvel155Scope { const char* tag = nullptr; const CEntity* e = nullptr; bool fa161 = false; const char* fa161tag = nullptr; float ms0[3] = {}; Cjvel155Scope(const char* t, const CEntity* ent); ~Cjvel155Scope(); };
 void BootLogCjvelUpd(const CPed* p, float dx0, float dy0, float dx, float dy, const char* branch);
 bool BootLogCjvelAnimOn(const void* pedPosition); //!< window on and `pedPosition` is the player ped's m_vecAnimMovingShiftLocal
 void BootLogCjvelNamed(const char* tag, int a, std::initializer_list<std::pair<const char*, float>> fl);
 void BootLogCjvelMark(const char* tag, const CEntity* ent);
 //! BOOTLOG156 FALLANIM (log only, off by default, pure reads): NOTSA_BOOTLOG_FALLANIM=<file>, NOTSA_BOOTLOG_FALLANIM_REC=lo-hi[,..] (default 4100-4216), NOTSA_BOOTLOG_FALLANIM_ID (default 106). `fa.chk` = state of the player's anim at checkpoints (anim update begin/end, CJVEL scopes / marks), `fa.assoc` = Start / SetCurrentTime / SyncAnimation / SetBlend of an anim with that id (args, time / speed before + after, callers), `fa.create` = CAnimManager creation paths, `fa.task` = CTaskSimpleFall ProcessPed / StartAnim / ProcessFall / MakeAbortable (branch taken, ped flags, task timers).
 struct Fa156AssocScope { const char* tag = nullptr; const CAnimBlendAssociation* a = nullptr; float arg = 0, tBefore = 0, spBefore = 0, tsBefore = 0, bdBefore = 0, baBefore = 0; Fa156AssocScope(const char* t, const CAnimBlendAssociation* an, float a0); ~Fa156AssocScope(); };
+//! BOOTLOG161 PEDANIM (log only): NOTSA_BOOTLOG_FALLANIM_PEDSLOT=<ped pool slot> makes the BOOTLOG156 rows follow that ped (all its anims; `fa.list`/`fa.assocrow` = full association list at anim-update begin/end, `fa.ms` = m_vecMoveSpeed around the CJVEL scopes, `fa.upd` = UpdatePosition, `fa.gun` = CTaskSimpleUseGun::ProcessAnim).
+struct Fa161CreateScope { const RpClump* prev = nullptr; explicit Fa161CreateScope(const RpClump* c); ~Fa161CreateScope(); };
+void BootLogFallMs(const char* tag, const CEntity* e, const void* before3, bool after);
+bool BootLogFallPedIs(const CEntity* e);
+void BootLogFallUpd(const CPed* p, float dx0, float dy0, float dx, float dy, const char* branch);
+void BootLogFallGun(const char* tag, const CPed* ped, const void* anim, const void* wi, std::initializer_list<std::pair<const char*, double>> fl);
 void BootLogFallChk(const char* tag);
 void BootLogFallChkClump(const char* tag, const RpClump* clump);
 void BootLogFallCreate(const char* tag, int group, int animId, float blendDelta, const CAnimBlendAssociation* res);

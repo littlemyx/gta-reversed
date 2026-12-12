@@ -213,6 +213,9 @@ CAnimBlendStaticAssociation* CAnimManager::GetAnimAssociation(AssocGroupId group
 
 CAnimBlendAssociation* CAnimManager::AddAnimationToClump(RpClump* clump, CAnimBlendAssociation* anim) {
     const auto clumpAnims = &RpAnimBlendClumpGetData(clump)->m_AnimList;
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fa161CreateScope fa161(clump); // BOOTLOG161 (log only)
+#endif
 
     CAnimBlendAssociation* syncWith{};
     if (anim->IsSyncronised()) {
@@ -252,11 +255,18 @@ CAnimBlendAssociation* CAnimManager::AddAnimation(RpClump* clump, CAnimBlendHier
     anim->m_Flags |= clumpAssocFlag;
     anim->ReferenceAnimBlock();
     UncompressAnimation(hier);
-    return AddAnimationToClump(clump, anim);
+    const auto r = AddAnimationToClump(clump, anim);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallCreate("AddAnimation(hier)", -1, (int)anim->m_AnimId, 0.f, r); // BOOTLOG161 (log only)
+#endif
+    return r;
 }
 
 // 0x4D3B30
 CAnimBlendAssociation* CAnimManager::AddAnimationAndSync(RpClump* clump, CAnimBlendAssociation* syncWith, AssocGroupId groupId, AnimationId animId) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fa161CreateScope fa161(clump); // BOOTLOG161 (log only)
+#endif
     const auto a = CreateAnimAssociation(groupId, animId);
     if (a->IsSyncronised() && syncWith) {
         a->SyncAnimation(syncWith);
@@ -512,6 +522,9 @@ CAnimBlendAssociation* CAnimManager::BlendAnimation(RpClump* clump, CAnimBlendHi
             running->Start();
         }
         UncompressAnimation(running->m_BlendHier); // Make sure anim doesn't get removed
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogFallCreate("BlendAnimation(hier).alreadyRunning", -1, (int)running->m_AnimId, blendDelta, running); // BOOTLOG161 (log only)
+#endif
         return running;
     }
 
@@ -528,6 +541,9 @@ CAnimBlendAssociation* CAnimManager::BlendAnimation(RpClump* clump, CAnimBlendHi
     } else {
         a->m_BlendAmount = 1.f;
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallCreate("BlendAnimation(hier).created", -1, (int)a->m_AnimId, blendDelta, a); // BOOTLOG161 (log only)
+#endif
     return a;
 }
 

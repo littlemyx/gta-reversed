@@ -660,17 +660,27 @@ bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
                 const float animFire2 = (float)(((x87d)animEnd - (x87d)animStart) * 0.5f + (x87d)animFire); // 0x62A834 - Time at which the 2nd gun fires
 
                 const auto isReloading = [ped] { return ped->GetActiveWeapon().GetState() == WEAPONSTATE_RELOADING; };
-
+#ifdef NOTSA_STATEHASH
+                const auto fa161 = [&](const char* tag, double passed) { // BOOTLOG161 (log only, pure reads)
+                    const double cur = (double)anim->m_CurrentTime, step = (double)anim->m_TimeStep;
+                    notsa::rr::BootLogFallGun(tag, ped, anim, wi, { {"cur", cur}, {"step", step}, {"curMinusStepD", (double)((x87d)anim->m_CurrentTime - (x87d)anim->m_TimeStep)}, {"animStart", animStart}, {"animEnd", animEnd}, {"animFire", animFire}, {"animFire2", animFire2}, {"passed", passed}, {"playing", (double)anim->IsPlaying()}, {"blend", anim->m_BlendAmount}, {"blendDelta", anim->m_BlendDelta}, {"speed", anim->m_Speed}, {"total", anim->GetHier()->m_fTotalTime}, {"lastCmd", (double)(int)m_LastCmd}, {"nextCmd", (double)(int)m_NextCmd}, {"burst", (double)(int16)m_BurstShots}, {"ducking", (double)isDucking}, {"cmpCurGtEnd", (double)(anim->m_CurrentTime > animEnd)}, {"cmpPrevLeEnd", (double)(((x87d)anim->m_CurrentTime - (x87d)anim->m_TimeStep) <= (double)animEnd)}, {"cmpCurGeStart", (double)(anim->m_CurrentTime >= animStart)}, {"cmpPrevLtStart", (double)(((x87d)anim->m_CurrentTime - (x87d)anim->m_TimeStep) < (double)animStart)}, {"cmpCurPlusStepGeStart", (double)(((x87d)anim->m_CurrentTime + (x87d)anim->m_TimeStep) >= (double)animStart)} });
+                };
+                fa161("gun.entry", 0.0);
+#else
+                const auto fa161 = [](const char*, double) {};
+#endif
                 // 0x62A83D
                 if (m_LastCmd == eGunCommand::FIRE || m_LastCmd == eGunCommand::FIREBURST) {
                     // 0x62A855
                     if (anim->m_BlendAmount < 0.99f || isReloading()) {
                         // 0x62A89A
+                        fa161("gun.cmp.fireBlendLoopStart", animStart);
                         if (anim->IsPlaying()
                             && anim->m_CurrentTime >= animStart
                             && (x87d)anim->m_CurrentTime - (x87d)anim->m_TimeStep < (double)animStart
                         ) {
                             anim->SetFlag(ANIMATION_IS_PLAYING, false);
+                            fa161("gun.set.fireBlendLoopStart", animStart);
                             anim->SetCurrentTime(animStart);
                         }
                     } else if (!anim->IsPlaying() && anim->m_CurrentTime == animStart) { // 0x62A880
@@ -746,8 +756,10 @@ bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
                     // 0x62AB35
                     if (m_LastCmd == eGunCommand::AIM && isPlaying) {
                         const auto cur = (x87d)anim->m_CurrentTime, step = (x87d)anim->m_TimeStep;
+                        fa161("gun.cmp.aimLoopStart", animStart);
                         if ((cur >= animStart && cur - step < animStart) || cur + step >= animStart) { // 0x62AB6F
                             anim->SetFlag(ANIMATION_IS_PLAYING, false);
+                            fa161("gun.set.aimLoopStart", animStart);
                             anim->SetCurrentTime(animStart);
                         }
                     }
@@ -764,6 +776,7 @@ bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
                         // 0x62AAE6
                         anim->SetFlag(ANIMATION_IS_PLAYING, true);
                         if (anim->m_CurrentTime <= animStart) {
+                            fa161("gun.set.expandsToEnd", animEnd);
                             anim->SetCurrentTime(animEnd);
                         }
                     }
@@ -781,11 +794,13 @@ bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
                 }
 
                 // 0x62AB80
+                fa161("gun.cmp.loopEnd", animEnd);
                 if (anim->m_CurrentTime > animEnd && (x87d)anim->m_CurrentTime - (x87d)anim->m_TimeStep <= (double)animEnd) {
                     if (IsFireCmd(m_NextCmd)
                         || (m_LastCmd == eGunCommand::FIREBURST && (int16)m_BurstShots > 0 && m_NextCmd != eGunCommand::RELOAD)
                     ) {
                         // 0x62ABE1
+                        fa161("gun.set.loopEndRestartFire", animStart);
                         anim->SetCurrentTime(animStart);
                         anim->SetFlag(ANIMATION_IS_PLAYING, !isReloading());
                         if (IsFireCmd(m_NextCmd)) { // 0x62AC0C
@@ -798,6 +813,7 @@ bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
                             m_NextCmd = eGunCommand::NONE;
                         }
                     } else if (m_NextCmd == eGunCommand::AIM) { // 0x62ABC6
+                        fa161("gun.set.loopEndToAim", animStart);
                         anim->SetCurrentTime(animStart);
                         anim->SetFlag(ANIMATION_IS_PLAYING, false);
                         m_LastCmd = eGunCommand::AIM;

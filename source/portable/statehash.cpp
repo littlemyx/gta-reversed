@@ -5821,16 +5821,30 @@ static bool Fa156Win() {
     return Boot30In(ranges, LoadLogRecFrame());
 }
 static int Fa156Id() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_FALLANIM_ID"); return e && *e ? std::atoi(e) : 106; }(); return s; }
+// BOOTLOG161 PEDANIM: NOTSA_BOOTLOG_FALLANIM_PEDSLOT=<n> (ped pool slot; -1/unset = the player as in BOOTLOG156). With a slot every anim of that ped is logged (the _ID filter applies only if NOTSA_BOOTLOG_FALLANIM_ID is set).
+static int Fa161Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_FALLANIM_PEDSLOT"); return e && *e ? std::atoi(e) : -1; }(); return s; }
+static bool Fa161IdSet() { static const bool s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_FALLANIM_ID"); return e && *e; }(); return s; }
+static CPed* Fa161Ped() { const int s = Fa161Slot(); return s >= 0 && s < (int)GetPedPool()->GetSize() ? GetPedPool()->GetAt(s) : nullptr; }
+static RpClump* g_Fa161CreateClump = nullptr; // set while an association is being created for a clump (Start / SyncAnimation run before it is linked)
+static bool Fa161Owns(const CAnimBlendAssociation* a) { // the association belongs to the watched ped's clump (linked, or being created for it)
+    CPed* p = Fa161Ped(); if (!p || !a || !p->GetRpClump() || !RpAnimBlendClumpIsInitialized(p->GetRpClump())) return false;
+    if (g_Fa161CreateClump == p->GetRpClump()) return true;
+    for (auto* l = RpAnimBlendClumpGetData(p->GetRpClump())->m_AnimList.next; l; l = l->next) if (CAnimBlendAssociation::FromLink(l) == a) return true;
+    return false;
+}
+static bool Fa161Match(const CAnimBlendAssociation* a, int animId) { return Fa161Owns(a) && (!Fa161IdSet() || animId == Fa156Id()); }
+Fa161CreateScope::Fa161CreateScope(const RpClump* c) { prev = g_Fa161CreateClump; g_Fa161CreateClump = const_cast<RpClump*>(c); }
+Fa161CreateScope::~Fa161CreateScope() { g_Fa161CreateClump = const_cast<RpClump*>(prev); }
 static int Fa156Seq() { static int rec = -1, seq = 0; const int r = LoadLogRecFrame(); if (r != rec) { rec = r; seq = 0; } return seq++; }
 static unsigned Fa156Bits(float v) { unsigned b; std::memcpy(&b, &v, 4); return b; }
 static void Fa156F(FILE* h, const char* n, float v) { std::fprintf(h, " %s=%08x/%.9g", n, Fa156Bits(v), (double)v); }
 static CAnimBlendAssociation* Fa156PlayerAssoc() {
-    CPlayerPed* p = FindPlayerPed(); if (!p || !p->GetRpClump() || !RpAnimBlendClumpIsInitialized(p->GetRpClump())) return nullptr;
+    CPed* p = Fa161Slot() >= 0 ? Fa161Ped() : (CPed*)FindPlayerPed(); if (!p || !p->GetRpClump() || !RpAnimBlendClumpIsInitialized(p->GetRpClump())) return nullptr;
     return RpAnimBlendClumpGetAssociation(p->GetRpClump(), (uint32)Fa156Id());
 }
 static FILE* Fa156Head(const char* kind, const char* tag) {
     FILE* h = Fa156File();
-    std::fprintf(h, "fa.%s rec=%d seq=%d fc=%u tag=%s", kind, LoadLogRecFrame(), Fa156Seq(), (unsigned)CTimer::GetFrameCounter(), tag);
+    std::fprintf(h, "fa.%s rec=%d seq=%d fc=%u rc=%llu tag=%s", kind, LoadLogRecFrame(), Fa156Seq(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), tag);
     return h;
 }
 static void Fa156State(FILE* h, const CAnimBlendAssociation* a) {
@@ -5839,7 +5853,7 @@ static void Fa156State(FILE* h, const CAnimBlendAssociation* a) {
     std::fprintf(h, " total=%.9g playing=%d looped=%d", (double)(a->m_BlendHier ? a->m_BlendHier->m_fTotalTime : -1.f), (int)a->IsPlaying(), (int)a->IsLooped());
 }
 void BootLogFallChk(const char* tag) { // per-frame checkpoint of the player's anim: a row whenever the anim exists (or just vanished)
-    if (!Fa156Win()) return;
+    if (!Fa156Win() || Fa161Slot() >= 0) return; // (with a ped slot the checkpoints are the full lists, see BootLogFallChkClump)
     static const void* prev = nullptr;
     const CAnimBlendAssociation* a = Fa156PlayerAssoc();
     if (!a && !prev) return;
@@ -5848,12 +5862,69 @@ void BootLogFallChk(const char* tag) { // per-frame checkpoint of the player's a
     std::fprintf(h, "\n"); std::fflush(h);
     prev = a;
 }
-void BootLogFallChkClump(const char* tag, const RpClump* clump) { const CPlayerPed* p = FindPlayerPed(); if (p && clump && (const void*)p->GetRpClump() == (const void*)clump) BootLogFallChk(tag); }
+static void Fa161Vec(FILE* h, const char* n, float x, float y, float z) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, Fa156Bits(x), Fa156Bits(y), Fa156Bits(z), (double)x, (double)y, (double)z); }
+static void Fa161List(const char* tag, CPed* p) { // the full association list of the watched ped + m_vecAnimMovingShiftLocal
+    FILE* h = Fa156Head("list", tag);
+    int n = 0; if (RpAnimBlendClumpIsInitialized(p->GetRpClump())) for (auto* l = RpAnimBlendClumpGetData(p->GetRpClump())->m_AnimList.next; l; l = l->next) n++;
+    std::fprintf(h, " slot=%d model=%d n=%d", Fa161Slot(), (int)p->m_nModelIndex, n);
+    Fa156F(h, "shiftLocalX", p->m_vecAnimMovingShiftLocal.x); Fa156F(h, "shiftLocalY", p->m_vecAnimMovingShiftLocal.y);
+    std::fprintf(h, "\n");
+    int i = 0;
+    if (RpAnimBlendClumpIsInitialized(p->GetRpClump())) for (auto* l = RpAnimBlendClumpGetData(p->GetRpClump())->m_AnimList.next; l; l = l->next, i++) {
+        const auto* a = CAnimBlendAssociation::FromLink(l);
+        std::fprintf(h, "fa.assocrow rec=%d seq=%d fc=%u tag=%s idx=%d id=%d group=%d flags=%04x", LoadLogRecFrame(), Fa156Seq(), (unsigned)CTimer::GetFrameCounter(), tag, i, (int)a->m_AnimId, (int)a->m_AnimGroupId, (unsigned)a->m_Flags);
+        Fa156F(h, "time", a->m_CurrentTime); Fa156F(h, "speed", a->m_Speed); Fa156F(h, "timeStep", a->m_TimeStep); Fa156F(h, "blend", a->m_BlendAmount); Fa156F(h, "delta", a->m_BlendDelta);
+        std::fprintf(h, " total=%.9g playing=%d\n", (double)(a->m_BlendHier ? a->m_BlendHier->m_fTotalTime : -1.f), (int)a->IsPlaying());
+    }
+    std::fflush(h);
+}
+void BootLogFallChkClump(const char* tag, const RpClump* clump) {
+    if (Fa161Slot() >= 0) { CPed* p = Fa161Ped(); if (p && clump && (const void*)p->GetRpClump() == (const void*)clump && Fa156Win()) Fa161List(tag, p); return; }
+    const CPlayerPed* p = FindPlayerPed(); if (p && clump && (const void*)p->GetRpClump() == (const void*)clump) BootLogFallChk(tag);
+}
+static bool Fa161On(const CEntity* e) { return Fa161Slot() >= 0 && e && Fa161Ped() == (const CPed*)e && Fa156Win(); }
+void BootLogFallMs(const char* tag, const CEntity* e, const void* before3, bool after) { // m_vecMoveSpeed of the watched ped around a CJVEL scope / at a mark (before3 = float[3] taken at the scope entry)
+    if (!Fa161On(e)) return;
+    const CPed* p = static_cast<const CPed*>(e);
+    FILE* h = Fa156Head("ms", tag);
+    std::fprintf(h, " phase=%s", before3 ? (after ? "out" : "in") : "mark");
+    if (before3) { const float* b = (const float*)before3; Fa161Vec(h, "msBefore", b[0], b[1], b[2]); }
+    Fa161Vec(h, "ms", p->m_vecMoveSpeed.x, p->m_vecMoveSpeed.y, p->m_vecMoveSpeed.z);
+    Fa156F(h, "shiftLocalX", p->m_vecAnimMovingShiftLocal.x); Fa156F(h, "shiftLocalY", p->m_vecAnimMovingShiftLocal.y);
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+bool BootLogFallPedIs(const CEntity* e) { return Fa161On(e); }
+void BootLogFallUpd(const CPed* p, float dx0, float dy0, float dx, float dy, const char* branch) { // CPed::UpdatePosition of the watched ped
+    if (!Fa161On(p)) return;
+    FILE* h = Fa156Head("upd", branch);
+    Fa156F(h, "d0x", dx0); Fa156F(h, "d0y", dy0); Fa156F(h, "dx", dx); Fa156F(h, "dy", dy); Fa156F(h, "msX", p->m_vecMoveSpeed.x); Fa156F(h, "msY", p->m_vecMoveSpeed.y);
+    Fa156F(h, "msAfterX(pred)", p->m_vecMoveSpeed.x + dx); Fa156F(h, "msAfterY(pred)", p->m_vecMoveSpeed.y + dy);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogFallGun(const char* tag, const CPed* ped, const void* animV, const void* wiV, std::initializer_list<std::pair<const char*, double>> fl) { // CTaskSimpleUseGun::ProcessAnim rows of the watched ped
+    if (!Fa161On(ped)) return;
+    const auto* anim = static_cast<const CAnimBlendAssociation*>(animV); const auto* wi = static_cast<const CWeaponInfo*>(wiV);
+    FILE* h = Fa156Head("gun", tag);
+    if (anim) std::fprintf(h, " anim=%p id=%d", (const void*)anim, (int)anim->m_AnimId);
+    if (wi) {
+        auto* mp = const_cast<CPed*>(ped);
+        const auto wt = mp->GetActiveWeapon().GetType(); const auto sk = mp->GetWeaponSkill();
+        std::fprintf(h, " wtype=0x%x pedSkill=%d wiSkillLevel=%d wiIndexUsed=%u wi=%p", (unsigned)wt, (int)sk, (int)wi->m_nSkillLevel.m_Value, (unsigned)CWeaponInfo::GetWeaponInfoIndex(wt, sk), (const void*)wi);
+        Fa156F(h, "loopStart", wi->m_fAnimLoopStart); Fa156F(h, "loopEnd", wi->m_fAnimLoopEnd); Fa156F(h, "loopFire", wi->m_fAnimLoopFire);
+        Fa156F(h, "loop2Start", wi->m_fAnimLoop2Start); Fa156F(h, "loop2End", wi->m_fAnimLoop2End); Fa156F(h, "loop2Fire", wi->m_fAnimLoop2Fire);
+    }
+    for (const auto& f : fl) {
+        if ((double)(float)f.second == f.second) Fa156F(h, f.first, (float)f.second);
+        else { unsigned long long b; std::memcpy(&b, &f.second, 8); std::fprintf(h, " %s=%016llx/%.17g", f.first, b, f.second); }
+    }
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
 #ifdef _MSC_VER
 __declspec(noinline)
 #endif
 Fa156AssocScope::Fa156AssocScope(const char* t, const CAnimBlendAssociation* an, float a0) {
-    if (!an || !Fa156Win() || (int)an->m_AnimId != Fa156Id()) return;
+    if (!an || !Fa156Win()) return;
+    if (Fa161Slot() >= 0) { if (!Fa161Match(an, (int)an->m_AnimId)) return; } else if ((int)an->m_AnimId != Fa156Id()) return;
     tag = t; a = an; arg = a0; tBefore = an->m_CurrentTime; spBefore = an->m_Speed; tsBefore = an->m_TimeStep; bdBefore = an->m_BlendDelta; baBefore = an->m_BlendAmount;
 }
 #ifdef _MSC_VER
@@ -5870,7 +5941,8 @@ Fa156AssocScope::~Fa156AssocScope() {
 __declspec(noinline)
 #endif
 void BootLogFallCreate(const char* tag, int group, int animId, float blendDelta, const CAnimBlendAssociation* res) {
-    if (!Fa156Win() || animId != Fa156Id()) return;
+    if (!Fa156Win()) return;
+    if (Fa161Slot() >= 0) { if (!res || !Fa161Match(res, animId)) return; } else if (animId != Fa156Id()) return;
     FILE* h = Fa156Head("create", tag);
     std::fprintf(h, " group=%d animId=%d", group, animId); Fa156F(h, "blendDelta", blendDelta);
     if (res) Fa156State(h, res); else std::fprintf(h, " assoc=null");
@@ -5881,7 +5953,7 @@ __declspec(noinline)
 #endif
 void BootLogFallTask(const char* tag, const CPed* ped, const char* branch, const void* taskAnim, std::initializer_list<std::pair<const char*, float>> fl) {
     if (!Fa156Win() || !ped) return;
-    const CPlayerPed* p = FindPlayerPed(); if ((const void*)p != (const void*)ped) return;
+    const CPed* p = Fa161Slot() >= 0 ? Fa161Ped() : (const CPed*)FindPlayerPed(); if ((const void*)p != (const void*)ped) return;
     FILE* h = Fa156Head("task", tag);
     std::fprintf(h, " branch=%s m_pAnim=%p knockedUp=%d knockedOffBike=%d standing=%d wasStanding=%d pedState=%d", branch ? branch : "-", taskAnim, (int)ped->bKnockedUpIntoAir, (int)ped->bKnockedOffBike, (int)ped->bIsStanding, (int)ped->bWasStanding, (int)ped->m_nPedState);
     for (const auto& f : fl) std::fprintf(h, " %s=%d", f.first, (int)f.second);
@@ -6345,6 +6417,7 @@ __declspec(noinline)
 Cjvel155Scope::Cjvel155Scope(const char* t, const CEntity* ent) {
     e = ent;
     if (Cj155Is(ent)) BootLogFallChk(t); // BOOTLOG156 checkpoint
+    if (BootLogFallPedIs(ent)) { const auto* pp = static_cast<const CPed*>(ent); ms0[0] = pp->m_vecMoveSpeed.x; ms0[1] = pp->m_vecMoveSpeed.y; ms0[2] = pp->m_vecMoveSpeed.z; fa161 = true; fa161tag = t; BootLogFallMs(t, ent, ms0, false); } // BOOTLOG161 (log only)
     if (!Cj155Win() || !Cj155Is(ent)) return;
     tag = t;
     FILE* h = Cj155Head("in", t);
@@ -6355,6 +6428,7 @@ Cjvel155Scope::Cjvel155Scope(const char* t, const CEntity* ent) {
 __declspec(noinline)
 #endif
 Cjvel155Scope::~Cjvel155Scope() {
+    if (fa161) BootLogFallMs(fa161tag, e, ms0, true); // BOOTLOG161 (log only)
     if (Cj155Is(e)) BootLogFallChk("out"); // BOOTLOG156 checkpoint (e is only set when CJVEL is on; see Mark for the rest)
     if (!tag) return;
     const CPed* p = static_cast<const CPed*>(e);
@@ -6369,6 +6443,7 @@ Cjvel155Scope::~Cjvel155Scope() {
     std::fflush(h);
 }
 void BootLogCjvelUpd(const CPed* p, float dx0, float dy0, float dx, float dy, const char* branch) { // CPed::UpdatePosition, right before `m_vecMoveSpeed += d` (the exe row `UPD msBefore .. d .. shift ..`)
+    BootLogFallUpd(p, dx0, dy0, dx, dy, branch); // BOOTLOG161 (log only)
     if (!Cj155Win() || !Cj155Is(p)) return;
     FILE* h = Cj155Head("upd", branch);
     Cj155V2(h, "d0", dx0, dy0); Cj155V2(h, "d", dx, dy); Cj155V2(h, "msBefore", p->m_vecMoveSpeed.x, p->m_vecMoveSpeed.y); Cj155V2(h, "shift", p->m_vecAnimMovingShift.x, p->m_vecAnimMovingShift.y);
@@ -6391,6 +6466,7 @@ void BootLogCjvelNamed(const char* tag, int a, std::initializer_list<std::pair<c
 }
 void BootLogCjvelMark(const char* tag, const CEntity* ent) { // a plain snapshot row
     if (Cj155Is(ent)) BootLogFallChk(tag); // BOOTLOG156 checkpoint
+    BootLogFallMs(tag, ent, nullptr, false); // BOOTLOG161 (log only)
     if (!Cj155Win() || !Cj155Is(ent)) return;
     FILE* h = Cj155Head("mark", tag);
     Cj155Snap(h, static_cast<const CPed*>(ent));

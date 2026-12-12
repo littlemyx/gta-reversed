@@ -4894,10 +4894,19 @@ void CPhysical::AttachEntityToEntity(CPhysical* entityAttachTo, CVector* vecAtta
         m_vecAttachOffset = *vecAttachOffset;
     }
     else {
-        CVector distance = GetPosition() - entityAttachedtoMatrix.GetPosition();
-        m_vecAttachOffset.x = DotProduct(&entityAttachedtoMatrix.GetRight(), &distance);
-        m_vecAttachOffset.y = DotProduct(&entityAttachedtoMatrix.GetForward(), &distance);
-        m_vecAttachOffset.z = DotProduct(&entityAttachedtoMatrix.GetUp(), &distance);
+        // 0x54D764..0x54D7CC: dx/dy/dz are never stored (fsub results stay on the x87 stack), every component is stored as a float (fstp dword)
+        const auto& pos  = GetPosition();
+        const auto& mpos = entityAttachedtoMatrix.GetPosition();
+        const x87d  dx   = (x87d)pos.x - mpos.x;
+        const x87d  dy   = (x87d)pos.y - mpos.y;
+        const x87d  dz   = (x87d)pos.z - mpos.z;
+        const auto& right   = entityAttachedtoMatrix.GetRight();
+        const auto& forward = entityAttachedtoMatrix.GetForward();
+        const auto& up      = entityAttachedtoMatrix.GetUp();
+        // x: (right.y*dy + right.z*dz) + right.x*dx (0x54D778..0x54D78E); y and z: (a.x*dx + a.y*dy) + a.z*dz (0x54D794..0x54D7C6)
+        m_vecAttachOffset.x = (float)((right.y * dy + right.z * dz) + right.x * dx);
+        m_vecAttachOffset.y = (float)((forward.x * dx + forward.y * dy) + forward.z * dz);
+        m_vecAttachOffset.z = (float)((up.x * dx + up.y * dy) + up.z * dz);
     }
 
     if (attachRotation) {

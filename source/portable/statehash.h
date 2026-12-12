@@ -798,6 +798,12 @@ void BootLogCjvelUpd(const CPed* p, float dx0, float dy0, float dx, float dy, co
 bool BootLogCjvelAnimOn(const void* pedPosition); //!< window on and `pedPosition` is the player ped's m_vecAnimMovingShiftLocal
 void BootLogCjvelNamed(const char* tag, int a, std::initializer_list<std::pair<const char*, float>> fl);
 void BootLogCjvelMark(const char* tag, const CEntity* ent);
+//! BOOTLOG156 FALLANIM (log only, off by default, pure reads): NOTSA_BOOTLOG_FALLANIM=<file>, NOTSA_BOOTLOG_FALLANIM_REC=lo-hi[,..] (default 4100-4216), NOTSA_BOOTLOG_FALLANIM_ID (default 106). `fa.chk` = state of the player's anim at checkpoints (anim update begin/end, CJVEL scopes / marks), `fa.assoc` = Start / SetCurrentTime / SyncAnimation / SetBlend of an anim with that id (args, time / speed before + after, callers), `fa.create` = CAnimManager creation paths, `fa.task` = CTaskSimpleFall ProcessPed / StartAnim / ProcessFall / MakeAbortable (branch taken, ped flags, task timers).
+struct Fa156AssocScope { const char* tag = nullptr; const CAnimBlendAssociation* a = nullptr; float arg = 0, tBefore = 0, spBefore = 0, tsBefore = 0, bdBefore = 0, baBefore = 0; Fa156AssocScope(const char* t, const CAnimBlendAssociation* an, float a0); ~Fa156AssocScope(); };
+void BootLogFallChk(const char* tag);
+void BootLogFallChkClump(const char* tag, const RpClump* clump);
+void BootLogFallCreate(const char* tag, int group, int animId, float blendDelta, const CAnimBlendAssociation* res);
+void BootLogFallTask(const char* tag, const CPed* ped, const char* branch, const void* taskAnim, std::initializer_list<std::pair<const char*, float>> fl);
 void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)

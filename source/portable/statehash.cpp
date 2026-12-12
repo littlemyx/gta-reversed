@@ -5726,6 +5726,82 @@ void BootLogIgeqAddEvent(const void* intel, int outerType, int innerType, const 
     Igeq154Ped(h, "src", src, nullptr);
     std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG156 FALLANIM (log only, off by default, pure reads). NOTSA_BOOTLOG_FALLANIM=<file>, NOTSA_BOOTLOG_FALLANIM_REC=lo-hi[,..] (default 4100-4216), NOTSA_BOOTLOG_FALLANIM_ID (default 106). See statehash.h.
+static FILE* Fa156File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FALLANIM", f, init); }
+static bool Fa156Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_FALLANIM") != nullptr;
+    if (!any || !g_recording || !Fa156File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_FALLANIM_REC", "4100-4216");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int Fa156Id() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_FALLANIM_ID"); return e && *e ? std::atoi(e) : 106; }(); return s; }
+static int Fa156Seq() { static int rec = -1, seq = 0; const int r = LoadLogRecFrame(); if (r != rec) { rec = r; seq = 0; } return seq++; }
+static unsigned Fa156Bits(float v) { unsigned b; std::memcpy(&b, &v, 4); return b; }
+static void Fa156F(FILE* h, const char* n, float v) { std::fprintf(h, " %s=%08x/%.9g", n, Fa156Bits(v), (double)v); }
+static CAnimBlendAssociation* Fa156PlayerAssoc() {
+    CPlayerPed* p = FindPlayerPed(); if (!p || !p->GetRpClump() || !RpAnimBlendClumpIsInitialized(p->GetRpClump())) return nullptr;
+    return RpAnimBlendClumpGetAssociation(p->GetRpClump(), (uint32)Fa156Id());
+}
+static FILE* Fa156Head(const char* kind, const char* tag) {
+    FILE* h = Fa156File();
+    std::fprintf(h, "fa.%s rec=%d seq=%d fc=%u tag=%s", kind, LoadLogRecFrame(), Fa156Seq(), (unsigned)CTimer::GetFrameCounter(), tag);
+    return h;
+}
+static void Fa156State(FILE* h, const CAnimBlendAssociation* a) {
+    std::fprintf(h, " assoc=%p player=%d id=%d group=%d flags=%04x", (const void*)a, (int)(a == Fa156PlayerAssoc()), (int)a->m_AnimId, (int)a->m_AnimGroupId, (unsigned)a->m_Flags);
+    Fa156F(h, "time", a->m_CurrentTime); Fa156F(h, "speed", a->m_Speed); Fa156F(h, "timeStep", a->m_TimeStep); Fa156F(h, "blend", a->m_BlendAmount); Fa156F(h, "delta", a->m_BlendDelta);
+    std::fprintf(h, " total=%.9g playing=%d looped=%d", (double)(a->m_BlendHier ? a->m_BlendHier->m_fTotalTime : -1.f), (int)a->IsPlaying(), (int)a->IsLooped());
+}
+void BootLogFallChk(const char* tag) { // per-frame checkpoint of the player's anim: a row whenever the anim exists (or just vanished)
+    if (!Fa156Win()) return;
+    static const void* prev = nullptr;
+    const CAnimBlendAssociation* a = Fa156PlayerAssoc();
+    if (!a && !prev) return;
+    FILE* h = Fa156Head("chk", tag);
+    if (a) Fa156State(h, a); else std::fprintf(h, " assoc=none(prev %p)", prev);
+    std::fprintf(h, "\n"); std::fflush(h);
+    prev = a;
+}
+void BootLogFallChkClump(const char* tag, const RpClump* clump) { const CPlayerPed* p = FindPlayerPed(); if (p && clump && (const void*)p->GetRpClump() == (const void*)clump) BootLogFallChk(tag); }
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Fa156AssocScope::Fa156AssocScope(const char* t, const CAnimBlendAssociation* an, float a0) {
+    if (!an || !Fa156Win() || (int)an->m_AnimId != Fa156Id()) return;
+    tag = t; a = an; arg = a0; tBefore = an->m_CurrentTime; spBefore = an->m_Speed; tsBefore = an->m_TimeStep; bdBefore = an->m_BlendDelta; baBefore = an->m_BlendAmount;
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Fa156AssocScope::~Fa156AssocScope() {
+    if (!tag) return;
+    FILE* h = Fa156Head("assoc", tag);
+    Fa156F(h, "arg", arg); Fa156F(h, "timeBefore", tBefore); Fa156F(h, "speedBefore", spBefore); Fa156F(h, "timeStepBefore", tsBefore); Fa156F(h, "deltaBefore", bdBefore); Fa156F(h, "blendBefore", baBefore);
+    Fa156State(h, a);
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogFallCreate(const char* tag, int group, int animId, float blendDelta, const CAnimBlendAssociation* res) {
+    if (!Fa156Win() || animId != Fa156Id()) return;
+    FILE* h = Fa156Head("create", tag);
+    std::fprintf(h, " group=%d animId=%d", group, animId); Fa156F(h, "blendDelta", blendDelta);
+    if (res) Fa156State(h, res); else std::fprintf(h, " assoc=null");
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogFallTask(const char* tag, const CPed* ped, const char* branch, const void* taskAnim, std::initializer_list<std::pair<const char*, float>> fl) {
+    if (!Fa156Win() || !ped) return;
+    const CPlayerPed* p = FindPlayerPed(); if ((const void*)p != (const void*)ped) return;
+    FILE* h = Fa156Head("task", tag);
+    std::fprintf(h, " branch=%s m_pAnim=%p knockedUp=%d knockedOffBike=%d standing=%d wasStanding=%d pedState=%d", branch ? branch : "-", taskAnim, (int)ped->bKnockedUpIntoAir, (int)ped->bKnockedOffBike, (int)ped->bIsStanding, (int)ped->bWasStanding, (int)ped->m_nPedState);
+    for (const auto& f : fl) std::fprintf(h, " %s=%d", f.first, (int)f.second);
+    if (const auto* a = Fa156PlayerAssoc()) Fa156State(h, a); else std::fprintf(h, " assoc=none");
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }
 static bool Cj155Win() {
@@ -5775,8 +5851,10 @@ static void Cj155Snap(FILE* h, const CPed* p) {
 __declspec(noinline)
 #endif
 Cjvel155Scope::Cjvel155Scope(const char* t, const CEntity* ent) {
+    e = ent;
+    if (Cj155Is(ent)) BootLogFallChk(t); // BOOTLOG156 checkpoint
     if (!Cj155Win() || !Cj155Is(ent)) return;
-    tag = t; e = ent;
+    tag = t;
     FILE* h = Cj155Head("in", t);
     Cj155Snap(h, static_cast<const CPed*>(ent));
     std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
@@ -5785,6 +5863,7 @@ Cjvel155Scope::Cjvel155Scope(const char* t, const CEntity* ent) {
 __declspec(noinline)
 #endif
 Cjvel155Scope::~Cjvel155Scope() {
+    if (Cj155Is(e)) BootLogFallChk("out"); // BOOTLOG156 checkpoint (e is only set when CJVEL is on; see Mark for the rest)
     if (!tag) return;
     const CPed* p = static_cast<const CPed*>(e);
     FILE* h = Cj155Head("out", tag);
@@ -5819,6 +5898,7 @@ void BootLogCjvelNamed(const char* tag, int a, std::initializer_list<std::pair<c
     std::fprintf(h, "\n"); std::fflush(h);
 }
 void BootLogCjvelMark(const char* tag, const CEntity* ent) { // a plain snapshot row
+    if (Cj155Is(ent)) BootLogFallChk(tag); // BOOTLOG156 checkpoint
     if (!Cj155Win() || !Cj155Is(ent)) return;
     FILE* h = Cj155Head("mark", tag);
     Cj155Snap(h, static_cast<const CPed*>(ent));

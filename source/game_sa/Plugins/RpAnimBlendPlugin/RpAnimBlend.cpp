@@ -1024,6 +1024,9 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     notsa::rr::g_Hand38Clump = clump; // BOOTLOG38 (log only): the clump whose frames FrameUpdateCallBackT updates
     const bool log39 = notsa::rr::BootLog39ClumpOn(clump); // BOOTLOG39 (log only)
 #endif
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallChkClump("upd.begin", clump); // BOOTLOG156 (log only)
+#endif
     const auto bd = RpAnimBlendClumpGetData(clump);
 
     gpAnimBlendClump = bd; // NOTE: Set even if the clump has no animations (as the original code does)
@@ -1157,6 +1160,9 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
         });
         notsa::rr::BootLogCjvelNamed("upd.end", 0, { {"shiftLocalX", bd->m_PedPosition->x}, {"shiftLocalY", bd->m_PedPosition->y} });
     }
+#endif
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallChkClump("upd.end", clump); // BOOTLOG156 (log only)
 #endif
     // 0x4D3764
     RwFrameUpdateObjects(RpClumpGetFrame(clump));

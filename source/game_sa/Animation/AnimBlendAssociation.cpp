@@ -2,6 +2,9 @@
 
 #include "AnimBlendAssociation.h"
 #include "portable/sh20log.h" // SH22 debug logs (NOTSA_STATEHASH only)
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CAnimBlendAssociation::InjectHooks() {
     RH_ScopedVirtualClass(CAnimBlendAssociation, 0x85C6D0, 1);
@@ -157,6 +160,9 @@ void CAnimBlendAssociation::Init(CAnimBlendStaticAssociation& assoc) {
 
 // 0x4CEB70
 void CAnimBlendAssociation::Start(float currentTime) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fa156AssocScope fa156("CAnimBlendAssociation::Start", this, currentTime); // BOOTLOG156 (log only)
+#endif
     SH22_IDLEEVENT("Start", this);
     m_Flags |= ANIMATION_IS_PLAYING;
     SetCurrentTime(currentTime);
@@ -185,6 +191,9 @@ void CAnimBlendAssociation::FreeAnimBlendNodeArray() {
 
 // 0x4CEBA0
 void CAnimBlendAssociation::SetBlend(float blendAmount, float blendDelta) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fa156AssocScope fa156("CAnimBlendAssociation::SetBlend", this, blendDelta); // BOOTLOG156 (log only; arg = blendDelta, amount = %blend)
+#endif
     SH22_IDLEEVENT("SetBlend", this);
     m_BlendAmount = blendAmount;
     m_BlendDelta  = blendDelta;
@@ -198,6 +207,9 @@ void CAnimBlendAssociation::SetBlendTo(float blendAmount, float blendDelta) {
 
 // 0x4CEA80
 void CAnimBlendAssociation::SetCurrentTime(float currentTime) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fa156AssocScope fa156("CAnimBlendAssociation::SetCurrentTime", this, currentTime); // BOOTLOG156 (log only)
+#endif
     for (m_CurrentTime = currentTime; m_CurrentTime >= m_BlendHier->m_fTotalTime; m_CurrentTime -= m_BlendHier->m_fTotalTime) {
         if (!IsLooped()) {
             m_CurrentTime = m_BlendHier->m_fTotalTime;
@@ -239,6 +251,9 @@ void CAnimBlendAssociation::SetFinishCallback(void (*callback)(CAnimBlendAssocia
 
 // 0x4CEB40
 void CAnimBlendAssociation::SyncAnimation(CAnimBlendAssociation* syncWith) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fa156AssocScope fa156("CAnimBlendAssociation::SyncAnimation", this, syncWith->GetTimeProgress()); // BOOTLOG156 (log only; arg = the progress of syncWith)
+#endif
     SetCurrentTime(syncWith->GetTimeProgress() * m_BlendHier->GetTotalTime());
 }
 

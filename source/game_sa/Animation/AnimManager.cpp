@@ -239,7 +239,11 @@ CAnimBlendAssociation* CAnimManager::AddAnimationToClump(RpClump* clump, CAnimBl
 
 // 0x4D3AA0
 CAnimBlendAssociation* CAnimManager::AddAnimation(RpClump* clump, AssocGroupId groupId, AnimationId animId) {
-    return AddAnimationToClump(clump, CreateAnimAssociation(groupId, animId));
+    const auto r = AddAnimationToClump(clump, CreateAnimAssociation(groupId, animId));
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallCreate("AddAnimation(group)", (int)groupId, (int)animId, 0.f, r); // BOOTLOG156 (log only)
+#endif
+    return r;
 }
 
 // 0x4D4330
@@ -262,6 +266,9 @@ CAnimBlendAssociation* CAnimManager::AddAnimationAndSync(RpClump* clump, CAnimBl
     }
 
     RpAnimBlendClumpGetData(clump)->m_AnimList.Prepend(&a->m_Link);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallCreate(a->IsSyncronised() && syncWith ? "AddAnimationAndSync.synced" : "AddAnimationAndSync.start0", (int)groupId, (int)animId, 0.f, a); // BOOTLOG156 (log only)
+#endif
 
     return a;
 }
@@ -563,6 +570,9 @@ CAnimBlendAssociation* CAnimManager::BlendAnimation(RpClump* clump, AssocGroupId
             running->Start();
         }
         UncompressAnimation(running->m_BlendHier);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogFallCreate("BlendAnimation(group).alreadyRunning", (int)groupId, (int)animId, blendDelta, running); // BOOTLOG156 (log only)
+#endif
         return running;
     }
 
@@ -574,6 +584,9 @@ CAnimBlendAssociation* CAnimManager::BlendAnimation(RpClump* clump, AssocGroupId
     } else {
         anim->m_BlendAmount = 1.f;
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogFallCreate(bFadeThisOut || toBlendIsPartial ? "BlendAnimation(group).created+fadeIn" : "BlendAnimation(group).created+blend1", (int)groupId, (int)animId, blendDelta, anim); // BOOTLOG156 (log only)
+#endif
 
     return anim;
 }

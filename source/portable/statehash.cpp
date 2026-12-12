@@ -4411,6 +4411,79 @@ void BootLog143List(const char* name, CEntity* const* p, size_t n) {
     std::fprintf(h, "\n"); std::fflush(h);
 }
 
+// BOOTLOG163 ISORAND (log only, off by default, pure reads). NOTSA_BOOTLOG_ISORAND=<file>, NOTSA_BOOTLOG_ISORAND_FC=lo-hi[,..] (CTimer frame counter, default 16628-16629). See statehash.h.
+static FILE* Ir163File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ISORAND", f, init); }
+static bool Ir163In(int widen) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_ISORAND") != nullptr;
+    if (!any || !g_recording || !Ir163File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_ISORAND_FC", "16628-16629");
+    const int fc = (int)CTimer::GetFrameCounter();
+    for (const auto& g : ranges) if (fc >= g.first - widen && fc <= g.second) return true;
+    return false;
+}
+bool BootLog163Win() { return Ir163In(0); }
+struct Ir163Blk { const char* id; bool logged; unsigned idx; };
+static Ir163Blk s_ir163[16]; static int s_ir163N = 0;
+struct Ir163Last { bool valid = false; unsigned long long idx = 0; unsigned val = 0, before = 0, fc = 0; unsigned short n = 0; uintptr_t ra[10] = {}; };
+static Ir163Last s_ir163Last;
+static void Ir163Caps(uintptr_t* ra, unsigned short& n, int skip, int cnt) {
+#ifdef _WIN32
+    static const uintptr_t base = (uintptr_t)&StableId;
+    void* bt[16] = {}; n = RtlCaptureStackBackTrace((DWORD)skip, (DWORD)cnt, bt, nullptr);
+    for (USHORT i = 0; i < n; i++) ra[i] = (uintptr_t)bt[i] - base;
+#endif
+}
+static void Ir163Print(FILE* h, const uintptr_t* ra, unsigned short n) { std::fprintf(h, " callers="); for (unsigned short i = 0; i < n; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)ra[i]); }
+static void Ir163Ent(FILE* h, const CEntity* e) {
+    if (!e) { std::fprintf(h, " ent=none"); return; }
+    int hnd = -1;
+    if (e->GetIsTypePed()) hnd = (int)CPools::GetPedRef(const_cast<CPed*>(static_cast<const CPed*>(e)));
+    else if (e->GetIsTypeVehicle()) hnd = (int)CPools::GetVehicleRef(const_cast<CVehicle*>(static_cast<const CVehicle*>(e)));
+    char d[64]; Iso143Desc(d, sizeof d, e);
+    std::fprintf(h, " ent=%s:h%d", d, hnd);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLog163Last(unsigned long long idx, unsigned val, unsigned stateBefore) { // non-isolated draw; keeps the last one while the (widened) window is open
+    if (!Ir163In(3)) return;
+    auto& l = s_ir163Last; l.valid = true; l.idx = idx; l.val = val; l.before = stateBefore; l.fc = (unsigned)CTimer::GetFrameCounter(); Ir163Caps(l.ra, l.n, 2, 10);
+}
+void BootLog163Scope(bool begin, const char* id) { // RandIsolate ctor / dtor, called before g_isoDepth changes and before the state is restored
+    if (begin) {
+        if (s_ir163N >= 16) return;
+        const bool on = Ir163In(0);
+        s_ir163[s_ir163N++] = { id ? id : "unknown", on, 0 };
+        if (!on) return;
+        FILE* h = Ir163File();
+        std::fprintf(h, "ir.begin rec=%d fc=%u block=%s depth=%d lcgEntry=%08x globalRandCount=%llu", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), s_ir163[s_ir163N - 1].id, s_ir163N, (unsigned)RngState(), (unsigned long long)RandCountNow());
+        uintptr_t ra[10] = {}; unsigned short n = 0; Ir163Caps(ra, n, 2, 4); Ir163Print(h, ra, n); std::fprintf(h, "\n");
+        const auto& l = s_ir163Last;
+        if (l.valid) { std::fprintf(h, "ir.lastglobal block=%s fc=%u idx=%llu val=%u lcgBefore=%08x lcgAfter=%08x", s_ir163[s_ir163N - 1].id, l.fc, l.idx, l.val, l.before, (unsigned)(l.before * 214013u + 2531011u)); Ir163Print(h, l.ra, l.n); std::fprintf(h, "\n"); }
+        else std::fprintf(h, "ir.lastglobal block=%s none\n", s_ir163[s_ir163N - 1].id);
+        std::fflush(h);
+    } else {
+        if (s_ir163N <= 0) return;
+        const Ir163Blk b = s_ir163[--s_ir163N];
+        if (!b.logged) return;
+        FILE* h = Ir163File(); if (!h) return;
+        std::fprintf(h, "ir.end rec=%d fc=%u block=%s depth=%d draws=%u lcgAtEnd=%08x\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), b.id, s_ir163N + 1, b.idx, (unsigned)RngState()); std::fflush(h);
+    }
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLog163Draw(uint32_t stateBefore) { // draw inside a RandIsolate scope (called from RandHook, main thread only)
+    if (s_ir163N <= 0 || !s_ir163[s_ir163N - 1].logged) return;
+    auto& b = s_ir163[s_ir163N - 1];
+    FILE* h = Ir163File(); if (!h) return;
+    std::fprintf(h, "ir.draw rec=%d fc=%u block=%s depth=%d i=%u val=%u lcgBefore=%08x lcgAfter=%08x", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), b.id, s_ir163N, b.idx++, (unsigned)(((stateBefore * 214013u + 2531011u) >> 16) & 0x7FFF), (unsigned)stateBefore, (unsigned)(stateBefore * 214013u + 2531011u));
+    const auto* top = s_iso143N > 0 ? &s_iso143Stack[s_iso143N - 1] : nullptr;
+    Ir163Ent(h, top ? top->e : nullptr);
+    if (top) std::fprintf(h, " scope=%s", top->tag);
+    uintptr_t ra[10] = {}; unsigned short n = 0; Ir163Caps(ra, n, 2, 10); Ir163Print(h, ra, n); std::fprintf(h, "\n"); std::fflush(h);
+}
+
 // BOOTLOG144 (log only, off by default, pure reads). See statehash.h.
 static FILE* Rw144File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_RWLIST", f, init); }
 static bool Rw144Win() {
@@ -4689,7 +4762,7 @@ void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::i
     for (float f : v) { std::fprintf(h, "%s%08x/%.9g", first ? "" : ",", std::bit_cast<uint32_t>(f), (double)f); first = false; }
     std::fprintf(h, "\n"); std::fflush(h);
 }
-Pre115Scope::Pre115Scope(const char* tag, const CEntity* e) : tag(tag), e(e), isoBefore(g_isoRand114), totBefore(g_isoRandTot114), lcgBefore(RngState()), on(Pre115Win()), iso(Iso143Win()) {
+Pre115Scope::Pre115Scope(const char* tag, const CEntity* e) : tag(tag), e(e), isoBefore(g_isoRand114), totBefore(g_isoRandTot114), lcgBefore(RngState()), on(Pre115Win()), iso(Iso143Win() || BootLog163Win()) {
     if (on) s_pre115Depth++;
     if (iso && s_iso143N < 16) { Iso143Fc(); s_iso143Stack[s_iso143N++] = { tag, e, s_iso143Seq++ }; } else iso = false;
 }
@@ -5281,11 +5354,11 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 void RandHook(uint32_t stateBefore) {
-    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog115Draw(stateBefore); BootLogMovRand(0, RandVal(stateBefore), true); BootLogRrRand(0, RandVal(stateBefore), true); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
+    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog163Draw(stateBefore); BootLog115Draw(stateBefore); BootLogMovRand(0, RandVal(stateBefore), true); BootLogRrRand(0, RandVal(stateBefore), true); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
     auto& r = RL();
     if (std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return; // worker threads have their own LCG state and are not part of the game stream
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);
-    BootLogMovRand(idx, RandVal(stateBefore), false); BootLogRrRand(idx, RandVal(stateBefore), false); // BOOTLOG158 / BOOTLOG162 (log only)
+    BootLogMovRand(idx, RandVal(stateBefore), false); BootLogRrRand(idx, RandVal(stateBefore), false); BootLog163Last(idx, RandVal(stateBefore), stateBefore); // BOOTLOG158 / BOOTLOG162 (log only)
     if (!r.f) return;
     static const uintptr_t base = (uintptr_t)&StableId;
     uintptr_t ra[5] = {};
@@ -5364,8 +5437,8 @@ struct CrashVehInit { CrashVehInit() { if (std::getenv("NOTSA_CRASHLOG")) AddVec
 #endif
 
 // NOTSA_RR_GAMEPLAY_RAND=1: everything inside a RandIsolate scope (the render part of Idle, AudioEngine.Service) runs with the rand state saved on entry and restored on exit, and is not counted / logged
-RandIsolate::RandIsolate() { if (GpRand()) { BootLog143Scope(true); m_on = true; m_saved = RngState(); if (g_isoDepth == 0) g_isoRand114 = 0; g_isoDepth++; } }
-RandIsolate::~RandIsolate() { if (m_on) { BootLog143Scope(false); g_isoDepth--; RngSeed(m_saved); } }
+RandIsolate::RandIsolate(const char* id) { if (GpRand()) { BootLog143Scope(true); BootLog163Scope(true, id); m_on = true; m_saved = RngState(); if (g_isoDepth == 0) g_isoRand114 = 0; g_isoDepth++; } }
+RandIsolate::~RandIsolate() { if (m_on) { BootLog143Scope(false); BootLog163Scope(false, nullptr); g_isoDepth--; RngSeed(m_saved); } }
 
 void RngMark(const char* name) {
     static const bool on = Active() && std::getenv("NOTSA_RR_RNGMARKS");

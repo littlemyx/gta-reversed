@@ -629,7 +629,7 @@ void BootBusyRow(bool disabled, bool cutscene, bool seeOutside, bool replayPlayb
 void BootLogPoolDel(char kind, const void* entity); //!< P = ped, V = vehicle (operator delete), called before the pool slot is freed
 void BootLogDriveTask(char kind, const void* task, const void* ped, int priority); //!< A = MakeAbortable, X = destructor
 //! RAII scope for NOTSA_RR_GAMEPLAY_RAND=1 (.notes/STATEHASH_SPEC.md sections 6, 8): rand state restored at scope exit, calls inside are not counted / logged
-struct RandIsolate { RandIsolate(); ~RandIsolate(); RandIsolate(const RandIsolate&) = delete; bool m_on = false; uint32_t m_saved = 0; };
+struct RandIsolate { RandIsolate(const char* id = nullptr); ~RandIsolate(); RandIsolate(const RandIsolate&) = delete; bool m_on = false; uint32_t m_saved = 0; };
 //! BOOTLOG99 streaming loads (log only, off by default, pure reads). NOTSA_BOOTLOG_LD99=<file> (+ _REC=lo-hi[,lo-hi..] default 0-0): S rows `<fn>.in` / `<fn>.out` around
 //! CStreaming::LoadAllRequestedModels (tag (prio) for bOnlyPriorityRequests) / LoadRequestedModels / LoadScene / LoadSceneCollision / FlushChannels / Update (stmem, streq, the caller chain);
 //! H row where the frame hash is taken (rr::OnFrame, the end of the simulation part of Idle); F row at the top of Idle (AdvanceClock).
@@ -663,6 +663,11 @@ void BootLog115Cond(const char* tag, const CEntity* e, const char* names, std::i
 //!   iso.begin / iso.end = RandIsolate scope entry / exit (depth before the change, isoTot, lcg, 3 callers).
 bool BootLog143On();
 void BootLog143Scope(bool begin);
+//! BOOTLOG163 ISORAND (log only, off by default, pure reads): NOTSA_BOOTLOG_ISORAND=<file>, NOTSA_BOOTLOG_ISORAND_FC (CTimer frame counter, default 16628-16629). ir.begin / ir.lastglobal / ir.draw / ir.end per RandIsolate block with every isolated draw (index, value, lcg, entity, 10 callers).
+bool BootLog163Win();
+void BootLog163Scope(bool begin, const char* id);
+void BootLog163Draw(uint32_t stateBefore);
+void BootLog163Last(unsigned long long idx, unsigned val, unsigned stateBefore);
 void BootLog143List(const char* name, CEntity* const* p, size_t n);
 //! BOOTLOG144 CStreaming::ms_rwObjectInstances list order (log only, off by default, pure reads). NOTSA_BOOTLOG_RWLIST=<file>, NOTSA_BOOTLOG_RWLIST_REC=lo-hi[,lo-hi..] recorded frames (default 29440-29446). Rows (all: rec= fc= seq=):
 //!   rw.dump = once per OnFrame (end of frame): n = list length, renderLinkIdx = index of ms_renderEntityLink (-1 = head), then every link head -> tail as `idx:kind:poolSlot:mMODEL:ren:dd:refcnt`

@@ -823,6 +823,12 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
 
 #ifdef NOTSA_STATEHASH
         if (cj155) notsa::rr::BootLogCjvelNamed("root.node", (int)assoc->m_AnimId, { {"blend", assoc->m_BlendAmount}, {"blendExt", (float)AnimBlendNodeX87::BlendAmountExt(assoc, partialScale)}, {"time", assoc->m_CurrentTime}, {"timeStep", assoc->m_TimeStep}, {"flags", (float)assoc->m_Flags}, {"looped", looped ? 1.f : 0.f}, {"hasTrans", node->GetRootKF()->HasTranslation() ? 1.f : 0.f}, {"tx", t.x}, {"ty", t.y}, {"tz", t.z}, {"kfRemain", node->m_KFRemainingTime}, {"kfCurr", (float)node->m_KFCurr} });
+        if constexpr (!IsCompressed) {
+            if (cj155 && node->m_KFCurr >= 0 && node->m_KFPrev >= 0) { // the two key frames the root translation was interpolated from
+                const auto kfA155 = node->GetSeq()->GetKeyFrame<false>(node->m_KFCurr), kfB155 = node->GetSeq()->GetKeyFrame<false>(node->m_KFPrev);
+                notsa::rr::BootLogCjvelNamed("root.kf", (int)assoc->m_AnimId, { {"kfCurr", (float)node->m_KFCurr}, {"kfPrev", (float)node->m_KFPrev}, {"progress", (float)node->GetTimeRemainingProgress<false>()}, {"dtCurr", kfA155->DeltaTime}, {"currTx", kfA155->Trans.x}, {"currTy", kfA155->Trans.y}, {"currTz", kfA155->Trans.z}, {"prevTx", kfB155->Trans.x}, {"prevTy", kfB155->Trans.y}, {"prevTz", kfB155->Trans.z}, {"hasTrans", node->GetSeq()->m_bHasTranslation ? 1.f : 0.f} });
+            }
+        }
 #endif
         if (!node->GetRootKF()->HasTranslation()) {
             continue;

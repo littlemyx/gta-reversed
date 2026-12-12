@@ -1,4 +1,7 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "TaskComplexGoToPointAndStandStill.h"
 
@@ -100,6 +103,9 @@ CTask* CTaskComplexGoToPointAndStandStill::ControlSubTask(CPed* ped) {
 // 0x46FE60
 void CTaskComplexGoToPointAndStandStill::GoToPoint(const CVector& targetPoint, float fRadius, float fMoveStateRadius, bool bUpdateTargetEvenIfItsTheSame) {
     if (bUpdateTargetEvenIfItsTheSame || m_vecTargetPoint != targetPoint || m_fMoveStateRadius != fMoveStateRadius) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog172Write("GoToPoint(complex)", this, (int)GetTaskType(), &m_vecTargetPoint, m_fRadius, targetPoint, fRadius); // BOOTLOG172 (log only)
+#endif
         m_vecTargetPoint = targetPoint;
         m_fRadius = fRadius;
         m_fMoveStateRadius = fMoveStateRadius;

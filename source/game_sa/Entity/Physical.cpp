@@ -799,6 +799,7 @@ void CPhysical::RemoveAndAdd() {
 void CPhysical::AddToMovingList()
 {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Ml173Scope ml173("AddToMovingList", this); // BOOTLOG173 (log only)
     notsa::rr::BootLogMovList("mvadd", this, m_pMovingList != nullptr, m_pMovingList != nullptr || !m_bIsStaticWaitingForCollision); // BOOTLOG158 (log only)
 #endif
     if (!m_pMovingList && !m_bIsStaticWaitingForCollision)
@@ -815,6 +816,7 @@ void CPhysical::AddToMovingList()
 void CPhysical::RemoveFromMovingList()
 {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Ml173Scope ml173("RemoveFromMovingList", this); // BOOTLOG173 (log only)
     notsa::rr::BootLogMovList("mvrem", this, m_pMovingList != nullptr, false); // BOOTLOG158 (log only)
 #endif
     if (m_pMovingList) {

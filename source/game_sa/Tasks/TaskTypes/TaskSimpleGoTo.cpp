@@ -1,4 +1,7 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "TaskSimpleGoTo.h"
 
@@ -20,6 +23,9 @@ CTaskSimpleGoTo::CTaskSimpleGoTo(eMoveState moveState, const CVector& targetPoin
     m_vecTargetPoint = targetPoint;
     m_fRadius = fRadius;
     m_GoToFlags = 0;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog172Write("ctor.CTaskSimpleGoTo", this, (int)TASK_SIMPLE_GO_TO_POINT, nullptr, 0.f, targetPoint, fRadius); // BOOTLOG172 (log only; the derived type is in the callers / the tree rows)
+#endif
 }
 
 // 0x667A10

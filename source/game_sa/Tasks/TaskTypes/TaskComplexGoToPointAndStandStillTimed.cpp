@@ -1,4 +1,7 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "TaskComplexGoToPointAndStandStillTimed.h"
 #include "PedPlacement.h"
@@ -56,6 +59,9 @@ CTask* CTaskComplexGoToPointAndStandStillTimed::ControlSubTask(CPed* ped) {
         if (m_timer.IsOutOfTime() && m_pSubTask->GetTaskType() != TASK_SIMPLE_STAND_STILL) {
             const auto [pos, foundZ] = CPedPlacement::FindZCoorForPed(m_vecTargetPoint);
             if (foundZ) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog172Write("Timed.FindZ", this, (int)GetTaskType(), &m_vecTargetPoint, m_fRadius, pos, m_fRadius); // BOOTLOG172 (log only)
+#endif
                 m_vecTargetPoint = pos;
                 ped->SetPosn(m_vecTargetPoint);
             }

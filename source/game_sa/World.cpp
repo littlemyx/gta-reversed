@@ -165,6 +165,7 @@ void CWorld::Initialise() {
 // 0x563220
 void CWorld::Add(CEntity* entity) {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Ml173Scope ml173("CWorld::Add", entity); // BOOTLOG173 (log only)
     notsa::rr::BootLog99Pop("add", entity); // BOOTLOG99 (log only)
 #endif
     entity->UpdateRwMatrix();
@@ -181,6 +182,7 @@ void CWorld::Add(CEntity* entity) {
 // 0x563280
 void CWorld::Remove(CEntity* entity) {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Ml173Scope ml173("CWorld::Remove", entity); // BOOTLOG173 (log only)
     notsa::rr::BootLog99Pop("remove", entity); // BOOTLOG99 (log only)
     notsa::rr::BootLogIgeqPed("CWorld::Remove", entity); // BOOTLOG154 (log only)
 #endif
@@ -2275,6 +2277,7 @@ void CWorld::Process() {
     notsa::rr::BootLog45Row("W"); // BOOTLOG45 (log only)
     struct P45End { ~P45End() { notsa::rr::BootLog45Row("X"); } } p45end; // BOOTLOG45: X rows at every return of CWorld::Process (log only)
     notsa::rr::BootLogMovSnap("W:entry"); notsa::rr::BootLogMovNear("W:entry"); // BOOTLOG158 (log only)
+    notsa::rr::BootLog173Snap("W:entry"); struct Ml173End { ~Ml173End() { notsa::rr::BootLog173Snap("W:exit"); } } ml173end; // BOOTLOG173 (log only)
     const notsa::rr::Mov158SnapEnd mov158end{ "W:exit" };
     notsa::rr::BootLog165Tree("W:entry"); const notsa::rr::Fl165TreeEnd fl165end; // BOOTLOG165 (log only)
 #endif

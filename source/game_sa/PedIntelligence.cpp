@@ -993,6 +993,9 @@ void CPedIntelligence::Process() {
     const notsa::rr::Ped45Scope ped45("CPedIntelligence::Process", m_pPed); // BOOTLOG45 (log only)
     const notsa::rr::Los92Scope los92(m_pPed); // BOOTLOG92 (log only)
     const notsa::rr::Ps170Proc ps170(m_pPed); // BOOTLOG170 (log only)
+    const notsa::rr::Gs172Ctx gs172ctx(m_pPed); // BOOTLOG172 (log only)
+    notsa::rr::BootLog172Tree("proc.in", m_pPed);
+    struct Gs172Out { const CPed* p; ~Gs172Out() { notsa::rr::BootLog172Tree("proc.out", p); } } gs172out{ m_pPed };
 #endif
     g_LoadMonitor.StartTimer(eLoadType::PED_AI);
 
@@ -1001,7 +1004,13 @@ void CPedIntelligence::Process() {
     m_eventScanner.ScanForEvents(*m_pPed);
     m_eventHandler.HandleEvents();
     SH20_EVENT(m_pPed);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog172Tree("manage.in", m_pPed); // BOOTLOG172 (log only)
+#endif
     m_TaskMgr.ManageTasks();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog172Tree("manage.out", m_pPed); // BOOTLOG172 (log only)
+#endif
     GetPlayerRelationshipRecorder().RecordRelationshipWithPlayer(m_pPed);
     LookAtInterestingEntities();
 

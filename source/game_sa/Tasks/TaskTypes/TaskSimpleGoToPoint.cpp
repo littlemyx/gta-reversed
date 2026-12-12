@@ -1,4 +1,7 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "TaskSimpleGoToPoint.h"
 
@@ -159,6 +162,9 @@ void CTaskSimpleGoToPoint::UpdatePoint(const CVector& targetPosition, float fRad
 {
     if (bDontCheckRadius || m_vecTargetPoint != targetPosition || m_fRadius != fRadius)
     {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog172Write("UpdatePoint", this, (int)GetTaskType(), &m_vecTargetPoint, m_fRadius, targetPosition, fRadius); // BOOTLOG172 (log only)
+#endif
         m_vecTargetPoint = targetPosition;
         m_fRadius = fRadius;
 

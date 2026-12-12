@@ -12,6 +12,7 @@
 #include "Tasks/TaskTypes/TaskSimpleUseGun.h"
 #include "Tasks/TaskTypes/TaskComplexWander.h"
 #include "Tasks/TaskTypes/TaskSimpleGoToPoint.h"
+#include "Tasks/TaskTypes/TaskComplexGoToPointAndStandStill.h"
 #include "CutsceneMgr.h"
 #include "Audio/Hardware/AEAudioHardware.h"
 #include "Audio/Loaders/AEMP3BankLoader.h"
@@ -115,6 +116,7 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 #include "Tasks/TaskTypes/TaskComplexGangFollower.h"
 #include "Tasks/TaskTypes/TaskComplexGotoDoorAndOpen.h"
 #include "Tasks/TaskTypes/TaskSimpleGoToPoint.h"
+#include "Tasks/TaskTypes/TaskComplexGoToPointAndStandStill.h"
 #include "GameLogic.h"
 #include "Entity/Vehicle/Bike.h"
 extern void (*g_nc68Hook)(const void* camera, float nearClip); // BOOTLOG68: standalone/rw/camera.cpp
@@ -7451,5 +7453,143 @@ void BootLog146Rej(int r, const void* entity) { // called from BootLog10Rej: 0..
     static const char* R[9] = { "scanCodeCurrent", "loaded", "dontDelete", "notInArea", "dontStreamOrInvisible", "time", "rect", "dist", "REQUESTED" };
     FILE* h = Arc146File(); Arc146Head(h, "decision"); std::fprintf(h, " model=%d ptr=%llx decision=%s\n", (int)e->m_nModelIndex, (unsigned long long)(uintptr_t)e, r >= 0 && r <= 8 ? R[r] : "?"); std::fflush(h);
 }
-} // namespace notsa::rr
+// BOOTLOG172 GOTOSRC (log only, off by default, pure reads). NOTSA_BOOTLOG_GOTOSRC=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). See statehash.h.
+static FILE* Gs172File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GOTOSRC", f, init); }
+static bool Gs172Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_GOTOSRC") != nullptr;
+    if (!any || !g_recording || !Gs172File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_GOTOSRC_REC", "13538-13539");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int Gs172Want() { static const int w = [] { const char* e = std::getenv("NOTSA_BOOTLOG_GOTOSRC_PED"); return e && *e ? std::atoi(e) : 7685; }(); return w; }
+static bool Gs172Is(const CPed* p) { return p && Mv158Handle(p) == Gs172Want(); }
+static const CPed* s_gs172Cur = nullptr;
+static int s_gs172Seq = 0, s_gs172SeqFr = -1;
+static FILE* Gs172Head(const char* tag) {
+    FILE* h = Gs172File(); const int r = LoadLogRecFrame(); if (r != s_gs172SeqFr) { s_gs172SeqFr = r; s_gs172Seq = 0; }
+    std::fprintf(h, "gs.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_gs172Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+Gs172Ctx::Gs172Ctx(const CPed* ped) { if (Gs172Win()) { on = true; prev = s_gs172Cur; s_gs172Cur = ped; } }
+Gs172Ctx::~Gs172Ctx() { if (on) s_gs172Cur = prev; }
+static void Gs172TaskLine(FILE* h, const char* when, const char* slot, int depth, const CTask* t) {
+    std::fprintf(h, "gs.task rec=%d when=%s slot=%s depth=%d task=%p type=%d", LoadLogRecFrame(), when, slot, depth, (const void*)t, (int)t->GetTaskType());
+    if (CTask::IsGoToTask(const_cast<CTask*>(t))) {
+        const auto* g = static_cast<const CTaskSimpleGoTo*>(t);
+        Mv158V3(h, "target", g->m_vecTargetPoint); Mv158F(h, "radius", g->m_fRadius); std::fprintf(h, " moveState=%d gotoFlags=%02x", (int)g->m_moveState, (unsigned)g->m_GoToFlags);
+    } else if (t->GetTaskType() == TASK_COMPLEX_GO_TO_POINT_AND_STAND_STILL) {
+        const auto* g = static_cast<const CTaskComplexGoToPointAndStandStill*>(t);
+        Mv158V3(h, "target", g->m_vecTargetPoint); Mv158F(h, "radius", g->m_fRadius); std::fprintf(h, " moveState=%d", (int)g->m_moveState);
+    }
+    std::fprintf(h, "\n");
+}
+static void Gs172Chain(FILE* h, const char* when, const char* slot, const CTask* t) {
+    int d = 0; for (; t && d < 12; t = t->GetSubTask(), d++) Gs172TaskLine(h, when, slot, d, t);
+}
+void BootLog172Tree(const char* tag, const CPed* ped) {
+    if (!Gs172Win() || !Gs172Is(ped)) return;
+    FILE* h = Gs172Head("tree"); auto& tm = const_cast<CPed*>(ped)->GetTaskManager();
+    std::fprintf(h, " when=%s ped=%p", tag, (const void*)ped); Mv158V3(h, "pos", ped->GetPosition());
+    const CTask* simplest = tm.GetSimplestActiveTask();
+    std::fprintf(h, " inVeh=%d pedState=%d simplest=%p simplestType=%d\n", (int)ped->bInVehicle, (int)ped->m_nPedState, (const void*)simplest, simplest ? (int)simplest->GetTaskType() : -1);
+    char b[16];
+    for (int i = 0; i < (int)TASK_PRIMARY_MAX; i++) { std::snprintf(b, sizeof b, "P%d", i); if (tm.m_aPrimaryTasks[i]) Gs172Chain(h, tag, b, tm.m_aPrimaryTasks[i]); else std::fprintf(h, "gs.task rec=%d when=%s slot=%s empty\n", LoadLogRecFrame(), tag, b); }
+    for (int i = 0; i < (int)TASK_SECONDARY_MAX; i++) { std::snprintf(b, sizeof b, "S%d", i); if (tm.m_aSecondaryTasks[i]) Gs172Chain(h, tag, b, tm.m_aSecondaryTasks[i]); else std::fprintf(h, "gs.task rec=%d when=%s slot=%s empty\n", LoadLogRecFrame(), tag, b); }
+    std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLog172Write(const char* what, const void* task, int type, const CVector* oldV, float oldR, const CVector& newV, float newR) {
+    if (!Gs172Win()) return;
+    if (s_gs172Cur && !Gs172Is(s_gs172Cur)) return; // a task built while another ped's intelligence runs
+    FILE* h = Gs172Head("write");
+    std::fprintf(h, " what=%s task=%p type=%d ctxPed=%d", what, task, type, s_gs172Cur ? Mv158Handle(s_gs172Cur) : -1);
+    if (oldV) { Mv158V3(h, "old", *oldV); Mv158F(h, "oldR", oldR); } else std::fprintf(h, " old=n/a");
+    Mv158V3(h, "new", newV); Mv158F(h, "newR", newR);
+    if (s_gs172Cur) Mv158V3(h, "pedPos", s_gs172Cur->GetPosition());
+    std::fprintf(h, " callers=");
+#ifdef _WIN32
+    static const uintptr_t base = (uintptr_t)&StableId;
+    void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 6, bt, nullptr); // [0] = the writing function (return address inside it), then 5 callers
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog172Scan(const char* tag, const CPed* ped, const CTask* task, const char* how, const CVector* target, const CVector* pedPos) {
+    if (!Gs172Win() || !Gs172Is(ped)) return;
+    FILE* h = Gs172Head("scan");
+    std::fprintf(h, " at=%s ped=%p how=%s task=%p type=%d", tag, (const void*)ped, how, (const void*)task, task ? (int)task->GetTaskType() : -1);
+    if (target) Mv158V3(h, "target", *target);
+    if (pedPos) Mv158V3(h, "pedPos", *pedPos);
+    if (target && pedPos) { const CVector d = *target - *pedPos; Mv158F(h, "dist3D", d.Magnitude()); }
+    std::fprintf(h, "\n"); std::fflush(h);
+    BootLog172Tree(tag, ped);
+}
+// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
+static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
+static bool Ml173Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_MOVLIST2") != nullptr;
+    if (!any || !g_recording || !Ml173File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_MOVLIST2_REC", "2900-3530");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Ml173Want(const CEntity* e) {
+    if (!e) return false;
+    if (e->GetIsTypePed()) { const auto* p = static_cast<const CPed*>(e); return p == FindPlayerPed(-1) || Ch69Slot(p) == 9; }
+    if (e->GetIsTypeVehicle()) return e->m_nModelIndex == 609;
+    return false;
+}
+static int s_ml173Seq = 0, s_ml173SeqFr = -1;
+static FILE* Ml173Head(const char* tag) {
+    FILE* h = Ml173File(); const int r = LoadLogRecFrame(); if (r != s_ml173SeqFr) { s_ml173SeqFr = r; s_ml173Seq = 0; }
+    std::fprintf(h, "ml2.%s rec=%d fc=%u seq=%d", tag, r, (unsigned)CTimer::GetFrameCounter(), s_ml173Seq++);
+    return h;
+}
+static void Ml173Idx(const CEntity* e, int& idx, int& n) { idx = -1; n = 0; for (auto* x : CWorld::ms_listMovingEntityPtrs) { if (x == (const void*)e) idx = n; n++; } }
+static void Ml173Ent(FILE* h, const CEntity* e) {
+    if (e->GetIsTypePed()) {
+        const auto* p = static_cast<const CPed*>(e);
+        std::fprintf(h, " ent=ped slot=%d model=%d handle=%d%s ptr=%p", Ch69Slot(p), (int)p->m_nModelIndex, Mv158Handle(p), p == FindPlayerPed(-1) ? " PLAYER" : "", (const void*)e);
+    } else {
+        const auto* v = static_cast<const CVehicle*>(e); auto* pool = GetVehiclePool();
+        std::fprintf(h, " ent=veh slot=%d model=%d handle=%d ptr=%p", pool ? (int)pool->GetIndex(const_cast<CVehicle*>(v)) : -1, (int)e->m_nModelIndex, Mv158Handle(e), (const void*)e);
+    }
+}
+Ml173Scope::Ml173Scope(const char* o, const CEntity* ent) : e(ent), op(o) {
+    if (!Ml173Win() || !Ml173Want(ent)) return;
+    on = true; Ml173Idx(ent, idx0, n0);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Ml173Scope::~Ml173Scope() {
+    if (!on) return;
+    int idx1, n1; Ml173Idx(e, idx1, n1);
+    FILE* h = Ml173Head("op"); std::fprintf(h, " op=%s", op); Ml173Ent(h, e);
+    const auto* ph = e->GetIsTypePhysical() ? static_cast<const CPhysical*>(e) : nullptr;
+    std::fprintf(h, " idxBefore=%d nBefore=%d idxAfter=%d nAfter=%d movLink=%p static=%d waitCol=%d callers=", idx0, n0, idx1, n1, ph ? (const void*)ph->m_pMovingList : nullptr, ph ? (int)ph->m_bIsStatic : -1, ph ? (int)ph->m_bIsStaticWaitingForCollision : -1);
+#ifdef _WIN32
+    static const uintptr_t base = (uintptr_t)&StableId;
+    void* bt[8] = {}; const USHORT n = RtlCaptureStackBackTrace(1, 6, bt, nullptr); // [0] = the instrumented function's caller chain starts after this destructor frame
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog173Snap(const char* tag) {
+    if (!Ml173Win()) return;
+    const CPed* pl = FindPlayerPed(-1);
+    int n = 0, iPl = -1, i9 = -1, i609 = -1, m9 = -1; int k = 0;
+    for (auto* x : CWorld::ms_listMovingEntityPtrs) {
+        const CEntity* e = x;
+        if (e) {
+            if (e == (const void*)pl) iPl = k;
+            if (e->GetIsTypePed() && Ch69Slot(static_cast<const CPed*>(e)) == 9) { i9 = k; m9 = (int)e->m_nModelIndex; }
+            if (e->GetIsTypeVehicle() && e->m_nModelIndex == 609 && i609 < 0) i609 = k;
+        }
+        k++;
+    }
+    n = k;
+    FILE* h = Ml173Head("snap"); std::fprintf(h, " when=%s n=%d player@%d slot9@%d(model %d) car609@%d\n", tag, n, iPl, i9, m9, i609); std::fflush(h);
+}} // namespace notsa::rr
 #endif // NOTSA_STATEHASH

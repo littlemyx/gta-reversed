@@ -1,4 +1,7 @@
 #include "StdInc.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "TaskSimpleGoToPointFine.h"
 #include "TaskSimpleDuck.h"
@@ -181,6 +184,9 @@ void CTaskSimpleGoToPointFine::SetBlendedMoveAnim(CPed* ped) {
 // 0x65F330
 void CTaskSimpleGoToPointFine::SetTargetPos(CVector posn) {
     if (m_vecTargetPoint != posn || m_fRadius != 0.5f) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog172Write("SetTargetPos", this, (int)GetTaskType(), &m_vecTargetPoint, m_fRadius, posn, 0.5f); // BOOTLOG172 (log only)
+#endif
         m_fRadius = 0.5f;
         m_vecTargetPoint = posn;
         m_GoToFlags = (m_GoToFlags & 0xF0) | 0x20; // 0x65F388: and dl,0F0h; or dl,20h (was `&= 0xF0`, the 0x20 flag was not set)

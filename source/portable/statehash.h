@@ -880,6 +880,14 @@ struct Ps170Proc { bool on = false; explicit Ps170Proc(const CPed* ped); ~Ps170P
 struct Ps170Scan { bool on = false; const CPed* ped = nullptr; const void* timer = nullptr; int c0 = 0; Ps170Scan(const CPed* ped, const void* timer); ~Ps170Scan(); };
 void BootLog170Pc(const CPed* ped);
 void BootLog170Frame();
+//! BOOTLOG172 GOTOSRC (log only, off by default, pure reads): NOTSA_BOOTLOG_GOTOSRC=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). gs.tree = task tree (primary 0-4 / secondary 0-5, nested sub-tasks, go-to targets) at CPedIntelligence::Process in/out and ManageTasks in/out; gs.write = every go-to target write (ctor / UpdatePoint / SetTargetPt / SetTargetPos / GoToPoint) with callers; gs.scan = the go-to task read by ScanForVehiclePotentialCollisionEvents.
+struct Gs172Ctx { const CPed* prev = nullptr; bool on = false; explicit Gs172Ctx(const CPed* ped); ~Gs172Ctx(); };
+void BootLog172Tree(const char* tag, const CPed* ped);
+void BootLog172Write(const char* what, const void* task, int type, const CVector* oldV, float oldR, const CVector& newV, float newR);
+void BootLog172Scan(const char* tag, const CPed* ped, const CTask* task, const char* how, const CVector* target, const CVector* pedPos);
+//! BOOTLOG173 MOVLIST2 (log only, off by default, pure reads): NOTSA_BOOTLOG_MOVLIST2=<file>, _REC (default 2900-3530). Rows ml2.* about the player ped, ped pool slot 9 and any model-609 car: AddToMovingList / RemoveFromMovingList / CWorld::Add / CWorld::Remove (op, entity, list size and the entity's index after, callers); ml2.snap = per-frame positions.
+struct Ml173Scope { const CEntity* e = nullptr; const char* op = nullptr; bool on = false; int idx0 = -1, n0 = 0; Ml173Scope(const char* op, const CEntity* e); ~Ml173Scope(); };
+void BootLog173Snap(const char* tag);
 struct Rr162EntScope { bool on = false, pushed = true; const char* tag = nullptr; const CEntity* ent = nullptr; unsigned long long rc0 = 0; Rr162EntScope(const char* tag, const CEntity* e); ~Rr162EntScope(); };
 //! BOOTLOG158 MOVLIST (log only, off by default, pure reads): NOTSA_BOOTLOG_MOVLIST=<file>, _REC (default 15655-15670), _VEH (vehicle handle, default 1030), _HOT (default 15663-15664). Rows `mov.<tag> rec fc seq rand=<RandCount> ...` about the watched vehicle only:
 //!   snap = state at checkpoints of CWorld::Process (static / waitCol / stuck / status / in moving list / flags / pos / speeds), setstatic / mvadd / mvrem = transitions with callers, ctl.* / buoy / scope.* = CAutomobile::ProcessControl branches and ProcessBuoyancy (with RandCount),

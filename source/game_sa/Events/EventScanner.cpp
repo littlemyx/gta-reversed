@@ -260,6 +260,9 @@ void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(c
 
     const auto task = intel->m_TaskMgr.GetSimplestActiveTask(); // 0x6037A7
     S162.tt = task ? (int)task->GetTaskType() : -1;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog172Scan("scan.simplest", &ped, task, "GetSimplestActiveTask", (task && CTask::IsGoToTask(task)) ? &static_cast<CTaskSimpleGoTo*>(task)->m_vecTargetPoint : nullptr, nullptr); // BOOTLOG172 (log only)
+#endif
     if (!task || !CTask::IsGoToTask(task)) {
         S162.why = "notGoToTask";
         return;
@@ -318,6 +321,9 @@ void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(c
     }
 
     dist = 0.f;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog172Scan("scan.los", &ped, task, "GetSimplestActiveTask", &goToTask->m_vecTargetPoint, &pedPos); // BOOTLOG172 (log only): the target passed to GetIsLineOfSightClear
+#endif
     const bool los162 = CPedGeometryAnalyser::GetIsLineOfSightClear(ped, goToTask->m_vecTargetPoint, *veh, dist); S162.los = los162; S162.losDist = dist; // BOOTLOG162
     if (los162) { // 0x5F5A30
         S162.why = "losClear";

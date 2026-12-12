@@ -5499,6 +5499,53 @@ void BootLog150Row(const char* tag, const CObject* o, int model) {
 #endif
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG151 MODRW (log only, off by default, pure reads). NOTSA_BOOTLOG_MODRW=<file>, NOTSA_BOOTLOG_MODRW_MODELS=2946,2947, NOTSA_BOOTLOG_MODRW_REC=lo-hi[,..] (default 14000-16340). See statehash.h.
+static FILE* Modrw151File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MODRW", f, init); }
+static const std::vector<int>& Modrw151Models() {
+    static const std::vector<int> v = [] { std::vector<int> r; const char* e = std::getenv("NOTSA_BOOTLOG_MODRW_MODELS"); std::string s = e && *e ? e : "2946,2947"; size_t b = 0;
+        while (b <= s.size()) { size_t c = s.find(',', b); if (c == std::string::npos) c = s.size(); if (c > b) r.push_back(std::atoi(s.substr(b, c - b).c_str())); b = c + 1; } return r; }();
+    return v;
+}
+static bool Modrw151Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_MODRW") != nullptr;
+    if (!any || !g_recording || !Modrw151File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_MODRW_REC", "14000-16340");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogModrw(const char* ev, const CEntity* e, int model, const void* mi) {
+    if (!Modrw151Win()) return;
+    const auto& wl = Modrw151Models();
+    if (model < 0 && mi) { for (const int m : wl) if ((const void*)CModelInfo::GetModelInfo(m) == mi) { model = m; break; } }
+    if (model < 0 && e) model = (int)e->m_nModelIndex;
+    bool want = false; for (const int m : wl) if (m == model) { want = true; break; }
+    if (!want) return;
+    FILE* h = Modrw151File();
+    const char* type = "-"; int slot = -1;
+    if (e) {
+        type = "other";
+        const uintptr_t a = (uintptr_t)e;
+        const auto tryPool = [&](auto* pool, const char* name) {
+            if (!pool || slot >= 0) return;
+            using T = std::remove_pointer_t<decltype(pool->GetAt(0))>;
+            if (!pool->IsPtrFromPool((const T*)a)) return;
+            type = name; slot = (int)pool->GetIndex((const T*)a);
+        };
+        tryPool(GetBuildingPool(), "bldg"); tryPool(GetDummyPool(), "dummy"); tryPool(GetObjectPool(), "obj"); tryPool(GetPedPool(), "ped"); tryPool(GetVehiclePool(), "veh");
+    }
+    const int ref = (int)(int16)CModelInfo::GetModelInfo(model)->m_nRefCount;
+    std::fprintf(h, "modrw rec=%d fc=%u ev=%s model=%d ent=%p type=%s slot=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), ev, model, (const void*)e, type, slot);
+    if (e) { const auto& p = e->GetPosition(); std::fprintf(h, " pos=%.3f,%.3f,%.3f rw=%d", p.x, p.y, p.z, e->m_pRwObject ? 1 : 0); }
+    std::fprintf(h, " ref=%d callers=", ref);
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[10] = {}; const USHORT c = RtlCaptureStackBackTrace(1, 10, bt, nullptr); // bt[0] = inside the hooked function, bt[1] = its caller ...
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 static void BootLog150Frame() {
     if (!Objnew150Win()) return;
     auto* pool = GetObjectPool(); if (!pool) return;

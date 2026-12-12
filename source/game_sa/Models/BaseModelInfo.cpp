@@ -147,6 +147,7 @@ void CBaseModelInfo::AddRef() {
     AddTexDictionaryRef();
 #ifdef NOTSA_STATEHASH
     if (const int id = notsa::rr::Mr79IdOf(this); id >= 0) notsa::rr::BootLog79(id, "R", "op=+ refs=%d", (int)m_nRefCount); // BOOTLOG79 (log only)
+    notsa::rr::BootLogModrw("AddRef", nullptr, -1, this); // BOOTLOG151 (log only, pure reads)
 #endif
 }
 
@@ -155,6 +156,7 @@ void CBaseModelInfo::RemoveRef() {
     RemoveTexDictionaryRef();
 #ifdef NOTSA_STATEHASH
     if (const int id = notsa::rr::Mr79IdOf(this); id >= 0) notsa::rr::BootLog79(id, "R", "op=- refs=%d", (int)m_nRefCount); // BOOTLOG79 (log only)
+    notsa::rr::BootLogModrw("RemoveRef", nullptr, -1, this); // BOOTLOG151 (log only, pure reads)
 #endif
 }
 

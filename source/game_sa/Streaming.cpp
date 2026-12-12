@@ -2613,6 +2613,7 @@ void CStreaming::RemoveModel(int32 modelId) {
     notsa::rr::BootLogMod('X', modelId, 0);
     notsa::rr::BootLog11Remove(modelId);
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "X", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
+    notsa::rr::BootLogModrw("RemoveModel", nullptr, modelId); // BOOTLOG151 (log only, pure reads; ref = before the removal)
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
     if (streamingInfo.m_LoadState == LOADSTATE_NOT_LOADED)

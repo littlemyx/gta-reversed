@@ -151,6 +151,9 @@ CEntity::CEntity() : CPlaceable() {
 // RenderWare objects, and resolving any references to this entity
 // 0x535E90
 CEntity::~CEntity() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogModrw("Dtor", this, (int)m_nModelIndex); // BOOTLOG151 (log only, pure reads)
+#endif
     if (GetLod()) {
         GetLod()->RemoveLodChildren();
     }
@@ -266,6 +269,7 @@ void CEntity::SetModelIndexNoCreate(uint32 index) {
 
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog145Set("SetModelIndexNoCreate", this, -1); // BOOTLOG145 (log only)
+    notsa::rr::BootLogModrw("SetModel", this, (int)index); // BOOTLOG151 (log only, pure reads)
 #endif
     m_bHasPreRenderEffects = HasPreRenderEffects();
 
@@ -358,6 +362,9 @@ void CEntity::CreateRwObject() {
 
     // Finalize object setup
     mi->AddRef();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogModrw("CreateRw", this, (int)m_nModelIndex); // BOOTLOG151 (log only, pure reads)
+#endif
     m_pStreamingLink = CStreaming::AddEntity(this);
     CreateEffects();
 
@@ -432,6 +439,9 @@ void CEntity::DeleteRwObject() {
     m_pRwObject = nullptr;
     auto* mi = GetModelInfo();
     mi->RemoveRef();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogModrw("DeleteRw", this, (int)m_nModelIndex); // BOOTLOG151 (log only, pure reads)
+#endif
     CStreaming::RemoveEntity(std::exchange(m_pStreamingLink, nullptr));
 
     if (GetIsTypeBuilding()) {
@@ -1329,6 +1339,9 @@ void CEntity::AttachToRwObject(RwObject* object, bool updateMatrix) {
     }
 
     mi->AddRef();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogModrw("AttachRw", this, (int)m_nModelIndex); // BOOTLOG151 (log only, pure reads)
+#endif
     m_pStreamingLink = CStreaming::AddEntity(this);
     CreateEffects();
 }
@@ -1343,6 +1356,9 @@ void CEntity::DetachFromRwObject() {
 
     auto* mi = GetModelInfo();
     mi->RemoveRef();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogModrw("DetachRw", this, (int)m_nModelIndex); // BOOTLOG151 (log only, pure reads)
+#endif
 
     CStreaming::RemoveEntity(m_pStreamingLink);
     m_pStreamingLink = nullptr;

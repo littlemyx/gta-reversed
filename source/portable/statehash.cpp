@@ -10,6 +10,9 @@
 #include "Glass.h"
 #include "Audio/AudioEngine.h"
 #include "Tasks/TaskTypes/TaskSimpleUseGun.h"
+#include "Tasks/TaskTypes/TaskComplexWander.h"
+#include "Tasks/TaskTypes/TaskSimpleGoToPoint.h"
+#include "CutsceneMgr.h"
 #include "Audio/Hardware/AEAudioHardware.h"
 #include "Audio/Loaders/AEMP3BankLoader.h"
 #include "Scripts/RunningScript.h"
@@ -6766,6 +6769,162 @@ void BootLog168Frame() {
     }
     s_vs168Calls = 0; s_vs168Skips = 0;
 }
+// BOOTLOG169 WANDERNODE (log only, off by default, pure reads). See statehash.h.
+static FILE* Wn169File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_WANDERNODE", f, init); }
+static const CPed* s_wn169Ped = nullptr;
+static bool Wn169Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_WANDERNODE") != nullptr;
+    if (!any || !g_recording || !Wn169File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_WANDERNODE_REC", "13538-13539");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Wn169Want(const CPed* p) { static const int want = [] { const char* e = std::getenv("NOTSA_BOOTLOG_WANDERNODE_PED"); return e && *e ? std::atoi(e) : 7685; }(); return p && Mv158Handle(p) == want; }
+bool Wn169On() { return s_wn169Ped && Wn169Win(); }
+static int s_wn169Seq = 0, s_wn169SeqFr = -1;
+static FILE* Wn169Head(const char* tag) {
+    FILE* h = Wn169File(); const int r = LoadLogRecFrame(); if (r != s_wn169SeqFr) { s_wn169SeqFr = r; s_wn169Seq = 0; }
+    std::fprintf(h, "wn.%s rec=%d fc=%u seq=%d rand=%llu ped=h%d", tag, r, (unsigned)CTimer::GetFrameCounter(), s_wn169Seq++, (unsigned long long)RandCountNow(), s_wn169Ped ? Mv158Handle(s_wn169Ped) : -1);
+    return h;
+}
+void BootLog169(const char* tag, const char* names, std::initializer_list<Bl121V> v) {
+    if (!Wn169On()) return;
+    FILE* h = Wn169Head(tag);
+    std::string nm = names ? names : ""; size_t pos = 0, k = 0;
+    for (const auto& x : v) {
+        const size_t c = nm.find(',', pos); std::string one = nm.substr(pos, c == std::string::npos ? std::string::npos : c - pos); pos = c == std::string::npos ? nm.size() : c + 1;
+        if (one.empty()) one = "v" + std::to_string(k); k++;
+        if (x.isF) std::fprintf(h, " %s=%08x/%.9g", one.c_str(), Mv158Bits(x.f), (double)x.f); else std::fprintf(h, " %s=%lld", one.c_str(), x.i);
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+static void Wn169Task(FILE* h, const void* task) {
+    const auto* w = static_cast<const CTaskComplexWander*>(task);
+    std::fprintf(h, " task=%p taskType=%d dir=%d last=%d:%d next=%d:%d newDir=%d newNodes=%d sensibly=%d allBlocked=%d moveState=%d lastUpdDirFrame=%u", task, (int)w->GetTaskType(), (int)w->m_nDir,
+        (int)w->m_LastNode.m_wAreaId, (int)w->m_LastNode.m_wNodeId, (int)w->m_NextNode.m_wAreaId, (int)w->m_NextNode.m_wNodeId, (int)w->m_bNewDir, (int)w->m_bNewNodes, (int)w->m_bWanderSensibly, (int)w->m_bAllNodesBlocked, (int)w->m_nMoveState, (unsigned)w->m_nLastUpdateDirFrameCount);
+    if (const auto* sub = w->GetSubTask()) std::fprintf(h, " sub=%p subType=%d", (const void*)sub, (int)sub->GetTaskType()); else std::fprintf(h, " sub=null");
+}
+Wn169Scope::Wn169Scope(const CPed* p, const char* t, const void* tk) : ped(p), tag(t), task(tk) {
+    if (!Wn169Win() || !Wn169Want(p)) return;
+    on = true; prev = s_wn169Ped; s_wn169Ped = p;
+    char b[48]; std::snprintf(b, sizeof b, "%s.in", t); FILE* h = Wn169Head(b);
+    Wn169Task(h, tk); Mv158V3(h, "pos", p->GetPosition()); std::fprintf(h, " seed=%d inVeh=%d pedState=%d callers=", (int)p->m_nRandomSeed, (int)p->bInVehicle, (int)p->m_nPedState); Mv158Callers(h, 1, 5); std::fprintf(h, "\n"); std::fflush(h);
+}
+Wn169Scope::~Wn169Scope() {
+    if (!on) return;
+    char b[48]; std::snprintf(b, sizeof b, "%s.out", tag); FILE* h = Wn169Head(b);
+    Wn169Task(h, task); std::fprintf(h, "\n"); std::fflush(h);
+    s_wn169Ped = prev;
+}
+CTask* Wn169Scope::Ret(CTask* t) {
+    if (!on) return t;
+    char b[48]; std::snprintf(b, sizeof b, "%s.ret", tag); FILE* h = Wn169Head(b);
+    if (!t) std::fprintf(h, " ret=null"); else {
+        std::fprintf(h, " ret=%p retType=%d", (void*)t, (int)t->GetTaskType());
+        if (t->GetTaskType() == TASK_SIMPLE_GO_TO_POINT) {
+            const auto* g = static_cast<const CTaskSimpleGoToPoint*>(t);
+            const CVector pp = ped->GetPosition();
+            Mv158V3(h, "target", g->m_vecTargetPoint); Mv158F(h, "radius", g->m_fRadius); Mv158V3(h, "pedPos", pp);
+            const CVector d = g->m_vecTargetPoint - pp; Mv158F(h, "dist2D", std::sqrt(d.x * d.x + d.y * d.y)); Mv158F(h, "dist3D", d.Magnitude()); std::fprintf(h, " moveState=%d", (int)g->m_moveState);
+        }
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+    return t;
+}
+Wn169Fin::Wn169Fin(bool on, CNodeAddress* tgt, uint8* outDir, CNodeAddress* orig) : on(on), tgt(tgt), outDir(outDir), orig(orig), rand0(RandCountNow()) {}
+Wn169Fin::~Wn169Fin() {
+    if (!on) return;
+    FILE* h = Wn169Head("fnw.out");
+    std::fprintf(h, " target=%d:%d outDir=%d", (int)tgt->m_wAreaId, (int)tgt->m_wNodeId, outDir ? (int)*outDir : -1);
+    if (orig) std::fprintf(h, " origin=%d:%d", (int)orig->m_wAreaId, (int)orig->m_wNodeId); else std::fprintf(h, " origin=null");
+    std::fprintf(h, " rand0=%llu rand1=%llu draws=%llu seed=%d\n", rand0, (unsigned long long)RandCountNow(), (unsigned long long)RandCountNow() - rand0, s_wn169Ped ? (int)s_wn169Ped->m_nRandomSeed : 0); std::fflush(h);
+}
+// BOOTLOG170 PSCAN (log only, off by default, pure reads). See statehash.h.
+static FILE* Ps170File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PSCAN", f, init); }
+static bool Ps170Any() { static const bool any = std::getenv("NOTSA_BOOTLOG_PSCAN") != nullptr; return any && g_recording && Ps170File(); }
+static bool Ps170Win() {
+    if (!Ps170Any()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PSCAN_REC", "0-3600");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Ps170Player(const CPed* p) { return p && p == FindPlayerPed(-1); }
+static int s_ps170Proc = 0, s_ps170Pc = 0, s_ps170Scan = 0, s_ps170Tick = 0, s_ps170Fire = 0, s_ps170Exp = -1, s_ps170LastFire = -1, s_ps170SeqFr = -1, s_ps170Seq = 0;
+static const void* s_ps170Timer = nullptr; static bool s_ps170First = true;
+static FILE* Ps170Head(const char* tag) {
+    FILE* h = Ps170File(); const int r = LoadLogRecFrame(); if (r != s_ps170SeqFr) { s_ps170SeqFr = r; s_ps170Seq = 0; }
+    std::fprintf(h, "ps.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_ps170Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+static int Ps170Count(const void* t) { return ((const int32_t*)t)[0]; }
+static int Ps170Period(const void* t) { return ((const int32_t*)t)[1]; }
+Ps170Proc::Ps170Proc(const CPed* ped) { if (Ps170Any() && Ps170Player(ped)) { on = true; s_ps170Proc++; } }
+Ps170Proc::~Ps170Proc() {}
+void BootLog170Pc(const CPed* ped) { if (Ps170Any() && Ps170Player(ped)) s_ps170Pc++; }
+Ps170Scan::Ps170Scan(const CPed* p, const void* t) : ped(p), timer(t) {
+    if (!Ps170Any() || !Ps170Player(p)) return;
+    on = true; s_ps170Scan++; c0 = Ps170Count(t);
+    if (s_ps170First) {
+        s_ps170First = false; FILE* h = Ps170Head("first"); std::fprintf(h, " scanner=%p countBefore=%d period=%d alive=%d callers=", t, c0, Ps170Period(t), (int)p->IsAlive()); Mv158Callers(h, 1, 5); std::fprintf(h, "\n"); std::fflush(h);
+    }
+    if (s_ps170Timer != t) {
+        if (s_ps170Timer) { FILE* h = Ps170Head("new"); std::fprintf(h, " scannerOld=%p scannerNew=%p countBefore=%d\n", s_ps170Timer, t, c0); std::fflush(h); }
+        s_ps170Timer = t; s_ps170Exp = -1;
+    } else if (s_ps170Exp >= 0 && c0 != s_ps170Exp) {
+        FILE* h = Ps170Head("reset"); std::fprintf(h, " where=atCall expected=%d got=%d (no code path sets Count: CTickCounter::SetCount has no callers; ctor zero-inits) callers=", s_ps170Exp, c0); Mv158Callers(h, 1, 6); std::fprintf(h, "\n"); std::fflush(h);
+    }
+}
+Ps170Scan::~Ps170Scan() {
+    if (!on) return;
+    const int c1 = Ps170Count(timer); s_ps170Exp = c1;
+    if (c1 == c0) return; // Tick() not reached (ped dead): Count unchanged
+    s_ps170Tick++;
+    if (c0 == 0) {
+        s_ps170Fire++;
+        if (Ps170Win()) {
+            const int r = LoadLogRecFrame();
+            FILE* h = Ps170Head("tick"); std::fprintf(h, " countAfter=%d period=%d dRec=%d rmod17=%d", c1, Ps170Period(timer), s_ps170LastFire < 0 ? -1 : r - s_ps170LastFire, r % 17); Mv158V3(h, "pos", ped->GetPosition()); std::fprintf(h, " inVeh=%d\n", (int)ped->bInVehicle); std::fflush(h);
+        }
+        s_ps170LastFire = LoadLogRecFrame();
+    }
+}
+void BootLog170Frame() {
+    if (!Ps170Any()) return;
+    static CVector prevPos; static bool havePrev = false;
+    const CPed* p = FindPlayerPed(-1);
+    if (Ps170Win()) {
+        const int proc = s_ps170Proc;
+        const bool alive = p && p->IsAlive();
+        const char* why = nullptr;
+        if (!p) why = "noPlayer";
+        else if (proc >= 2) why = "calledMoreThanOnce";
+        else if (proc == 0) {
+            int idx = -1, n = 0; for (auto* e : CWorld::ms_listMovingEntityPtrs) { if (e == (const void*)p) idx = n; n++; }
+            if (s_ps170Pc == 0) why = idx < 0 ? "pcNotCalled:notInMovingList" : p->m_bIsStatic ? "pcNotCalled:static" : p->m_bIsStaticWaitingForCollision ? "pcNotCalled:waitCol" : CTimer::GetIsPaused() ? "pcNotCalled:paused" : CWorld::bProcessCutsceneOnly ? "pcNotCalled:cutsceneOnly" : "pcNotCalled:other";
+            else why = p->bInVehicle ? "pcEarlyReturn:inVehicle" : p->m_bWasPostponed ? "pcEarlyReturn:postponed" : "pcEarlyReturn:other";
+        } else if (s_ps170Tick == 0 && !alive) why = "processRanScannerSkipped:dead";
+        if (why) {
+            FILE* h = Ps170Head(proc >= 2 ? "double" : "miss");
+            std::fprintf(h, " why=%s procCalls=%d pcCalls=%d scanCalls=%d tickCalls=%d fires=%d", why, proc, s_ps170Pc, s_ps170Scan, s_ps170Tick, s_ps170Fire);
+            if (p) {
+                std::fprintf(h, " inVeh=%d pedState=%d alive=%d hp=%g static=%d waitCol=%d postponed=%d usesCol=%d standing=%d cutsceneRun=%d cutsceneProc=%d cutsceneOnly=%d paused=%d skipProc=%d", (int)p->bInVehicle, (int)p->m_nPedState, (int)alive, (double)p->m_fHealth,
+                    (int)p->m_bIsStatic, (int)p->m_bIsStaticWaitingForCollision, (int)p->m_bWasPostponed, (int)p->GetUsesCollision(), (int)p->bIsStanding, (int)CCutsceneMgr::IsRunning(), (int)CCutsceneMgr::IsCutsceneProcessing(), (int)CWorld::bProcessCutsceneOnly,
+                    (int)CTimer::GetIsPaused(), (int)CTimer::bSkipProcessThisFrame);
+                Mv158V3(h, "pos", p->GetPosition()); Mv158F(h, "timeStep", CTimer::GetTimeStep());
+                if (p->bInVehicle && p->m_pVehicle) std::fprintf(h, " veh=h%d model=%d", Mv158Handle(p->m_pVehicle), (int)p->m_pVehicle->m_nModelIndex);
+            }
+            std::fprintf(h, "\n"); std::fflush(h);
+        }
+        if (p && havePrev) {
+            const CVector d = p->GetPosition() - prevPos;
+            if (d.Magnitude() > 20.f) { FILE* h = Ps170Head("tele"); Mv158V3(h, "from", prevPos); Mv158V3(h, "to", p->GetPosition()); std::fprintf(h, " procCalls=%d\n", proc); std::fflush(h); }
+        }
+    }
+    if (p) { prevPos = p->GetPosition(); havePrev = true;
+        if (const auto* tm = const_cast<CPed*>(p)->GetIntelligence()->GetPedScanner().GetTimer(); tm && s_ps170Timer == (const void*)tm && s_ps170Exp >= 0 && Ps170Count(tm) != s_ps170Exp && Ps170Win()) {
+            FILE* h = Ps170Head("reset"); std::fprintf(h, " where=frameEnd expected=%d got=%d\n", s_ps170Exp, Ps170Count(tm)); std::fflush(h); s_ps170Exp = Ps170Count(tm);
+        }
+    }
+    s_ps170Proc = 0; s_ps170Pc = 0; s_ps170Scan = 0; s_ps170Tick = 0;
+}
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }
 static bool Cj155Win() {
@@ -7031,6 +7190,7 @@ static void BootLogRefSitesFrame() {
     BootLog150Frame(); // BOOTLOG150
     BootLog152Frame(); // BOOTLOG152
     BootLog168Frame(); // BOOTLOG168 (before the hash)
+    BootLog170Frame(); // BOOTLOG170 (before the hash)
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

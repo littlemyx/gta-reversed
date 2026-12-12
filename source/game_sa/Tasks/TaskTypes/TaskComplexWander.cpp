@@ -17,6 +17,9 @@
 #include "TaskComplexWanderCop.h"
 #include "TaskComplexLeaveCar.h"
 #include "TaskComplexSequence.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskComplexWander::InjectHooks() {
     RH_ScopedVirtualClass(CTaskComplexWander, 0x86FE84, 15);
@@ -55,6 +58,9 @@ CTaskComplexWander::CTaskComplexWander(eMoveState moveState, uint8 dir, bool bWa
 
 // 0x674140
 CTask* CTaskComplexWander::CreateNextSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Wn169Scope wn169(ped, "cnst", this); // BOOTLOG169 (log only)
+#endif
     switch (m_pSubTask->GetTaskType()) {
     case TASK_SIMPLE_SCRATCH_HEAD: {
         m_nDir++;
@@ -119,19 +125,29 @@ CTask* CTaskComplexWander::CreateNextSubTask(CPed* ped) {
 
 
 CTask* CTaskComplexWander::CreateFirstSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Wn169Scope wn169(ped, "cfst", this); // BOOTLOG169 (log only)
+#define WN169_RET(x) return wn169.Ret(x)
+#else
+#define WN169_RET(x) return (x)
+#endif
     if (ped->bInVehicle) {
-        return CreateSubTask(ped, TASK_COMPLEX_LEAVE_CAR);
+        WN169_RET(CreateSubTask(ped, TASK_COMPLEX_LEAVE_CAR));
     }
 
     UpdateDir(ped);
     UpdatePathNodes(ped, m_nDir, m_LastNode, m_NextNode, m_nDir);
-    return CreateSubTask(ped, TASK_SIMPLE_GO_TO_POINT);
+    WN169_RET(CreateSubTask(ped, TASK_SIMPLE_GO_TO_POINT));
+#undef WN169_RET
 }
 
 // 0x674C30
 
 
 CTask* CTaskComplexWander::ControlSubTask(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Wn169Scope wn169(ped, "cst", this); // BOOTLOG169 (log only)
+#endif
     auto subTaskId = m_pSubTask->GetTaskType();
     if (subTaskId == TASK_COMPLEX_LEAVE_CAR || subTaskId == TASK_SIMPLE_CAR_DRIVE_TIMED) {
         return m_pSubTask;
@@ -173,6 +189,9 @@ CTask* CTaskComplexWander::ControlSubTask(CPed* ped) {
 
 
 void CTaskComplexWander::UpdateDir(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Wn169Scope wn169(ped, "ud", this); // BOOTLOG169 (log only)
+#endif
     uint8 newDir = m_nDir;
     if (m_NextNode.IsAreaValid()) {
         const CPathNode* pathNodes = ThePaths.m_pPathNodes[m_NextNode.m_wAreaId];
@@ -220,6 +239,10 @@ void CTaskComplexWander::UpdateDir(CPed* ped) {
 
 // 0x0
 void CTaskComplexWander::UpdatePathNodes(const CPed* ped, uint8 dir, CNodeAddress& originNode, CNodeAddress& targetNode, uint8& outDir) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Wn169Scope wn169(ped, "upn", this); // BOOTLOG169 (log only)
+    notsa::rr::BootLog169("upn.args", "dir,origArea,origNode,tgtArea,tgtNode", { (int)dir, (int)originNode.m_wAreaId, (int)originNode.m_wNodeId, (int)targetNode.m_wAreaId, (int)targetNode.m_wNodeId });
+#endif
     originNode = targetNode;
     targetNode.m_wAreaId = (uint16)-1;
     const CVector& pos = ped->GetPosition();

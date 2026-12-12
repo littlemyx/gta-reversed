@@ -867,6 +867,16 @@ void BootLog167Ent(const CEntity& e);
 struct Vs168Scope { bool on = false; const CEntity* e = nullptr; explicit Vs168Scope(const CEntity* e); ~Vs168Scope(); };
 void BootLog168Skip(const CEntity* e, const char* why);
 void BootLog168Frame();
+//! BOOTLOG169 WANDERNODE (log only, off by default, pure reads): NOTSA_BOOTLOG_WANDERNODE=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). Rows `wn.<tag> rec fc seq rand ped ...` of that ped: CTaskComplexWander entry points (Wn169Scope in/out/ret), CPathFind::FindNextNodeWandering (fnw.*), TakeWidthIntoAccountForWandering (twf).
+bool Wn169On();
+void BootLog169(const char* tag, const char* names, std::initializer_list<Bl121V> v);
+struct Wn169Scope { bool on = false; const CPed* prev = nullptr; const CPed* ped = nullptr; const char* tag = nullptr; const void* task = nullptr; Wn169Scope(const CPed* ped, const char* tag, const void* task); ~Wn169Scope(); CTask* Ret(CTask* t); };
+struct Wn169Fin { bool on; CNodeAddress* tgt; uint8* outDir; CNodeAddress* orig; unsigned long long rand0; Wn169Fin(bool on, CNodeAddress* tgt, uint8* outDir, CNodeAddress* orig); ~Wn169Fin(); };
+//! BOOTLOG170 PSCAN (log only, off by default, pure reads): NOTSA_BOOTLOG_PSCAN=<file>, _REC (default 0-3600). Player ped scanner: ps.tick (Tick() returned true, Count after), ps.first, ps.new / ps.reset (scanner address or Count changed outside Tick), ps.miss / ps.double (frames where the player's CPedIntelligence::Process ran 0 / 2+ times, with the state that explains it).
+struct Ps170Proc { bool on = false; explicit Ps170Proc(const CPed* ped); ~Ps170Proc(); };
+struct Ps170Scan { bool on = false; const CPed* ped = nullptr; const void* timer = nullptr; int c0 = 0; Ps170Scan(const CPed* ped, const void* timer); ~Ps170Scan(); };
+void BootLog170Pc(const CPed* ped);
+void BootLog170Frame();
 struct Rr162EntScope { bool on = false, pushed = true; const char* tag = nullptr; const CEntity* ent = nullptr; unsigned long long rc0 = 0; Rr162EntScope(const char* tag, const CEntity* e); ~Rr162EntScope(); };
 //! BOOTLOG158 MOVLIST (log only, off by default, pure reads): NOTSA_BOOTLOG_MOVLIST=<file>, _REC (default 15655-15670), _VEH (vehicle handle, default 1030), _HOT (default 15663-15664). Rows `mov.<tag> rec fc seq rand=<RandCount> ...` about the watched vehicle only:
 //!   snap = state at checkpoints of CWorld::Process (static / waitCol / stuck / status / in moving list / flags / pos / speeds), setstatic / mvadd / mvrem = transitions with callers, ctl.* / buoy / scope.* = CAutomobile::ProcessControl branches and ProcessBuoyancy (with RandCount),

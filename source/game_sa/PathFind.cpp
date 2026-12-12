@@ -8,6 +8,9 @@
 #include "PathFind.h"
 #include "NodeRoute.h"
 #include "Fx/FxFtol.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include <reversiblebugfixes/Bugs.hpp>
 #include "game_sa/DetachedShared.h"
@@ -476,7 +479,13 @@ bool CPathFind::TestForPedTrafficLight(CNodeAddress startNodeAddress, CNodeAddre
 // 0x4509A0
 CVector CPathFind::TakeWidthIntoAccountForWandering(CNodeAddress nodeAddress, int16 randomSeed) {
     // Invalid area, or area not loaded
+#ifdef NOTSA_STATEHASH
+    const bool wn = notsa::rr::Wn169On(); // BOOTLOG169 (log only)
+#endif
     if (!nodeAddress.IsValid() || !IsAreaNodesAvailable(nodeAddress)) {
+#ifdef NOTSA_STATEHASH
+        if (wn) notsa::rr::BootLog169("twf.ret", "why,area,node,seed", { 1 /* invalidOrAreaNotAvailable */, (int)nodeAddress.m_wAreaId, (int)nodeAddress.m_wNodeId, (int)randomSeed });
+#endif
         return {};
     }
 
@@ -486,6 +495,10 @@ CVector CPathFind::TakeWidthIntoAccountForWandering(CNodeAddress nodeAddress, in
     auto offsetX      = float(node->m_nPathWidth * ((randomSeed & 0xF) - 7)); // bottom 4 bits remapped to [-7 : +8]
     auto offsetY      = float(node->m_nPathWidth * (((randomSeed >> 4) & 0xF) - 7)); // next 4 bits remapped to [-7 : +8]
     auto offset       = CVector{ offsetX * 0.00775f, offsetY * 0.00775f, 0.f };
+#ifdef NOTSA_STATEHASH
+    if (wn) notsa::rr::BootLog169("twf", "area,node,seed,pathWidth,bx,by,bz,offX,offY,offsetX,offsetY,rx,ry,rz", { (int)nodeAddress.m_wAreaId, (int)nodeAddress.m_wNodeId, (int)randomSeed, (int)node->m_nPathWidth, basePosition.x, basePosition.y, basePosition.z,
+        offsetX, offsetY, offset.x, offset.y, (basePosition + offset).x, (basePosition + offset).y, (basePosition + offset).z });
+#endif
     return basePosition + offset;
 }
 
@@ -529,12 +542,24 @@ void CPathFind::FindNextNodeWandering(uint8 nodeType, CVector vecPos, CNodeAddre
     // NOTE: The original keeps most of the below at extended precision (x87), hence the `double`s.
     CNodeAddress lastOrigin{}; // The node id is uninitialized in the original if `originAddress` is null, but it is only read if the area is valid
     CNodeAddress cur{};
+#ifdef NOTSA_STATEHASH
+    const bool wn = notsa::rr::Wn169On(); // BOOTLOG169 (log only)
+    notsa::rr::Wn169Fin wnFin(wn, targetAddress, outDir, originAddress);
+    if (wn) {
+        notsa::rr::BootLog169("fnw.in", "nodeType,px,py,pz,origNull,origArea,origNode,tgtArea,tgtNode,dir", { (int)nodeType, vecPos.x, vecPos.y, vecPos.z, (int)(originAddress == nullptr),
+            originAddress ? (int)originAddress->m_wAreaId : -2, originAddress ? (int)originAddress->m_wNodeId : -2, (int)targetAddress->m_wAreaId, (int)targetAddress->m_wNodeId, (int)dir });
+    }
+#define WN169(...) do { if (wn) notsa::rr::BootLog169(__VA_ARGS__); } while (0)
+#else
+#define WN169(...) do {} while (0)
+#endif
 
     bool findClosest = true;
     if (originAddress) {
         lastOrigin = *originAddress;
         if (lastOrigin.m_wAreaId != (uint16)-1) {
             if (!m_pPathNodes[lastOrigin.m_wAreaId]) {
+                WN169("fnw.ret", "why,area", { 1 /* originAreaNotLoaded */, (int)lastOrigin.m_wAreaId });
                 targetAddress->m_wAreaId = (uint16)-1;
                 *outDir = 0;
                 return;
@@ -556,13 +581,20 @@ void CPathFind::FindNextNodeWandering(uint8 nodeType, CVector vecPos, CNodeAddre
                 cur         = lastOrigin;
                 findClosest = false;
             }
+            WN169("fnw.origin", "area,node,ox,oy,oz,distSq,dist,pathWidth,radius,closeEnough", { (int)lastOrigin.m_wAreaId, (int)lastOrigin.m_wNodeId, originPos.x, originPos.y, originPos.z, distSq, (float)std::sqrt((x87d)distSq), (int)originNode.m_nPathWidth, (float)radius, (int)!findClosest });
+        } else {
+            WN169("fnw.origin", "area,why", { (int)lastOrigin.m_wAreaId, 2 /* originAreaInvalid */ });
         }
+    } else {
+        WN169("fnw.origin", "why", { 3 /* originAddressNull */ });
     }
     if (findClosest) {
         cur = FindNodeClosestToCoors(vecPos, (ePathType)nodeType, 999999.875f /* 0x497423FE */, 0, 0, 0, 0, 0);
+        WN169("fnw.closest", "nodeType,maxDist,unk2,unk3,unk4,boats,unk6,resArea,resNode", { (int)nodeType, 999999.875f, 0, 0, 0, 0, 0, (int)cur.m_wAreaId, (int)cur.m_wNodeId });
     }
 
     if (cur.m_wAreaId == (uint16)-1 || !m_pPathNodes[cur.m_wAreaId]) {
+        WN169("fnw.nocur", "area,node,loaded", { (int)cur.m_wAreaId, (int)cur.m_wNodeId, (int)(cur.m_wAreaId != (uint16)-1 && m_pPathNodes[cur.m_wAreaId]) });
         targetAddress->m_wAreaId = (uint16)-1;
         cur.m_wAreaId            = (uint16)-1;
         *outDir                  = 0;
@@ -575,19 +607,24 @@ void CPathFind::FindNextNodeWandering(uint8 nodeType, CVector vecPos, CNodeAddre
         const x87d angle = (x87d)dir * (x87d)0.7853982f; // 0x859AB0 (pi / 4)
         const float  sinA  = (float)x87::sin(angle);
         const float  cosA  = (float)x87::cos(angle);
+        WN169("fnw.node", "area,node,px,py,pz,numLinks,baseLink,switchedOff,dontWander,pathWidth,dir,sinA,cosA", { (int)cur.m_wAreaId, (int)cur.m_wNodeId, node.GetPosition().x, node.GetPosition().y, node.GetPosition().z, (int)node.m_nNumLinks,
+            (int)node.m_wBaseLinkId, (int)node.m_isSwitchedOff, (int)node.m_bDontWander, (int)node.m_nPathWidth, (int)dir, sinA, cosA });
 
         float best = -999999.0f;
         for (int16 i = 0; i < (int32)node.m_nNumLinks; i++) {
             const auto cand = m_pNodeLinks[node.m_wAreaId][node.m_wBaseLinkId + i];
             if (!m_pPathNodes[cand.m_wAreaId]) {
+                WN169("fnw.link", "i,area,node,loaded,skip", { (int)i, (int)cand.m_wAreaId, (int)cand.m_wNodeId, 0, 1 /* candAreaNotLoaded */ });
                 continue;
             }
             const auto& candNode = m_pPathNodes[cand.m_wAreaId][cand.m_wNodeId];
 
             if (!node.m_isSwitchedOff && candNode.m_isSwitchedOff) {
+                WN169("fnw.link", "i,area,node,loaded,nodeSwitchedOff,candSwitchedOff,nodeDontWander,candDontWander,skip", { (int)i, (int)cand.m_wAreaId, (int)cand.m_wNodeId, 1, (int)node.m_isSwitchedOff, (int)candNode.m_isSwitchedOff, (int)node.m_bDontWander, (int)candNode.m_bDontWander, 2 /* candSwitchedOff */ });
                 continue;
             }
             if (!node.m_bDontWander && candNode.m_bDontWander) {
+                WN169("fnw.link", "i,area,node,loaded,nodeSwitchedOff,candSwitchedOff,nodeDontWander,candDontWander,skip", { (int)i, (int)cand.m_wAreaId, (int)cand.m_wNodeId, 1, (int)node.m_isSwitchedOff, (int)candNode.m_isSwitchedOff, (int)node.m_bDontWander, (int)candNode.m_bDontWander, 3 /* candDontWander */ });
                 continue;
             }
 
@@ -598,6 +635,8 @@ void CPathFind::FindNextNodeWandering(uint8 nodeType, CVector vecPos, CNodeAddre
             const float  ny  = (float)(inv * dy);
 
             const x87d dot = (x87d)ny * (x87d)cosA + (x87d)nx * (x87d)sinA;
+            WN169("fnw.link", "i,area,node,loaded,nodeSwitchedOff,candSwitchedOff,nodeDontWander,candDontWander,cx,cy,nx,ny,dotF,dotBits,bestBefore,accepted", { (int)i, (int)cand.m_wAreaId, (int)cand.m_wNodeId, 1, (int)node.m_isSwitchedOff, (int)candNode.m_isSwitchedOff, (int)node.m_bDontWander, (int)candNode.m_bDontWander,
+                candNode.GetPosition().x, candNode.GetPosition().y, nx, ny, (float)dot, (unsigned long long)std::bit_cast<uint64_t>((double)dot), best, (int)(dot >= (double)best) });
             if (!(dot >= (double)best)) { // `FCOM` + `TEST AH, 1` + `JNZ`: Skips if less than, or unordered
                 continue;
             }
@@ -626,13 +665,16 @@ void CPathFind::FindNextNodeWandering(uint8 nodeType, CVector vecPos, CNodeAddre
                     *outDir = ny > 0.f ? 7 : 5;
                 }
             }
+            WN169("fnw.pick", "i,area,node,outDir,best", { (int)i, (int)cand.m_wAreaId, (int)cand.m_wNodeId, (int)*outDir, best });
         }
+        WN169("fnw.afterLoop", "tgtArea,tgtNode,best", { (int)targetAddress->m_wAreaId, (int)targetAddress->m_wNodeId, best });
 
         // BUG: Crashes if `originAddress` is null (and a valid node was found)
         if (!notsa::IsFixBugs() || originAddress) {
             *originAddress = cur;
         }
         if (targetAddress->m_wAreaId == (uint16)-1) {
+            WN169("fnw.nolink", "curArea,curNode", { (int)cur.m_wAreaId, (int)cur.m_wNodeId }); // no usable link: the node itself becomes the target
             *outDir        = 0;
             *targetAddress = cur;
         }
@@ -648,11 +690,14 @@ void CPathFind::FindNextNodeWandering(uint8 nodeType, CVector vecPos, CNodeAddre
         for (int32 i = 0; i < (int32)node.m_nNumLinks; i++) {
             const auto linked = m_pNodeLinks[node.m_wAreaId][node.m_wBaseLinkId + i];
             if (m_pPathNodes[linked.m_wAreaId]) {
+                WN169("fnw.sameAsOrigin", "i,area,node", { i, (int)linked.m_wAreaId, (int)linked.m_wNodeId }); // chosen == origin: first loaded link instead
                 *targetAddress = linked;
                 return;
             }
         }
+        WN169("fnw.sameAsOrigin", "i", { -1 }); // chosen == origin and no link loaded: unchanged
     }
+#undef WN169
 }
 
 // 0x4515D0

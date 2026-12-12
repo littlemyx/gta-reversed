@@ -513,18 +513,21 @@ void CTrailer::PreRender() {
             CMatrix mat;
             mat.Attach(RwFrameGetMatrix(m_aCarNodes[TRAILER_MISC_A]), false);
 
-            const float avgSupportRatio = (m_supportRatios[0] + m_supportRatios[1]) * 0.5f;
-            const float supportExtensionRatio = std::min(avgSupportRatio, m_fTrailerTowedRatio);
+            // 0x6CFB9F..0x6CFC0B: nothing is stored to a float until the end (fadd / fmul / fcom [0x9EC] / fdiv / fsubp stay on the x87 stack), only 0x6CFC0B fst dword rounds the result
+            const x87d avgSupportRatio = ((x87d)m_supportRatios[1] + m_supportRatios[0]) * (x87d)0.5; // 0x6CFB9F fld [0x9E4] / fadd [0x9E0]
+            // 0x6CFBC1 fcom [0x9EC] / test ah,0x41 / jne: replaced by the towed ratio only for ordered avg > towed (NaN keeps avg)
+            const x87d supportExtensionRatio = (avgSupportRatio > (x87d)m_fTrailerTowedRatio) ? (x87d)m_fTrailerTowedRatio : avgSupportRatio;
 
             const auto& supportLegLine = colData->m_pLines[NUM_TRAILER_WHEELS];
 
-            const float supportTravel = supportExtensionRatio * (supportLegLine.m_vecEnd.z - supportLegLine.m_vecStart.z);
-            const float verticalPosRatio = mat.GetPosition().y / supportLegLine.m_vecStart.y;
+            const x87d supportTravel = supportExtensionRatio * ((x87d)supportLegLine.m_vecEnd.z - supportLegLine.m_vecStart.z);
+            const x87d verticalPosRatio = (x87d)mat.GetPosition().y / supportLegLine.m_vecStart.y;
 
             CVector newPos = mat.GetPosition();
-            const float targetZ = (supportTravel + supportLegLine.m_vecStart.z) * verticalPosRatio
-                - (1.0f - verticalPosRatio) * m_fFrontHeightAboveRoad;
-            newPos.z = std::min(targetZ, m_fHeight);
+            const x87d targetZ = (supportTravel + supportLegLine.m_vecStart.z) * verticalPosRatio
+                - ((x87d)1.0 - verticalPosRatio) * m_fFrontHeightAboveRoad;
+            // 0x6CFC11 fcomp [0x9E8] / test ah,0x41 / jne: height is used only for ordered target > height (NaN keeps the rounded target)
+            newPos.z = (targetZ > (x87d)m_fHeight) ? m_fHeight : (float)targetZ;
 
             mat.SetTranslate(newPos);
             mat.UpdateRW();
@@ -537,9 +540,12 @@ void CTrailer::PreRender() {
         if (m_fPropRotate > TWO_PI) {
             m_fPropRotate -= TWO_PI;
         }
-        const float forwardSpeed = m_vecMoveSpeed.Dot(m_matrix->GetForward());
-        const float rotationSpeedFactor = std::clamp(forwardSpeed, 0.0f, 0.1f);
-        m_fPropRotate -= rotationSpeedFactor * CTimer::GetTimeStep();
+        // 0x6CFC72..0x6CFD06: the dot product is summed z, y, x on the x87 stack (not rounded), clamped (NaN passes through) and
+        // 0x6CFD08 fmul timestep / 0x6CFD16 fsubr rot are still extended; only 0x6CFD1C fst dword rounds
+        const auto& fwd = m_matrix->GetForward();
+        const x87d forwardSpeed = ((x87d)m_vecMoveSpeed.z * fwd.z + (x87d)m_vecMoveSpeed.y * fwd.y) + (x87d)m_vecMoveSpeed.x * fwd.x;
+        const x87d rotationSpeedFactor = forwardSpeed < 0.0 ? (x87d)0.0f : (forwardSpeed > (x87d)0.1f ? (x87d)0.1f : forwardSpeed);
+        m_fPropRotate = (float)((x87d)m_fPropRotate - rotationSpeedFactor * CTimer::GetTimeStep());
         CVehicle::SetComponentRotation(m_aCarNodes[TRAILER_MISC_B], AXIS_X, m_fPropRotate, true);
     }
 }

@@ -668,6 +668,16 @@ bool BootLog163Win();
 void BootLog163Scope(bool begin, const char* id);
 void BootLog163Draw(uint32_t stateBefore);
 void BootLog163Last(unsigned long long idx, unsigned val, unsigned stateBefore);
+//! BOOTLOG165 FLEE (log only, off by default, pure reads): NOTSA_BOOTLOG_FLEE=<file>, NOTSA_BOOTLOG_FLEE_REC (recorded frames, default 3529-3531), NOTSA_BOOTLOG_FLEE_SLOT (ped pool slot, default 9). fl.mov / fl.mov.e = moving list order at the ProcessControl pass; fl.add = CEventGroup::Add into the slot ped; fl.keep* = CPlayerPed::KeepAreaAroundPlayerClear; fl.he.* = CEventHandler::HandleEvents; fl.tree = task tree at CWorld::Process entry / exit.
+bool BootLog165On();
+bool BootLog165Ped(const CPed* p);
+void BootLog165Tree(const char* tag);
+void BootLog165Moving();
+void BootLog165Add(const CPed* ped, int evType, int pri, const CEntity* src, int taskType, int cntBefore, int cntAfter, bool bValid);
+void BootLog165Keep(const CPlayerPed* pl);
+void BootLog165KeepSend(const CPed* target, const char* what);
+void BootLog165HE(bool exit, const CPed* ped, int curEv, int queued);
+struct Fl165TreeEnd { ~Fl165TreeEnd() { BootLog165Tree("W:exit"); } };
 void BootLog143List(const char* name, CEntity* const* p, size_t n);
 //! BOOTLOG144 CStreaming::ms_rwObjectInstances list order (log only, off by default, pure reads). NOTSA_BOOTLOG_RWLIST=<file>, NOTSA_BOOTLOG_RWLIST_REC=lo-hi[,lo-hi..] recorded frames (default 29440-29446). Rows (all: rec= fc= seq=):
 //!   rw.dump = once per OnFrame (end of frame): n = list length, renderLinkIdx = index of ms_renderEntityLink (-1 = head), then every link head -> tail as `idx:kind:poolSlot:mMODEL:ren:dd:refcnt`

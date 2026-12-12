@@ -2276,6 +2276,7 @@ void CWorld::Process() {
     struct P45End { ~P45End() { notsa::rr::BootLog45Row("X"); } } p45end; // BOOTLOG45: X rows at every return of CWorld::Process (log only)
     notsa::rr::BootLogMovSnap("W:entry"); notsa::rr::BootLogMovNear("W:entry"); // BOOTLOG158 (log only)
     const notsa::rr::Mov158SnapEnd mov158end{ "W:exit" };
+    notsa::rr::BootLog165Tree("W:entry"); const notsa::rr::Fl165TreeEnd fl165end; // BOOTLOG165 (log only)
 #endif
 
     constexpr float WORLD_PLAYER_SHIFT_DAMPING = 0.707f; // 0x8CDEEC (the float 0.707, not sqrt(2) / 2)
@@ -2381,6 +2382,7 @@ void CWorld::Process() {
 #ifdef NOTSA_STATEHASH
         notsa::rr::Probe("pre_control");
         notsa::rr::BootLog18Poll("W:pre_control"); notsa::rr::BootLogMovSnap("W:pre_control");
+        notsa::rr::BootLog165Moving(); // BOOTLOG165 (log only)
 #endif
         IterateMovingList(DoProcessMovingEntity);
 #ifdef NOTSA_STATEHASH

@@ -1,4 +1,4 @@
-// RR-1: deterministic record/replay state-hash harness (see statehash.h and .notes/RR_PLAN.md). Compiled only with -DGTASA_STATEHASH=ON.
+﻿// RR-1: deterministic record/replay state-hash harness (see statehash.h and .notes/RR_PLAN.md). Compiled only with -DGTASA_STATEHASH=ON.
 #include "StdInc.h"
 
 #ifdef NOTSA_STATEHASH
@@ -4482,6 +4482,123 @@ void BootLog163Draw(uint32_t stateBefore) { // draw inside a RandIsolate scope (
     Ir163Ent(h, top ? top->e : nullptr);
     if (top) std::fprintf(h, " scope=%s", top->tag);
     uintptr_t ra[10] = {}; unsigned short n = 0; Ir163Caps(ra, n, 2, 10); Ir163Print(h, ra, n); std::fprintf(h, "\n"); std::fflush(h);
+}
+
+// BOOTLOG165 FLEE (log only, off by default, pure reads). NOTSA_BOOTLOG_FLEE=<file>, NOTSA_BOOTLOG_FLEE_REC=lo-hi[,..] recorded frames (default 3529-3531), NOTSA_BOOTLOG_FLEE_SLOT=<ped pool slot> (default 9). See statehash.h.
+static FILE* Fl165File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FLEE", f, init); }
+bool BootLog165On() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_FLEE") != nullptr;
+    if (!any || !g_recording || !Fl165File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_FLEE_REC", "3529-3531");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int Fl165Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_FLEE_SLOT"); return e && *e ? std::atoi(e) : 9; }(); return s; }
+bool BootLog165Ped(const CPed* p) { return p && BootLog165On() && Ch69Slot(p) == Fl165Slot(); }
+static void Fl165Callers(FILE* h, int skip, int cnt) {
+    std::fprintf(h, " callers=");
+#ifdef _WIN32
+    static const uintptr_t base = (uintptr_t)&StableId;
+    void* bt[16] = {}; const USHORT n = RtlCaptureStackBackTrace((DWORD)skip, (DWORD)cnt, bt, nullptr);
+    for (USHORT i = 0; i < n; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - base));
+#endif
+}
+static void Fl165Head(FILE* h, const char* tag) {
+    std::fprintf(h, "%s rec=%d fc=%u timeInMS=%u rc=%llu", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (unsigned long long)RandCountNow());
+}
+static void Fl165Chain(char* out, size_t n, const CTask* t) {
+    size_t k = 0; out[0] = 0;
+    if (!t) { std::snprintf(out, n, "-"); return; }
+    for (; t && k + 12 < n; t = t->GetSubTask()) k += (size_t)std::snprintf(out + k, n - k, k ? ">%d" : "%d", (int)t->GetTaskType());
+}
+static void Fl165TreeRow(FILE* h, const CPed* p) {
+    auto& tm = const_cast<CPed*>(p)->GetTaskManager();
+    char b[256];
+    for (int i = 0; i < (int)TASK_PRIMARY_MAX; i++) { Fl165Chain(b, sizeof b, tm.GetTaskPrimary(i)); std::fprintf(h, " pri%d=%s", i, b); }
+    Fl165Chain(b, sizeof b, tm.GetTemporaryEventResponseTask()); std::fprintf(h, " tempResp=%s", b);
+    Fl165Chain(b, sizeof b, tm.GetPresistentEventResponseTask()); std::fprintf(h, " persResp=%s", b);
+    const CTask* act = tm.GetActiveTask(); std::fprintf(h, " active=%d", act ? (int)act->GetTaskType() : -1);
+}
+static const CPed* Fl165Watched() {
+    auto* pool = GetPedPool(); if (!pool) return nullptr;
+    return pool->GetAt(Fl165Slot());
+}
+void BootLog165Tree(const char* tag) { // start / end of CWorld::Process
+    if (!BootLog165On()) return;
+    FILE* h = Fl165File(); const CPed* p = Fl165Watched();
+    Fl165Head(h, "fl.tree"); std::fprintf(h, " when=%s", tag);
+    if (!p) { std::fprintf(h, " slot=%d absent\n", Fl165Slot()); std::fflush(h); return; }
+    std::fprintf(h, " slot=%d model=%d pos=%.3f,%.3f,%.3f", Fl165Slot(), (int)p->m_nModelIndex, p->GetPosition().x, p->GetPosition().y, p->GetPosition().z);
+    Fl165TreeRow(h, p); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog165Moving() { // the ProcessControl pass of CWorld::Process: the order of the moving list
+    if (!BootLog165On()) return;
+    FILE* h = Fl165File(); const CPed* player = FindPlayerPed(-1);
+    const CVehicle* pcar = player ? player->m_pVehicle : nullptr;
+    int n = 0; int posSlot = -1, posCar609 = -1, posPlayer = -1, posPCar = -1;
+    for (auto* e : CWorld::ms_listMovingEntityPtrs) {
+        const CEntity* en = e; if (!en) { n++; continue; }
+        if (en->GetIsTypePed() && Ch69Slot(static_cast<const CPed*>(en)) == Fl165Slot()) posSlot = n;
+        if (en->GetIsTypeVehicle() && en->m_nModelIndex == 609) posCar609 = n;
+        if (en == player) posPlayer = n;
+        if (en == pcar) posPCar = n;
+        n++;
+    }
+    Fl165Head(h, "fl.mov"); std::fprintf(h, " n=%d slot%d@%d car609@%d player@%d playerCar@%d (player model=%d inVeh=%d pcarModel=%d)\n", n, Fl165Slot(), posSlot, posCar609, posPlayer, posPCar, player ? (int)player->m_nModelIndex : -1, player ? (int)player->bInVehicle : -1, pcar ? (int)pcar->m_nModelIndex : -1);
+    int i = 0;
+    for (auto* e : CWorld::ms_listMovingEntityPtrs) {
+        const CEntity* en = e;
+        std::fprintf(h, "fl.mov.e rec=%d idx=%d ent=%s", LoadLogRecFrame(), i, en ? Pcm74Ent(en) : "null");
+        if (en) {
+            if (en->GetIsTypePed() && Ch69Slot(static_cast<const CPed*>(en)) == Fl165Slot()) std::fprintf(h, " <<SLOT");
+            if (en->GetIsTypeVehicle() && en->m_nModelIndex == 609) std::fprintf(h, " <<M609");
+            if (en == player) std::fprintf(h, " <<PLAYER");
+            if (en == pcar) std::fprintf(h, " <<PLAYERCAR");
+            std::fprintf(h, " type=%d removeFromWorld=%d", (int)en->GetType(), (int)en->m_bRemoveFromWorld);
+        }
+        std::fprintf(h, "\n"); i++;
+    }
+    std::fflush(h);
+}
+static void Fl165Ev(FILE* h, int evType, int pri, const CEntity* src, int taskType) {
+    std::fprintf(h, " ev=%d pri=%d src=%s scriptTask=%d", evType, pri, Pcm74Ent(src), taskType);
+}
+void BootLog165Add(const CPed* ped, int evType, int pri, const CEntity* src, int taskType, int cntBefore, int cntAfter, bool bValid) { // CEventGroup::Add return
+    if (!BootLog165Ped(ped)) return;
+    FILE* h = Fl165File();
+    Fl165Head(h, "fl.add"); Fl165Ev(h, evType, pri, src, taskType);
+    std::fprintf(h, " accepted=%d count=%d->%d bValid=%d", cntAfter > cntBefore ? 1 : 0, cntBefore, cntAfter, (int)bValid);
+    Fl165Callers(h, 2, 6); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog165Keep(const CPlayerPed* pl) { // CPlayerPed::KeepAreaAroundPlayerClear entry
+    if (!BootLog165On()) return;
+    FILE* h = Fl165File(); auto& sc = const_cast<CPlayerPed*>(pl)->GetIntelligence()->GetPedScanner();
+    int cnt[2] = {}; std::memcpy(cnt, sc.GetTimer(), 8);
+    Fl165Head(h, "fl.keep");
+    std::fprintf(h, " player=%s timerCount=%d timerPeriod=%d inVeh=%d veh=%s", Pcm74Ent(pl), cnt[0], cnt[1], (int)pl->bInVehicle, Pcm74Ent(pl->m_pVehicle));
+    Fl165Callers(h, 2, 6); std::fprintf(h, "\n");
+    int i = 0;
+    for (CEntity* e : sc.m_apEntities) {
+        std::fprintf(h, "fl.keep.scan rec=%d i=%d ent=%s", LoadLogRecFrame(), i++, e ? Pcm74Ent(e) : "null");
+        if (e && e->GetIsTypePed()) {
+            const auto* p = static_cast<const CPed*>(e);
+            std::fprintf(h, " createdByGame=%d inVeh=%d alive=%d onScreen=%d keepTasks=%d", (int)p->IsCreatedBy(PED_GAME), (int)p->bInVehicle, (int)p->IsAlive(), (int)const_cast<CPed*>(p)->GetIsOnScreen(), (int)p->bKeepTasksAfterCleanUp);
+            char b[160]; Fl165Chain(b, sizeof b, const_cast<CPed*>(p)->GetTaskManager().GetActiveTask()); std::fprintf(h, " task=%s", b);
+        }
+        std::fprintf(h, "\n");
+    }
+    std::fflush(h);
+}
+void BootLog165KeepSend(const CPed* target, const char* what) { // KeepAreaAroundPlayerClear: a decision about a scanned ped
+    if (!target || !BootLog165On()) return;
+    FILE* h = Fl165File(); Fl165Head(h, "fl.keep.act"); std::fprintf(h, " ent=%s act=%s\n", Pcm74Ent(target), what); std::fflush(h);
+}
+void BootLog165HE(bool exit, const CPed* ped, int curEv, int queued) { // CEventHandler::HandleEvents entry / exit
+    if (!BootLog165Ped(ped)) return;
+    FILE* h = Fl165File(); Fl165Head(h, exit ? "fl.he.exit" : "fl.he.enter");
+    std::fprintf(h, " queued=%d curEvent=%d", queued, curEv);
+    Fl165TreeRow(h, ped);
+    if (!exit) Fl165Callers(h, 2, 6);
+    std::fprintf(h, "\n"); std::fflush(h);
 }
 
 // BOOTLOG144 (log only, off by default, pure reads). See statehash.h.

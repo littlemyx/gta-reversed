@@ -47,6 +47,10 @@ CEvent* CEventGroup::Add(CEvent* event, bool bValid) {
         }
     } ev81{ m_pPed, event };
 #define EV81_WHY(w) ev81.why = (w)
+    struct Fl165Add { // BOOTLOG165 (log only, pure reads): one fl.add row per Add into the watched ped, at every return
+        CEventGroup* g; CEvent* ev; bool bValid; int before;
+        ~Fl165Add() { if (g->m_pPed && notsa::rr::BootLog165Ped(g->m_pPed)) { const auto sc = notsa::dyn_cast<CEventScriptCommand>(ev); notsa::rr::BootLog165Add(g->m_pPed, (int)ev->GetEventType(), (int)ev->GetEventPriority(), ev->GetSourceEntity(), sc && sc->m_task ? (int)sc->m_task->GetTaskType() : -1, before, (int)g->m_count, bValid); } }
+    } fl165{ this, event, bValid, (int)m_count };
 #else
 #define EV81_WHY(w) ((void)0)
 #endif

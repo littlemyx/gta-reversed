@@ -1625,6 +1625,9 @@ bool CPlayerPed::DoesTargetHaveToBeBroken(CEntity* target, CWeapon* weapon) {
 
 // 0x60C1E0
 void CPlayerPed::KeepAreaAroundPlayerClear() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog165Keep(this); // BOOTLOG165 (log only)
+#endif
     // Get rid of the (game created) peds nearby
     for (CEntity* const entity : GetIntelligence()->GetPedScanner().m_apEntities) {
         auto* const ped = static_cast<CPed*>(entity);
@@ -1657,6 +1660,9 @@ void CPlayerPed::KeepAreaAroundPlayerClear() {
         auto* const task = new CTaskComplexSmartFleeEntity{ this, false, 1000.f, 100'000, 1'000, NOTSA_GLOBAL_EXPR(0xC18CF0, (float), notsa::shared::EntityPosChangeThreshold) }; // 0x86F678 (1000), 0xC18CF0 (`push [0xC18CF0]`: read at runtime, scripts can change it)
         task->m_moveState = PEDMOVE_WALK;
         CEventScriptCommand event{ 3, task, false };
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog165KeepSend(ped, "send flee event"); // BOOTLOG165 (log only)
+#endif
         ped->GetEventGroup().Add(&event, false);
     }
 

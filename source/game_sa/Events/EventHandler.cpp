@@ -356,6 +356,12 @@ void CEventHandler::HandleEvents() {
 #endif
 #ifdef NOTSA_STATEHASH
     const bool ev81 = notsa::rr::Ev81Want(m_Ped); // BOOTLOG81 (log only, pure reads)
+    struct Fl165He { // BOOTLOG165 (log only, pure reads): enter / exit rows for the watched ped
+        CEventHandler* h;
+        void Row(bool exit) const { const CEvent* cur = h->m_History.GetCurrentEvent(); notsa::rr::BootLog165HE(exit, h->m_Ped, cur ? (int)cur->GetEventType() : -1, (int)h->m_Ped->GetEventGroup().GetNumEventsInQueue()); }
+        Fl165He(CEventHandler* hh) : h(hh) { Row(false); }
+        ~Fl165He() { Row(true); }
+    } fl165he{ this };
     if (ev81) {
         auto& eg = m_Ped->GetEventGroup();
         const CEvent* cur = m_History.GetCurrentEvent();

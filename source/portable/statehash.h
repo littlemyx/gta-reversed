@@ -526,10 +526,14 @@ void BootLog30Bird(int numToCreate);
 //! ProcessSwingingDoor entry / return (node, door, m_angle, m_prevAngle, m_angVel, state); a.open = CAutomobile::OpenDoor (B = the ped; ratio, angle before);
 //! a.prerender = CAutomobile::PreRender (callers = which render list).
 struct Phy31Scope {
-    const char* tag; const CEntity* e; const CEntity* e2; bool on;
+    const char* tag; const CEntity* e; const CEntity* e2; bool on; bool pc = false; // pc = BOOTLOG166 PEDCOL mode (rows go to the NOTSA_BOOTLOG_PEDCOL file)
     Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2 = nullptr, const char* names = nullptr, std::initializer_list<float> v = {});
     ~Phy31Scope();
 };
+//! BOOTLOG166 PEDCOL (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDCOL=<file>, NOTSA_BOOTLOG_PEDCOL_SLOT (ped pool slot, default 19), NOTSA_BOOTLOG_PEDCOL_REC (recorded frames, default 8276-8277).
+//! Reuses the Phy31Scope hooks (rows `Y ... p.<fn>.in/out`, args, partners A/B with ms/ts/pos/fwd/up, callers on `in`) for every physical function whose this/partner is the slot ped; ped state tail (standing, ground normal, damage fields) on every row;
+//! `P` rows = the colpoints of every ProcessEntityCollision of the slot ped (sector list / shift sector list).
+void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int n, const char* where);
 struct Col29Scope {
     const char* tag; CEntity* a; CEntity* b; const CColPoint* cp; const float* f1; const float* f2; const CVector* v1; const CVector* v2; bool on;
     Col29Scope(const char* tag, CEntity* a, CEntity* b, const CColPoint* cp, const float* f1 = nullptr, const float* f2 = nullptr, const CVector* v1 = nullptr, const CVector* v2 = nullptr);

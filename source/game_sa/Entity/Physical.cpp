@@ -2369,6 +2369,9 @@ bool CPhysical::ProcessShiftSectorList(int32 sectorX, int32 sectorY)
 
                     entity->SetCurrentScanCode();
                     int32 totalColPointsToProcess = ProcessEntityCollision(entity, colPoints);
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog166Pts(this, entity, colPoints, totalColPointsToProcess > 0 ? totalColPointsToProcess : 0, "ssl"); // BOOTLOG166 (log only)
+#endif
                     if (totalColPointsToProcess <= 0)
                         continue;
 

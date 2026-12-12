@@ -77,8 +77,18 @@ void CPedGroupIntelligence::Flush() {
         delete eventResponse;
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogGrpEv("dmt.flush", this, true, (int)m_DecisionMakerType, (int)eDecisionMakerType::UNKNOWN); // BOOTLOG152 (log only)
+#endif
     m_DecisionMakerType = eDecisionMakerType::UNKNOWN;
     m_TaskSeqId         = TASK_INVALID;
+}
+
+void CPedGroupIntelligence::SetGroupDecisionMakerType(eDecisionMakerType t) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogGrpEv("dmt", this, true, (int)m_DecisionMakerType, (int)t); // BOOTLOG152 (log only)
+#endif
+    m_DecisionMakerType = t;
 }
 
 // 0x5F7470

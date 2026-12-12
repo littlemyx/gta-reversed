@@ -79,7 +79,7 @@ public:
     //! @notsa
     void SetEventResponseTask(CPed* ped, const CTask& task) { SetEventResponseTask(ped, true, task); }
     void SetEventResponseTaskAllocator(CTaskAllocator* ta);
-    void SetGroupDecisionMakerType(eDecisionMakerType t) { m_DecisionMakerType = t; }
+    void SetGroupDecisionMakerType(eDecisionMakerType t); // defined in the .cpp (BOOTLOG152 hook)
     auto GetGroupDecisionMakerType() const { return m_DecisionMakerType; }
     void SetPrimaryTaskAllocator(CTaskAllocator* ta);
 

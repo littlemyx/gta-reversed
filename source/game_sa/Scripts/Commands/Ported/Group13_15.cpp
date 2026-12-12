@@ -1,4 +1,7 @@
 #include <StdInc.h>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 #include "../Commands.hpp"
 #include <CommandParser/Parser.hpp>
@@ -984,6 +987,9 @@ int32 CreateGroup(CRunningScript& S, int32 allocatorType) {
     const int32 grp = CPedGroups::AddGroup();
     auto&       g   = CPedGroups::ms_groups[grp];
     g.GetIntelligence().SetDefaultTaskAllocatorType((ePedGroupDefaultTaskAllocatorType)allocatorType);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogGrpEv("mission.createGroup", &g, false, (int)g.m_bIsMissionGroup, 1); // BOOTLOG152 (log only)
+#endif
     g.m_bIsMissionGroup = true;
     const int32 handle = CTheScripts::GetNewUniqueScriptThingIndex(grp, SCRIPT_THING_PED_GROUP);
     if (S.m_UsesMissionCleanup) {

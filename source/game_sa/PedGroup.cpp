@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "PedGroup.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include <TaskSimpleCarSetPedOut.h>
 #include <TaskComplexFollowLeaderInFormation.h>
 #include "Formation.h"
@@ -81,6 +84,9 @@ CPed* CPedGroup::GetClosestGroupPed(CPed* ped, float* pOutDistSq) {
 void CPedGroup::Flush() {
     m_groupMembership.Flush();
     m_groupIntelligence.Flush();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogGrpEv("mission.flush", this, false, (int)m_bIsMissionGroup, 0); // BOOTLOG152 (log only)
+#endif
     m_bIsMissionGroup = false;
 }
 

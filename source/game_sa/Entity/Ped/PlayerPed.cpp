@@ -208,6 +208,9 @@ CPlayerPed::CPlayerPed(int32 playerId, bool bGroupCreated) : CPed(PED_TYPE_PLAYE
 
         auto& group = CPedGroups::GetGroup(GetPlayerData()->m_nPlayerGroup);
         group.GetIntelligence().SetDefaultTaskAllocatorType(ePedGroupDefaultTaskAllocatorType::RANDOM);
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogGrpEv("mission.playerinit", &group, false, (int)group.m_bIsMissionGroup, 1); // BOOTLOG152 (log only)
+#endif
         group.m_bIsMissionGroup = true;
         group.m_groupMembership.SetLeader(this);
         group.Process();

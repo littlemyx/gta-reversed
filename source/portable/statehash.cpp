@@ -5561,7 +5561,59 @@ static void BootLog150Frame() {
         prev[s] = o;
     }
     std::fflush(h);
-}static void BootLogRefSites2Frame() {
+}
+// BOOTLOG152 GRP (log only, off by default, pure reads). NOTSA_BOOTLOG_GRP=<file>, NOTSA_BOOTLOG_GRP_REC=lo-hi[,..] (default 0-10000000). See statehash.h.
+static FILE* Grp152File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GRP", f, init); }
+static bool Grp152Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_GRP") != nullptr;
+    if (!any || !Grp152File()) return false;
+    if (!g_recording) return true; // creation before the recorded frames: rec=-1
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_GRP_REC", "0-10000000");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogGrpEv(const char* field, const void* obj, bool objIsIntel, int oldv, int newv) {
+    if (!Grp152Win()) return;
+    int g = -1;
+    for (int i = 0; i < 8; i++) {
+        const void* a = objIsIntel ? (const void*)&CPedGroups::ms_groups[i].GetIntelligence() : (const void*)&CPedGroups::ms_groups[i];
+        if (a == obj) { g = i; break; }
+    }
+    FILE* h = Grp152File();
+    std::fprintf(h, "grp.ev rec=%d fc=%u g=%d field=%s old=%d new=%d callers=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), g, field, oldv, newv);
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[10] = {}; const USHORT c = RtlCaptureStackBackTrace(1, 10, bt, nullptr);
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+static void BootLog152Frame() {
+    if (!Grp152Win()) return;
+    FILE* h = Grp152File();
+    struct S { bool valid = false; int act = 0, mis = 0, dmt = 0, mem = 0, leader = 0, lmodel = 0; };
+    static S prev[8];
+    for (int g = 0; g < 8; g++) {
+        auto& grp = CPedGroups::ms_groups[g];
+        S s; s.valid = true;
+        s.act = (int)CPedGroups::ms_activeGroups[g];
+        s.mis = (int)grp.m_bIsMissionGroup;
+        s.dmt = (int)grp.GetIntelligence().GetGroupDecisionMakerType();
+        s.mem = 0; for (int i = 0; i < 8; i++) if (grp.GetMembership().GetMember(i)) s.mem++;
+        CPed* const ld = grp.GetMembership().GetLeader();
+        s.leader = ld ? (int)CPools::GetPedRef(ld) : -1;
+        s.lmodel = ld ? (int)ld->m_nModelIndex : -1;
+        const S& o = prev[g];
+        if (!o.valid || o.act != s.act || o.mis != s.mis || o.dmt != s.dmt || o.mem != s.mem || o.leader != s.leader || o.lmodel != s.lmodel) {
+            std::fprintf(h, "grp rec=%d fc=%u g=%d act=%d mission=%d dmt=%d members=%d(incl.leader) leader=%d lmodel=%d\n", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), g, s.act, s.mis, s.dmt, s.mem, s.leader, s.lmodel);
+        }
+        prev[g] = s;
+    }
+    std::fflush(h);
+}
+static void BootLogRefSites2Frame() {
     FILE* h = RefSites2File(); if (!h || !g_recording) return;
     static std::vector<std::pair<int, int>> ranges; static bool rinit = false;
     if (!rinit) { rinit = true; const char* p = std::getenv("NOTSA_BOOTLOG_REFSITES2_REC"); std::string s = (p && p[0]) ? p : "500,3000,12000,35000"; size_t i = 0; while (i < s.size()) { size_t j = s.find(',', i); if (j == std::string::npos) j = s.size(); if (j > i) { const std::string tok = s.substr(i, j - i); const size_t d = tok.find('-'); const int lo = std::atoi(tok.c_str()); const int hi = d == std::string::npos ? lo : std::atoi(tok.c_str() + d + 1); ranges.emplace_back(lo, hi); } i = j + 1; } }
@@ -5662,6 +5714,7 @@ static void BootLogRefSitesFrame() {
     BootLogRefSitesFrame(); // REFSITES
     BootLogRefSites2Frame(); // REFSITES2 (BOOTLOG148)
     BootLog150Frame(); // BOOTLOG150
+    BootLog152Frame(); // BOOTLOG152
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

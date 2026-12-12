@@ -47,6 +47,9 @@ int32 CPedGroups::AddGroup() {
             }
         }
         group.GetIntelligence().Flush(); // 0x5F7350
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogGrpEv("mission.add", &group, false, (int)group.m_bIsMissionGroup, 0); // BOOTLOG152 (log only)
+#endif
         group.m_bIsMissionGroup = false;
         return i;
     }
@@ -81,6 +84,9 @@ void CPedGroups::Init() {
                 }
             }
             group.GetIntelligence().Flush(); // 0x5F7350
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLogGrpEv("mission.init", &group, false, (int)group.m_bIsMissionGroup, 0); // BOOTLOG152 (log only)
+#endif
             group.m_bIsMissionGroup = false;
         }
         ScriptReferenceIndex[i] = 1;
@@ -102,6 +108,9 @@ void CPedGroups::CleanUpForShutDown() {
             }
         }
         group.GetIntelligence().Flush(); // 0x5F7350
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogGrpEv("mission.shutdown", &group, false, (int)group.m_bIsMissionGroup, 0); // BOOTLOG152 (log only)
+#endif
         group.m_bIsMissionGroup = false;
     }
 }

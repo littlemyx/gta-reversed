@@ -5278,10 +5278,11 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 void RandHook(uint32_t stateBefore) {
-    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog115Draw(stateBefore); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
+    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog115Draw(stateBefore); BootLogMovRand(0, RandVal(stateBefore), true); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
     auto& r = RL();
     if (std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return; // worker threads have their own LCG state and are not part of the game stream
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);
+    BootLogMovRand(idx, RandVal(stateBefore), false); // BOOTLOG158 (log only)
     if (!r.f) return;
     static const uintptr_t base = (uintptr_t)&StableId;
     uintptr_t ra[5] = {};
@@ -6034,6 +6035,179 @@ void BootLogShotSphere(int i, const void* spV, float dBefore, float dAfter, bool
     Sh157F(h, "depthBefore", dBefore); Sh157F(h, "depthAfter", dAfter);
     if (dAfter < dBefore) { Sh157V3(h, "cp.os", cp.m_vecPoint); Sh157V3(h, "cp.nrm", cp.m_vecNormal); std::fprintf(h, " cp.pieceA=%d cp.pieceB=%d cp.surfA=%d cp.surfB=%d", (int)cp.m_nPieceTypeA, (int)cp.m_nPieceTypeB, (int)cp.m_nSurfaceTypeA, (int)cp.m_nSurfaceTypeB); Sh157F(h, "cp.depth", cp.m_fDepth); }
     std::fprintf(h, " mat=%d piece=%d\n", (int)s.m_Surface.m_nMaterial, (int)s.m_Surface.m_nPiece); std::fflush(h);
+}
+// BOOTLOG158 MOVLIST (log only, off by default, pure reads). NOTSA_BOOTLOG_MOVLIST=<file>, NOTSA_BOOTLOG_MOVLIST_REC=lo-hi[,..] (default 15655-15670), NOTSA_BOOTLOG_MOVLIST_VEH=<vehicle handle> (default 1030),
+//   NOTSA_BOOTLOG_MOVLIST_HOT=lo-hi (default 15663-15664: partners / peds / explosions rows). See statehash.h.
+static FILE* Mv158File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST", f, init); }
+static bool Mv158Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_MOVLIST") != nullptr;
+    if (!any || !g_recording || !Mv158File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_MOVLIST_REC", "15655-15670");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+bool BootLogMovHot() {
+    if (!Mv158Win()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_MOVLIST_HOT", "15662-15664");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int Mv158Veh() { static const int v = [] { const char* e = std::getenv("NOTSA_BOOTLOG_MOVLIST_VEH"); return e && *e ? std::atoi(e) : 1030; }(); return v; }
+static int Mv158Seq() { static int fr = -1; static int seq = 0; const int c = LoadLogRecFrame(); if (c != fr) { fr = c; seq = 0; } return seq++; }
+static unsigned Mv158Bits(float v) { unsigned b; std::memcpy(&b, &v, 4); return b; }
+static void Mv158F(FILE* h, const char* n, float v) { std::fprintf(h, " %s=%08x/%.9g", n, Mv158Bits(v), (double)v); }
+static void Mv158V3(FILE* h, const char* n, const CVector& v) { char b[32]; std::snprintf(b, sizeof b, "%s.x", n); Mv158F(h, b, v.x); std::snprintf(b, sizeof b, "%s.y", n); Mv158F(h, b, v.y); std::snprintf(b, sizeof b, "%s.z", n); Mv158F(h, b, v.z); }
+static void Mv158Callers(FILE* h, int skip = 2, int n = 5) {
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[8] = {}; const USHORT c = RtlCaptureStackBackTrace(skip, n, bt, nullptr);
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+}
+static int Mv158Handle(const CEntity* e) {
+    if (!e) return -1;
+    if (e->GetIsTypePed()) return (int)CPools::GetPedRef(const_cast<CPed*>(static_cast<const CPed*>(e)));
+    if (e->GetIsTypeVehicle()) return (int)CPools::GetVehicleRef(const_cast<CVehicle*>(static_cast<const CVehicle*>(e)));
+    return -1;
+}
+static bool Mv158Is(const CEntity* e) { return e && e->GetIsTypeVehicle() && Mv158Handle(e) == Mv158Veh(); }
+static void Mv158EntStr(FILE* h, const char* pre, const CEntity* e) {
+    if (!e) { std::fprintf(h, " %s=null", pre); return; }
+    std::fprintf(h, " %s=type%d:h%d:m%d", pre, (int)e->GetType(), Mv158Handle(e), (int)e->m_nModelIndex);
+}
+static FILE* Mv158Head(const char* tag) {
+    FILE* h = Mv158File();
+    std::fprintf(h, "mov.%s rec=%d fc=%u seq=%d rand=%llu", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Mv158Seq(), (unsigned long long)RandCountNow());
+    return h;
+}
+static void Mv158State(FILE* h, const CVehicle* v) {
+    int idx = -1, n = 0;
+    for (auto* e : CWorld::ms_listMovingEntityPtrs) { if (e == (const void*)v) idx = n; n++; }
+    std::fprintf(h, " static=%d waitCol=%d stuck=%d status=%d inList=%d listIdx=%d listN=%d movLink=%p safe=%d postponed=%d removeFromWorld=%d usesCol=%d", (int)v->m_bIsStatic, (int)v->m_bIsStaticWaitingForCollision, (int)v->m_bIsStuck, (int)v->GetStatus(),
+        (int)(idx >= 0), idx, n, (const void*)v->m_pMovingList, (int)v->m_bIsInSafePosition, (int)v->m_bWasPostponed, (int)v->m_bRemoveFromWorld, (int)v->GetUsesCollision());
+    Mv158V3(h, "pos", v->GetPosition()); Mv158V3(h, "move", v->m_vecMoveSpeed); Mv158V3(h, "turn", v->m_vecTurnSpeed);
+}
+static CVehicle* Mv158Car() { return Mv158Win() ? CPools::GetVehicle(Mv158Veh()) : nullptr; }
+//! state row of the watched car (null car when the handle is not in the pool)
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogMovSnap(const char* tag) {
+    if (!Mv158Win()) return;
+    const CVehicle* v = CPools::GetVehicle(Mv158Veh());
+    FILE* h = Mv158Head("snap"); std::fprintf(h, " tag=%s", tag);
+    if (!v) std::fprintf(h, " car=null\n"); else { Mv158EntStr(h, "car", v); Mv158State(h, v); std::fprintf(h, "\n"); }
+    std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogMovRow(const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool callers) { // e = the subject (row only written when it is the watched car)
+    if (!Mv158Win() || !Mv158Is(e)) return;
+    FILE* h = Mv158Head(tag);
+    std::string nm = names ? names : ""; size_t b = 0, k = 0;
+    for (const auto& x : v) {
+        size_t c = nm.find(',', b); if (c == std::string::npos) c = nm.size();
+        const std::string one = b < nm.size() ? nm.substr(b, c - b) : std::string("v") + std::to_string(k);
+        b = c + 1; k++;
+        if (x.isF) std::fprintf(h, " %s=%08x/%.9g", one.c_str(), Mv158Bits(x.f), (double)x.f); else std::fprintf(h, " %s=%lld", one.c_str(), x.i);
+    }
+    Mv158State(h, static_cast<const CVehicle*>(e));
+    if (callers) { std::fprintf(h, " callers="); Mv158Callers(h); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogMovStatic(const CEntity* e, bool oldV, bool newV) {
+    if (!Mv158Win() || !Mv158Is(e)) return;
+    FILE* h = Mv158Head("setstatic"); std::fprintf(h, " old=%d new=%d", (int)oldV, (int)newV);
+    Mv158State(h, static_cast<const CVehicle*>(e)); std::fprintf(h, " callers="); Mv158Callers(h, 1, 5); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogMovList(const char* tag, const CEntity* e, bool inBefore, bool inAfter) {
+    if (!Mv158Win() || !Mv158Is(e)) return;
+    FILE* h = Mv158Head(tag); std::fprintf(h, " inList(link)=%d->%d", (int)inBefore, (int)inAfter);
+    Mv158State(h, static_cast<const CVehicle*>(e)); std::fprintf(h, " callers="); Mv158Callers(h, 1, 5); std::fprintf(h, "\n"); std::fflush(h);
+}
+//! partner entity (ApplyCollision / ProcessCollision ...) of the watched car, rows only on hot recs
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogMovPartner(const char* tag, const CEntity* self, const CEntity* other, const char* names, std::initializer_list<Bl121V> v) {
+    if (!BootLogMovHot()) return;
+    const bool sa = Mv158Is(self), sb = Mv158Is(other);
+    if (!sa && !sb) return;
+    FILE* h = Mv158Head(tag); Mv158EntStr(h, "self", self); Mv158EntStr(h, "other", other);
+    std::string nm = names ? names : ""; size_t b = 0;
+    for (const auto& x : v) {
+        size_t c = nm.find(',', b); if (c == std::string::npos) c = nm.size();
+        const std::string one = b < nm.size() ? nm.substr(b, c - b) : std::string("v");
+        b = c + 1;
+        if (x.isF) std::fprintf(h, " %s=%08x/%.9g", one.c_str(), Mv158Bits(x.f), (double)x.f); else std::fprintf(h, " %s=%lld", one.c_str(), x.i);
+    }
+    if (const CEntity* o = sa ? other : self; o && o->GetIsTypePed()) std::fprintf(h, " otherPedState=%d", (int)static_cast<const CPed*>(o)->m_nPedState);
+    std::fprintf(h, " callers="); Mv158Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+//! peds within 10 m of the watched car, active explosions, on hot recs
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogMovNear(const char* tag) {
+    if (!BootLogMovHot()) return;
+    const CVehicle* v = CPools::GetVehicle(Mv158Veh());
+    FILE* h = Mv158File();
+    if (!v) { std::fprintf(h, "mov.near rec=%d tag=%s car=null\n", LoadLogRecFrame(), tag); return; }
+    const CVector p = v->GetPosition();
+    for (auto& ped : GetPedPool()->GetAllValid()) {
+        const float d = (ped.GetPosition() - p).Magnitude();
+        if (d > 10.f) continue;
+        FILE* r = Mv158Head("near.ped"); std::fprintf(r, " tag=%s", tag); Mv158EntStr(r, "ped", &ped); Mv158F(r, "dist", d); Mv158V3(r, "pos", ped.GetPosition());
+        std::fprintf(r, " pedState=%d inVeh=%d alive=%d", (int)ped.m_nPedState, (int)ped.bInVehicle, (int)ped.IsAlive());
+        if (ped.GetIntelligence()) {
+            if (const CTask* t = ped.GetTaskManager().GetActiveTask()) std::fprintf(r, " task=%d", (int)t->GetTaskType());
+            if (const CTask* t = ped.GetTaskManager().GetSimplestActiveTask()) std::fprintf(r, " simple=%d", (int)t->GetTaskType());
+        }
+        std::fprintf(r, "\n");
+    }
+    for (size_t i = 0; i < CExplosion::aExplosions.size(); i++) {
+        const auto& ex = CExplosion::aExplosions[i];
+        if (!ex.m_nActiveCounter) continue;
+        const float d = (ex.m_vecPosition - p).Magnitude();
+        FILE* r = Mv158Head("near.explosion"); std::fprintf(r, " tag=%s idx=%d type=%d active=%d", tag, (int)i, (int)ex.m_nType, (int)ex.m_nActiveCounter); Mv158F(r, "dist", d); Mv158V3(r, "pos", ex.m_vecPosition); std::fprintf(r, "\n");
+    }
+    for (const CProjectile* pr : CProjectileInfo::ms_apProjectile) {
+        if (!pr) continue;
+        const float d = (pr->GetPosition() - p).Magnitude(); if (d > 15.f) continue;
+        FILE* r = Mv158Head("near.projectile"); std::fprintf(r, " tag=%s", tag); Mv158EntStr(r, "proj", pr); Mv158F(r, "dist", d); Mv158V3(r, "pos", pr->GetPosition()); std::fprintf(r, "\n");
+    }
+    std::fflush(h);
+}
+//! every rand() draw of the window: position in the rec (isolated draws flagged, not counted), value, callers
+void BootLogMovRand(unsigned long long idx, unsigned val, bool iso) {
+    if (!Mv158Win()) return;
+    static int fr = -1; static unsigned long long first = 0; static int isoN = 0;
+    const int c = LoadLogRecFrame(); if (c != fr) { fr = c; first = idx; isoN = 0; }
+    FILE* h = Mv158File();
+    if (iso) { std::fprintf(h, "mov.rand rec=%d fc=%u iso=%d isoSeq=%d val=%u randCount=%llu callers=", c, (unsigned)CTimer::GetFrameCounter(), 1, isoN++, val, (unsigned long long)RandCountNow()); }
+    else std::fprintf(h, "mov.rand rec=%d fc=%u iso=0 pos=%llu idx=%llu val=%u callers=", c, (unsigned)CTimer::GetFrameCounter(), idx - first, idx, val);
+    Mv158Callers(h, 2, 6); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Mov158Scope::Mov158Scope(const char* tag_, const CEntity* e) {
+    if (!Mv158Win() || !Mv158Is(e)) return;
+    on = true; tag = tag_; ent = e; rc0 = (unsigned long long)RandCountNow();
+    FILE* h = Mv158Head("scope.in"); std::fprintf(h, " fn=%s", tag); Mv158State(h, static_cast<const CVehicle*>(e)); std::fprintf(h, " callers="); Mv158Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Mov158Scope::~Mov158Scope() {
+    if (!on) return;
+    FILE* h = Mv158Head("scope.out"); std::fprintf(h, " fn=%s randBefore=%llu randAfter=%llu draws=%llu", tag, rc0, (unsigned long long)RandCountNow(), (unsigned long long)RandCountNow() - rc0);
+    Mv158State(h, static_cast<const CVehicle*>(ent)); std::fprintf(h, "\n"); std::fflush(h);
 }
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }

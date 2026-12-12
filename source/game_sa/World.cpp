@@ -2274,6 +2274,8 @@ void CWorld::Process() {
     notsa::rr::BootLog43World(); // BOOTLOG43 (log only)
     notsa::rr::BootLog45Row("W"); // BOOTLOG45 (log only)
     struct P45End { ~P45End() { notsa::rr::BootLog45Row("X"); } } p45end; // BOOTLOG45: X rows at every return of CWorld::Process (log only)
+    notsa::rr::BootLogMovSnap("W:entry"); notsa::rr::BootLogMovNear("W:entry"); // BOOTLOG158 (log only)
+    const notsa::rr::Mov158SnapEnd mov158end{ "W:exit" };
 #endif
 
     constexpr float WORLD_PLAYER_SHIFT_DAMPING = 0.707f; // 0x8CDEEC (the float 0.707, not sqrt(2) / 2)
@@ -2334,6 +2336,9 @@ void CWorld::Process() {
 
         const auto DoProcessMovingEntity = [&](CEntity* entity) {
             if (entity->m_bRemoveFromWorld) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLogMovRow("proc.removeFromWorld", entity, "", {}); // BOOTLOG158 (log only)
+#endif
                 if (entity->GetIsTypePed()) {
                     if (FindPlayerPed() == entity) {
                         Remove(entity);
@@ -2354,11 +2359,13 @@ void CWorld::Process() {
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog15Obj(entity, "B");
                     notsa::rr::BootLog18Ent(entity, "ProcessControl before");
+                    notsa::rr::BootLogMovRow("proc.before", entity, "forceCtl,isStaticGet", { (int)bForceProcessControl, (int)entity->GetIsStatic() }); // BOOTLOG158 (log only)
 #endif
                     entity->ProcessControl();
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog15Obj(entity, "A");
                     notsa::rr::BootLog18Ent(entity, "ProcessControl after");
+                    notsa::rr::BootLogMovRow("proc.after", entity, "forceCtl,isStaticGet", { (int)bForceProcessControl, (int)entity->GetIsStatic() }); // BOOTLOG158 (log only)
 #endif
                 }
                 if (entity->GetIsStatic()) {
@@ -2369,12 +2376,12 @@ void CWorld::Process() {
 
 #ifdef NOTSA_STATEHASH
         notsa::rr::Probe("pre_control");
-        notsa::rr::BootLog18Poll("W:pre_control");
+        notsa::rr::BootLog18Poll("W:pre_control"); notsa::rr::BootLogMovSnap("W:pre_control");
 #endif
         IterateMovingList(DoProcessMovingEntity);
 #ifdef NOTSA_STATEHASH
         notsa::rr::Probe("post_control1");
-        notsa::rr::BootLog18Poll("W:post_control1");
+        notsa::rr::BootLog18Poll("W:post_control1"); notsa::rr::BootLogMovSnap("W:post_control1");
 #endif
         bForceProcessControl = true;
         IterateMovingList([&](CEntity* entity) {
@@ -2386,7 +2393,7 @@ void CWorld::Process() {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::Probe("post_control2");
-    notsa::rr::BootLog18Poll("W:post_control2");
+    notsa::rr::BootLog18Poll("W:post_control2"); notsa::rr::BootLogMovSnap("W:post_control2");
 #endif
 
     for (auto* const obj : ms_listObjectsWithControlCode) {
@@ -2418,6 +2425,9 @@ void CWorld::Process() {
 #ifdef NOTSA_STATEHASH
                 notsa::rr::BootLog15Obj(entity, entity->GetIsInSafePosition() ? "K_safe" : "K");
 #endif
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLogMovRow("coll.pass", entity, "safe,bNoMoreCollisionTorque", { (int)entity->GetIsInSafePosition(), (int)bNoMoreCollisionTorque }); // BOOTLOG158 (log only)
+#endif
                 if (!entity->GetIsInSafePosition()) {
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog18Ent(entity, "ProcessCollision before");
@@ -2446,7 +2456,7 @@ void CWorld::Process() {
             SH12_SAFEALL("after_coll0");
 #ifdef NOTSA_STATEHASH
             notsa::rr::Probe("coll0");
-            notsa::rr::BootLog18Poll("W:coll0");
+            notsa::rr::BootLog18Poll("W:coll0"); notsa::rr::BootLogMovSnap("W:coll0");
 #endif
             bNoMoreCollisionTorque = true;
 
@@ -2457,7 +2467,7 @@ void CWorld::Process() {
                 SH12_SAFEALL(i == 0 ? "after_coll1" : i == 1 ? "after_coll2" : i == 2 ? "after_coll3" : "after_coll4");
 #ifdef NOTSA_STATEHASH
                 notsa::rr::Probe(i == 0 ? "coll1" : i == 1 ? "coll2" : i == 2 ? "coll3" : "coll4");
-                notsa::rr::BootLog18Poll(i == 0 ? "W:coll1" : i == 1 ? "W:coll2" : i == 2 ? "W:coll3" : "W:coll4");
+                notsa::rr::BootLog18Poll(i == 0 ? "W:coll1" : i == 1 ? "W:coll2" : i == 2 ? "W:coll3" : "W:coll4"); notsa::rr::BootLogMovSnap(i == 0 ? "W:coll1" : i == 1 ? "W:coll2" : i == 2 ? "W:coll3" : "W:coll4");
 #endif
             }
 

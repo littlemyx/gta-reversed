@@ -1,3 +1,7 @@
+#ifdef NOTSA_STATEHASH
+class CEntity;
+namespace notsa::rr { void BootLogMovStatic(const CEntity* e, bool oldV, bool newV); } // BOOTLOG158 (log only)
+#endif
 /*
     Plugin-SDK file
     Authors: GTA Community. See more here
@@ -164,7 +168,12 @@ public:
     bool GetUsesCollision() const { return m_bUsesCollision; }
     void SetCollisionProcessed(bool collisionProcessed) { m_bCollisionProcessed = collisionProcessed; }
     bool GetCollisionProcessed() const { return m_bCollisionProcessed; } // unused
-    virtual void SetIsStatic(bool isStatic) { m_bIsStatic = isStatic; } // 0x403E20
+    virtual void SetIsStatic(bool isStatic) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogMovStatic(this, m_bIsStatic, isStatic); // BOOTLOG158 (log only)
+#endif
+        m_bIsStatic = isStatic;
+    } // 0x403E20
     bool GetIsStatic() const { return m_bIsStatic || m_bIsStaticWaitingForCollision; } // 0x4633E0
     void SetHasContacted(bool hasContacted) { m_bHasContacted = hasContacted; }
     bool GetHasContacted() const { return m_bHasContacted; }

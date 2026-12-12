@@ -322,6 +322,7 @@ void CPhysical::ProcessControl()
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ProcessControl", this); // BOOTLOG45 (log only)
     const notsa::rr::Cjvel155Scope cj155("CPhysical::ProcessControl", this); // BOOTLOG155 (log only)
+    const notsa::rr::Mov158Scope mov158("CPhysical::ProcessControl", this); // BOOTLOG158 (log only)
 #endif
     PHY31("p.ctl");
     if (!GetIsTypePed())
@@ -367,6 +368,7 @@ void CPhysical::ProcessCollision() {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ProcessCollision", this); // BOOTLOG45 (log only)
     const notsa::rr::Cjvel155Scope cj155("CPhysical::ProcessCollision", this); // BOOTLOG155 (log only)
+    const notsa::rr::Mov158Scope mov158("CPhysical::ProcessCollision", this); // BOOTLOG158 (log only)
 #endif
     PHY31("p.col");
     ZoneScoped;
@@ -595,6 +597,7 @@ void CPhysical::ProcessCollision() {
 void CPhysical::ProcessShift() {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ProcessShift", this); // BOOTLOG45 (log only)
+    const notsa::rr::Mov158Scope mov158("CPhysical::ProcessShift", this); // BOOTLOG158 (log only)
 #endif
     PHY31("p.shift");
     ZoneScoped;
@@ -795,6 +798,9 @@ void CPhysical::RemoveAndAdd() {
 // 0x542800
 void CPhysical::AddToMovingList()
 {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovList("mvadd", this, m_pMovingList != nullptr, m_pMovingList != nullptr || !m_bIsStaticWaitingForCollision); // BOOTLOG158 (log only)
+#endif
     if (!m_pMovingList && !m_bIsStaticWaitingForCollision)
     {
         auto pLink = CWorld::ms_listMovingEntityPtrs.AddItem(this);
@@ -808,6 +814,9 @@ void CPhysical::AddToMovingList()
 // 0x542860
 void CPhysical::RemoveFromMovingList()
 {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovList("mvrem", this, m_pMovingList != nullptr, false); // BOOTLOG158 (log only)
+#endif
     if (m_pMovingList) {
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog99Pop("mvrem", this); // BOOTLOG99 (log only, peds only)
@@ -856,6 +865,9 @@ void CPhysical::ApplyMoveForce(float x, float y, float z)
 void CPhysical::ApplyMoveForce(CVector force)
 {
     PHY31A("p.mf", "f", force.x, force.y, force.z);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovRow("applyMoveForce", this, "fx,fy,fz,mass,infMass,disMove", { force.x, force.y, force.z, m_fMass, (int)physicalFlags.bInfiniteMass, (int)physicalFlags.bDisableMoveForce }, true); // BOOTLOG158 (log only)
+#endif
     if (!physicalFlags.bInfiniteMass && !physicalFlags.bDisableMoveForce) {
         if (physicalFlags.bDisableZ)
             force.z = 0.0f;
@@ -866,6 +878,9 @@ void CPhysical::ApplyMoveForce(CVector force)
 // 0x542A50
 void CPhysical::ApplyTurnForce(CVector force, CVector point) {
     PHY31A("p.tf", "f,p", force.x, force.y, force.z, point.x, point.y, point.z);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovRow("applyTurnForce", this, "fx,fy,fz,px,py,pz,turnMass", { force.x, force.y, force.z, point.x, point.y, point.z, m_fTurnMass }, true); // BOOTLOG158 (log only)
+#endif
     if (physicalFlags.bDisableTurnForce) {
         return;
     }
@@ -889,6 +904,9 @@ void CPhysical::ApplyTurnForce(CVector force, CVector point) {
 void CPhysical::ApplyForce(CVector vecForce, CVector point, bool bUpdateTurnSpeed)
 {
     PHY31A("p.force", "f,p,upd", vecForce.x, vecForce.y, vecForce.z, point.x, point.y, point.z, bUpdateTurnSpeed ? 1.f : 0.f);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovRow("applyForce", this, "fx,fy,fz,px,py,pz,upd", { vecForce.x, vecForce.y, vecForce.z, point.x, point.y, point.z, (int)bUpdateTurnSpeed }, true); // BOOTLOG158 (log only)
+#endif
     PhysicalApplyForceImpl(*this, vecForce, point, m_vecMoveSpeed, m_vecTurnSpeed, bUpdateTurnSpeed);
 }
 
@@ -1128,6 +1146,9 @@ bool CPhysical::GetHasCollidedWithAnyObject()
 // 0x5435C0
 bool CPhysical::ApplyCollision(CEntity* entity, const CColPoint& colPoint, float& damageIntensity) {
     PHY31B("p.col1", entity, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovPartner("applycol1", this, entity, "px,py,pz,nx,ny,nz,depth", { colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth }); // BOOTLOG158 (log only)
+#endif
     COL29("col1", this, entity, &colPoint, &damageIntensity);
     if (physicalFlags.bDisableTurnForce) {
         float fSpeedDotProduct = m_vecMoveSpeed.Dot(colPoint.m_vecNormal);
@@ -2881,6 +2902,9 @@ void CPhysical::ApplyFriction()
 bool CPhysical::ApplyCollision(CEntity* theEntity, CColPoint& colPoint, float& thisDamageIntensity, float& entityDamageIntensity)
 {
     PHY31B("p.col2", theEntity, "pt,n,depth", colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovPartner("applycol2", this, theEntity, "px,py,pz,nx,ny,nz,depth", { colPoint.m_vecPoint.x, colPoint.m_vecPoint.y, colPoint.m_vecPoint.z, colPoint.m_vecNormal.x, colPoint.m_vecNormal.y, colPoint.m_vecNormal.z, colPoint.m_fDepth }); // BOOTLOG158 (log only)
+#endif
     COL29("col2", this, theEntity, &colPoint, &thisDamageIntensity, &entityDamageIntensity);
     auto* entity = theEntity->AsPhysical();
     auto* entityObject = entity->AsObject();

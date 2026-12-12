@@ -823,7 +823,19 @@ void BootLogShotAnim(const char* tag, const void* clump, const void* colModel, c
 void BootLogShotAssocList(const char* tag, const void* clump);
 void BootLogShotLine(const void* lineWS, const void* transform, const void* lineOS, int boxHit, int numSpheres, float maxTouchDist);
 void BootLogShotSphere(int i, const void* sphere, float depthBefore, float depthAfter, bool ret, const void* lineOS, const void* colPoint);
-void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
+//! BOOTLOG158 MOVLIST (log only, off by default, pure reads): NOTSA_BOOTLOG_MOVLIST=<file>, _REC (default 15655-15670), _VEH (vehicle handle, default 1030), _HOT (default 15663-15664). Rows `mov.<tag> rec fc seq rand=<RandCount> ...` about the watched vehicle only:
+//!   snap = state at checkpoints of CWorld::Process (static / waitCol / stuck / status / in moving list / flags / pos / speeds), setstatic / mvadd / mvrem = transitions with callers, ctl.* / buoy / scope.* = CAutomobile::ProcessControl branches and ProcessBuoyancy (with RandCount),
+//!   col.* / shift = ProcessCollision / ProcessShift / ApplyCollision partners (hot recs), near.ped / near.explosion (hot recs), rand = every rand() draw of the window with its position in the rec and callers.
+bool BootLogMovHot();
+void BootLogMovSnap(const char* tag);
+void BootLogMovRow(const char* tag, const CEntity* e, const char* names, std::initializer_list<Bl121V> v, bool callers = false);
+void BootLogMovStatic(const CEntity* e, bool oldV, bool newV);
+void BootLogMovList(const char* tag, const CEntity* e, bool inBefore, bool inAfter);
+void BootLogMovPartner(const char* tag, const CEntity* self, const CEntity* other, const char* names, std::initializer_list<Bl121V> v);
+void BootLogMovNear(const char* tag);
+void BootLogMovRand(unsigned long long idx, unsigned val, bool iso);
+struct Mov158Scope { bool on = false; const char* tag = nullptr; const CEntity* ent = nullptr; unsigned long long rc0 = 0; Mov158Scope(const char* tag, const CEntity* e); ~Mov158Scope(); };
+struct Mov158SnapEnd { const char* tag; ~Mov158SnapEnd() { BootLogMovSnap(tag); BootLogMovNear(tag); } };void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)
 void BootLog121EntStr(const CEntity* e, const char* name, char* buf, size_t sz); //!< "name=tTYPE:slotN:mMODEL name.pos=hex/dec" (for the extra arg of a row)

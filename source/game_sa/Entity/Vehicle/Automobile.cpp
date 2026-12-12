@@ -421,7 +421,13 @@ CAutomobile::~CAutomobile() {
 // 0x6B1880
 void CAutomobile::ProcessControl()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Mov158Scope mov158("CAutomobile::ProcessControl", this); // BOOTLOG158 (log only)
+#endif
     PHY31("a.ctl");
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovRow("ctl.entry", this, "fakePhysics,colProcessed,status", { (int)m_nFakePhysics, (int)vehicleFlags.bVehicleColProcessed, (int)GetStatus() }); // BOOTLOG158 (log only)
+#endif
     uint32 extraHandlingFlags = 0;
     if (vehicleFlags.bUseCarCheats) {
         extraHandlingFlags |= EXTRA_HANDLING_PERFECT;
@@ -476,8 +482,12 @@ void CAutomobile::ProcessControl()
     if (m_nNumPassengers && IsUpsideDown())
         CanPedEnterCar();
 
-    if (ProcessAI(extraHandlingFlags))
+    if (ProcessAI(extraHandlingFlags)) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogMovRow("ctl.processAI.return", this, "", {}); // BOOTLOG158 (log only)
+#endif
         return;
+    }
 
     bool extraPerfectHandling = !!(extraHandlingFlags & EXTRA_HANDLING_PERFECT);
     bool extraHandlingNitros = !!(extraHandlingFlags & EXTRA_HANDLING_NITROS);
@@ -543,6 +553,12 @@ void CAutomobile::ProcessControl()
                 skipPhysics = true;
             }
         }
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogMovRow("ctl.abandoned", this, "isVehicleIdle,resetSpeed,skipPhysics,fakePhysics,colProcessed,wheelPrevRR,forceSq,forceLimSq,torqueSq,torqueLimSq,movingSpeed,movingSpeedLimit,dmgIntensity,dmgEntity,submerged,force.x,force.y,force.z,torque.x,torque.y,torque.z",
+            { (int)isVehicleIdle, (int)resetSpeed, (int)skipPhysics, (int)m_nFakePhysics, (int)vehicleFlags.bVehicleColProcessed, m_fWheelsSuspensionCompressionPrev[CAR_WHEEL_REAR_RIGHT], m_vecForce.SquaredMagnitude(), forceLimitRadius * forceLimitRadius,
+              m_vecTorque.SquaredMagnitude(), sq(torqueLimitRadius), m_fMovingSpeed, movingSpeedLimit, m_fDamageIntensity, (int)(m_pDamageEntity ? (m_pDamageEntity->GetIsTypePed() ? 1 : m_pDamageEntity->GetIsTypeVehicle() ? 2 : 3) : 0), (int)physicalFlags.bSubmergedInWater,
+              m_vecForce.x, m_vecForce.y, m_vecForce.z, m_vecTorque.x, m_vecTorque.y, m_vecTorque.z }); // BOOTLOG158 (log only)
+#endif
 
         if (IsRealHeli()
             && m_wheelSpeed[CAR_WHEEL_REAR_LEFT] > 0.0f || IsAmphibiousHeli()
@@ -562,6 +578,9 @@ void CAutomobile::ProcessControl()
             vehicleFlags.bRestingOnPhysical = true;
             if (!CWorld::bForceProcessControl && collisionEntity->GetIsInSafePosition()) {
                 SetWasPostponed(true);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLogMovRow("ctl.postponed.return", this, "", {}); // BOOTLOG158 (log only)
+#endif
                 return;
             }
         }
@@ -617,6 +636,9 @@ void CAutomobile::ProcessControl()
     if (FindPlayerVehicle() == this && CPad::GetPad()->CarGunJustDown())
         ActivateBomb();
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogMovRow("ctl.branch", this, "skipPhysics,fakePhysics,restingOnPhysical,status", { (int)skipPhysics, (int)m_nFakePhysics, (int)vehicleFlags.bRestingOnPhysical, (int)GetStatus() }, false); // BOOTLOG158 (log only)
+#endif
     if (skipPhysics) {
         SkipPhysics();
         vehicleFlags.bAudioChangingGear = false;
@@ -5433,6 +5455,9 @@ CObject* CAutomobile::SpawnFlyingComponent(eCarNodes nodeIndex, uint32 collision
 // 0x6A8C00
 void CAutomobile::ProcessBuoyancy()
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Mov158Scope mov158b("CAutomobile::ProcessBuoyancy", this); // BOOTLOG158 (log only)
+#endif
     PHY31("a.buoy");
     // Unused code in sa function: the three CTimeCycle::GetAmbient*_Obj() results (0x6A8C21..0x6A8C2F) are dropped (pure getters), but the call to the
     // CRT rand() at 0x6A8C36 (result dropped) still advances the one RNG - without it every later draw of the frame is shifted (REPLAY-DIFF A-B, frame 4)

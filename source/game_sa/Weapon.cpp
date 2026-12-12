@@ -507,6 +507,8 @@ void CWeapon::DoBulletImpact(CEntity* firedBy, CEntity* victim, const CVector& s
     // BOOTLOG121 NOTSA_BOOTLOG_TRACE (log only, pure reads): the hit (victim entity = e)
     notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.impact", victim, "firedByType,firedByModel,sx,sy,sz,ex,ey,ez,hitx,hity,hitz,incr,victimTestShotInVeh", { firedBy ? (int)firedBy->GetType() : -1, firedBy ? (int)firedBy->m_nModelIndex : -1,
         startPoint.x, startPoint.y, startPoint.z, endPoint.x, endPoint.y, endPoint.z, hitCP.m_vecPoint.x, hitCP.m_vecPoint.y, hitCP.m_vecPoint.z, (int)incrementalHit, victim && victim->GetIsTypePed() ? (victim->AsPed()->bTestForShotInVehicle ? 1 : 0) : -1 });
+    notsa::rr::BootLogMovRow("bullet.impact", victim, "weapon,incr,firedByType,firedByHandle,firedByModel,sx,sy,sz,ex,ey,ez,hx,hy,hz,nx,ny,nz,pieceB,surfB,procLevel", { (int)GetType(), (int)incrementalHit, firedBy ? (int)firedBy->GetType() : -1, firedBy && firedBy->GetIsTypePed() ? (int)CPools::GetPedRef(firedBy->AsPed()) : -1, firedBy ? (int)firedBy->m_nModelIndex : -1,
+        startPoint.x, startPoint.y, startPoint.z, endPoint.x, endPoint.y, endPoint.z, hitCP.m_vecPoint.x, hitCP.m_vecPoint.y, hitCP.m_vecPoint.z, hitCP.m_vecNormal.x, hitCP.m_vecNormal.y, hitCP.m_vecNormal.z, (int)hitCP.m_nPieceTypeB, (int)hitCP.m_nSurfaceTypeB, (int)g_LoadMonitor.GetProcLevel() }, true); // BOOTLOG158 (log only)
 #endif
     const auto firedByPed = firedBy && firedBy->GetIsTypePed() // exe 0x73B586: firedBy may be null here
         ? firedBy->AsPed()
@@ -645,6 +647,10 @@ void CWeapon::DoBulletImpact(CEntity* firedBy, CEntity* victim, const CVector& s
                                 return -10.f;
                             }
                         }();
+#ifdef NOTSA_STATEHASH
+                        { const float k158 = wepForceMult * std::min(1.f, victimVeh->m_fMass * ExeRecip(1000.f)); const CVector rel158 = hitCP.m_vecPoint - victimVeh->GetPosition();
+                          notsa::rr::BootLogMovRow("bullet.vehForce", victimVeh, "mult,mass,k,fx,fy,fz,px,py,pz", { wepForceMult, victimVeh->m_fMass, k158, hitCP.m_vecNormal.x * k158, hitCP.m_vecNormal.y * k158, hitCP.m_vecNormal.z * k158, rel158.x, rel158.y, rel158.z }, true); } // BOOTLOG158 (log only)
+#endif
                         victimVeh->ApplyForce(
                             hitCP.m_vecNormal * (wepForceMult * std::min(1.f, victimVeh->m_fMass * ExeRecip(1000.f))),
                             hitCP.m_vecPoint - victimVeh->GetPosition(),

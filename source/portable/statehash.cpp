@@ -1,4 +1,4 @@
-﻿// RR-1: deterministic record/replay state-hash harness (see statehash.h and .notes/RR_PLAN.md). Compiled only with -DGTASA_STATEHASH=ON.
+// RR-1: deterministic record/replay state-hash harness (see statehash.h and .notes/RR_PLAN.md). Compiled only with -DGTASA_STATEHASH=ON.
 #include "StdInc.h"
 
 #ifdef NOTSA_STATEHASH
@@ -6693,6 +6693,79 @@ void BootLog167Ent(const CEntity& e) {
         BootLog167Row("mat", "rx,ry,rz,fx,fy,fz,ux,uy,uz,px,py,pz", { m.GetRight().x, m.GetRight().y, m.GetRight().z, m.GetForward().x, m.GetForward().y, m.GetForward().z, m.GetUp().x, m.GetUp().y, m.GetUp().z, m.GetPosition().x, m.GetPosition().y, m.GetPosition().z });
     }
 }
+// BOOTLOG168 VEHSTATE (log only, off by default, pure reads). See statehash.h.
+static FILE* Vs168File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_VEHSTATE", f, init); }
+static int Vs168Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_VEHSTATE_SLOT"); return e && *e ? std::atoi(e) : 11; }(); return s; }
+static bool Vs168Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_VEHSTATE") != nullptr;
+    if (!any || !g_recording || !Vs168File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_VEHSTATE_REC", "8100-8277");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Vs168Is(const CEntity* e) { return e && e->GetIsTypeVehicle() && (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))) == Vs168Slot(); }
+static int s_vs168Calls = 0, s_vs168Skips = 0, s_vs168Seq = 0, s_vs168SeqFr = -1;
+static void Vs168Head(FILE* h, const char* tag) {
+    const int r = LoadLogRecFrame(); if (r != s_vs168SeqFr) { s_vs168SeqFr = r; s_vs168Seq = 0; }
+    std::fprintf(h, "vs.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_vs168Seq++, (unsigned long long)RandCountNow());
+}
+static void Vs168State(FILE* h, const CVehicle* v) {
+    const auto* p = static_cast<const CPhysical*>(v);
+    std::fprintf(h, " model=%d status=%d static=%d waitCol=%d safe=%d stuck=%d postponed=%d fake=%d colProcessed=%d usesCol=%d", (int)v->m_nModelIndex, (int)v->GetStatus(), (int)v->m_bIsStatic, (int)v->m_bIsStaticWaitingForCollision,
+        (int)v->m_bIsInSafePosition, (int)v->m_bIsStuck, (int)v->m_bWasPostponed, (int)p->m_nFakePhysics, (int)v->vehicleFlags.bVehicleColProcessed, (int)v->GetUsesCollision());
+    Boot30V(h, "ms", p->m_vecMoveSpeed); Boot30V(h, "ts", p->m_vecTurnSpeed);
+    if (v->m_matrix) { Boot30V(h, "right", v->GetRight()); Boot30V(h, "fwd", v->GetForward()); Boot30V(h, "up", v->GetUp()); }
+    else std::fprintf(h, " matrix=null");
+    Boot30V(h, "pos", v->GetPosition());
+    Boot30V(h, "force", p->m_vecForce); Boot30V(h, "torque", p->m_vecTorque);
+    Boot30V(h, "fms", p->m_vecFrictionMoveSpeed); Boot30V(h, "fts", p->m_vecFrictionTurnSpeed);
+    if (v->IsAutomobile()) {
+        const auto* a = static_cast<const CAutomobile*>(v);
+        for (int i = 0; i < 4; i++) { char n[16]; std::snprintf(n, sizeof n, "susp%d", i); Boot30F(h, n, a->m_fWheelsSuspensionCompression[i]); }
+        for (int i = 0; i < 4; i++) { char n[16]; std::snprintf(n, sizeof n, "suspPrev%d", i); Boot30F(h, n, a->m_fWheelsSuspensionCompressionPrev[i]); }
+        std::fprintf(h, " wheelState=%d,%d,%d,%d contactWheels=%d driveOnGround=%d driveOnGroundLast=%d wheelColEnt=%d%d%d%d", (int)a->m_WheelStates[0], (int)a->m_WheelStates[1], (int)a->m_WheelStates[2], (int)a->m_WheelStates[3],
+            (int)a->m_nNumContactWheels, (int)a->m_NumDriveWheelsOnGround, (int)a->m_NumDriveWheelsOnGroundLastFrame,
+            a->m_apWheelCollisionEntity[0] ? 1 : 0, a->m_apWheelCollisionEntity[1] ? 1 : 0, a->m_apWheelCollisionEntity[2] ? 1 : 0, a->m_apWheelCollisionEntity[3] ? 1 : 0);
+    }
+}
+Vs168Scope::Vs168Scope(const CEntity* e) : e(e) {
+    if (!Vs168Win() || !Vs168Is(e)) return;
+    on = true; s_vs168Calls++;
+    FILE* h = Vs168File(); Vs168Head(h, "ctl.in"); Vs168State(h, static_cast<const CVehicle*>(e)); std::fprintf(h, "\n"); std::fflush(h);
+}
+Vs168Scope::~Vs168Scope() {
+    if (!on) return;
+    FILE* h = Vs168File(); Vs168Head(h, "ctl.out"); Vs168State(h, static_cast<const CVehicle*>(e)); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog168Skip(const CEntity* e, const char* why) {
+    if (!Vs168Win() || !Vs168Is(e)) return;
+    s_vs168Skips++;
+    FILE* h = Vs168File(); Vs168Head(h, "ctl.skip"); std::fprintf(h, " why=%s", why); Vs168State(h, static_cast<const CVehicle*>(e)); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog168Frame() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_VEHSTATE") != nullptr;
+    if (!any || !g_recording || !Vs168File()) return;
+    static const CVehicle* prev = nullptr; static int prevModel = -1;
+    auto* pool = GetVehiclePool(); const CVehicle* v = pool ? pool->GetAt(Vs168Slot()) : nullptr;
+    FILE* h = Vs168File();
+    if (v && (v != prev || (int)v->m_nModelIndex != prevModel)) { // creation (outside the window too: one row)
+        Vs168Head(h, "create"); Vs168State(h, v); std::fprintf(h, "\n"); std::fflush(h);
+    }
+    prev = v; prevModel = v ? (int)v->m_nModelIndex : -1;
+    if (Vs168Win()) {
+        Vs168Head(h, "frame");
+        if (!v) std::fprintf(h, " car=null");
+        else {
+            std::fprintf(h, " ctlCalls=%d skipRows=%d", s_vs168Calls, s_vs168Skips);
+            if (!s_vs168Calls) {
+                int idx = -1, n = 0; for (auto* e : CWorld::ms_listMovingEntityPtrs) { if (e == (const void*)v) idx = n; n++; }
+                std::fprintf(h, " notProcessed=%s inMovingList=%d", v->m_bIsStatic ? "static" : v->m_bIsStaticWaitingForCollision ? "waitCol" : idx < 0 ? "notInMovingList" : "other", (int)(idx >= 0));
+            }
+            Vs168State(h, v);
+        }
+        std::fprintf(h, "\n"); std::fflush(h);
+    }
+    s_vs168Calls = 0; s_vs168Skips = 0;
+}
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }
 static bool Cj155Win() {
@@ -6957,6 +7030,7 @@ static void BootLogRefSitesFrame() {
     BootLogRefSites2Frame(); // REFSITES2 (BOOTLOG148)
     BootLog150Frame(); // BOOTLOG150
     BootLog152Frame(); // BOOTLOG152
+    BootLog168Frame(); // BOOTLOG168 (before the hash)
     BootLog114Frame(); // BOOTLOG114
     BootLog99Ld("H"); // BOOTLOG99: the frame hash is taken here
     BootLog93Frame(); // BOOTLOG93

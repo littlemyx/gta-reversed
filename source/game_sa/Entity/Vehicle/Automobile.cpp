@@ -423,6 +423,7 @@ void CAutomobile::ProcessControl()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Mov158Scope mov158("CAutomobile::ProcessControl", this); // BOOTLOG158 (log only)
+    const notsa::rr::Vs168Scope vs168(this); // BOOTLOG168 (log only)
 #endif
     PHY31("a.ctl");
 #ifdef NOTSA_STATEHASH
@@ -640,6 +641,9 @@ void CAutomobile::ProcessControl()
     notsa::rr::BootLogMovRow("ctl.branch", this, "skipPhysics,fakePhysics,restingOnPhysical,status", { (int)skipPhysics, (int)m_nFakePhysics, (int)vehicleFlags.bRestingOnPhysical, (int)GetStatus() }, false); // BOOTLOG158 (log only)
 #endif
     if (skipPhysics) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog168Skip(this, GetStatus() == STATUS_ABANDONED ? "skipPhysics:abandoned" : GetStatus() == STATUS_WRECKED ? "skipPhysics:wrecked" : "skipPhysics:other"); // BOOTLOG168 (log only)
+#endif
         SkipPhysics();
         vehicleFlags.bAudioChangingGear = false;
         vehicleFlags.bVehicleColProcessed = false;

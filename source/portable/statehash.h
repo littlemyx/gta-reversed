@@ -863,6 +863,10 @@ void BootLogRrSit(const char* tag, const CPed* ped, const void* task, const void
 bool BootLog167On(const CPed* ped);
 void BootLog167Row(const char* tag, const char* names, std::initializer_list<Bl121V> v);
 void BootLog167Ent(const CEntity& e);
+//! BOOTLOG168 VEHSTATE (log only, off by default, pure reads): NOTSA_BOOTLOG_VEHSTATE=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8100-8277). Rows `vs.<tag> rec fc seq rand ...` of that slot: ctl.in / ctl.out around CAutomobile::ProcessControl, ctl.skip (skipPhysics branch), frame = once per frame before the hash, create = first frame the slot is occupied.
+struct Vs168Scope { bool on = false; const CEntity* e = nullptr; explicit Vs168Scope(const CEntity* e); ~Vs168Scope(); };
+void BootLog168Skip(const CEntity* e, const char* why);
+void BootLog168Frame();
 struct Rr162EntScope { bool on = false, pushed = true; const char* tag = nullptr; const CEntity* ent = nullptr; unsigned long long rc0 = 0; Rr162EntScope(const char* tag, const CEntity* e); ~Rr162EntScope(); };
 //! BOOTLOG158 MOVLIST (log only, off by default, pure reads): NOTSA_BOOTLOG_MOVLIST=<file>, _REC (default 15655-15670), _VEH (vehicle handle, default 1030), _HOT (default 15663-15664). Rows `mov.<tag> rec fc seq rand=<RandCount> ...` about the watched vehicle only:
 //!   snap = state at checkpoints of CWorld::Process (static / waitCol / stuck / status / in moving list / flags / pos / speeds), setstatic / mvadd / mvrem = transitions with callers, ctl.* / buoy / scope.* = CAutomobile::ProcessControl branches and ProcessBuoyancy (with RandCount),

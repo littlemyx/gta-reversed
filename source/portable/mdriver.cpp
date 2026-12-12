@@ -686,6 +686,28 @@ bool PrintsFailText(const Rec& r) { // CR58 (122 PARAMEDIC: `IF IS_CHAR_DEAD @77
     }
     return false;
 }
+bool DeathFailsLoose(const Rec& r) { // DRV89 (24 GUNS1: `IF IS_CHAR_DEAD ryder / CLEAR_PRINTS / IF wearing / DO_FADE + a GET_FADING_STATUS wait loop / PRINT GUNS125 / GOTO the M_FAIL subroutine`): the true branch of a plain IS_CHAR_DEAD reaches an M_FAIL print through a fade wait loop, nested IFs and GOSUB/GOTO: the death fails the level. PrintsFailText reads only 4 commands and the WalkFail stops at the first WAIT / IF; this walk passes both (a WAIT is skipped, a backward GOTO = a wait loop falls through, GOTO_IF_FALSE / ANDOR are read as true), at most 60 commands and 6 jumps
+    if (!r.hasBranch || !r.fall || !g_thread || std::getenv("NOTSA_MDRIVER_NOFAILKILL2")) return false;
+    std::set<const uint8_t*> seen; const uint8_t* p = r.fall; int hops = 0;
+    for (int n = 0; n < 60 && InSpace(p); n++) {
+        if (!seen.insert(p).second) return false;
+        const int op = *(const uint16_t*)p & 0x7FFF;
+        if (op == 0x0051) return false;
+        const uint8_t* q = p + 2; bool mf = false, isI = false, firstInt = false; int32_t iv = 0, first = 0; const int want = Arity(op); int count = 0;
+        for (;;) {
+            if (want >= 0 && count >= want) break;
+            if (!InSpace(q)) return false;
+            const uint8_t* nx = SkipOperand(q, mf, isI, iv); if (!nx) break;
+            if (mf) return true;
+            if (count == 0) { firstInt = isI; first = iv; }
+            q = nx; count++;
+        }
+        if (op == 0x0002 && firstInt && hops < 6) { const uint8_t* nx = Resolve(g_thread, first); if (nx > p) { p = nx; hops++; continue; } }
+        if (op == 0x0050 && firstInt && hops < 6) { std::set<const uint8_t*> sn; hops++; if (WalkFail(g_thread, Resolve(g_thread, first), 0, true, sn)) return true; }
+        p = q;
+    }
+    return false;
+}
 bool ArmedAlarmLocate(const Rec& r) { // DRV86 (96 ARCHITECTURAL ESPIONAGE: `IF L181 == 0 / LOCATE_CHAR_ANY_MEANS_CHAR_3D cj guard 10 10 2 / NOT IS_CURRENT_CHAR_WEAPON cj <fists, knuckles, flowers, dildos, parachute ...>` = CJ near the guard while armed: the true branch sets the alarm flag, 12 s later HEI1_50 fails the mission; the near-char answer put CJ beside the guard with his gun / camera out): a near-char locate of CJ whose own AND chain goes on with two or more `NOT IS_CURRENT_CHAR_WEAPON cj, w` tests is a detection test (it fires only while CJ is armed), never an answer. The chain is read from the code (a false locate short-circuits, its later members are never recorded).
     const int op = r.raw & 0x7FFF;
     if ((r.raw & 0x8000) || !r.p || !((op >= 0x00F2 && op <= 0x00F4) || (op >= 0x0104 && op <= 0x0106)) || std::getenv("NOTSA_MDRIVER_NOARMEDALARM")) return false;
@@ -2287,6 +2309,7 @@ void TickGeneric() {
                 const auto a2 = ResolveArgs(*kr, *r); if (!a2 || a2->empty()) continue;
                 const int h = (int)(*a2)[0].n; auto* pp = CPools::GetPed(h); if (!pp || pp == Cj() || pp->m_fHealth <= 0.f || ProtectedHandle(h) || GuardedOf(false).count(h) || PrintsFailText(*r)) continue;
                 notsa::standalone::Fixups::Log("[mdriver] timerkill frame %d: a countdown runs, ped %d: plain IS_CHAR_DEAD is false", fr, h);
+                if (DeathFailsLoose(*r)) { notsa::standalone::Fixups::Log("[mdriver] timerkill skipped: ped %d: the true branch of its plain IS_CHAR_DEAD reaches the mission fail", h); continue; } // DRV89 (24 GUNS1)
                 d.row = kr; d.rowIdx = kri; d.cond = r; d.args = *a2; d.op = 0x0118; break; }
         }
     }

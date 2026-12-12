@@ -5537,7 +5537,7 @@ void BootLogModrw(const char* ev, const CEntity* e, int model, const void* mi) {
     }
     const int ref = (int)(int16)CModelInfo::GetModelInfo(model)->m_nRefCount;
     std::fprintf(h, "modrw rec=%d fc=%u ev=%s model=%d ent=%p type=%s slot=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), ev, model, (const void*)e, type, slot);
-    if (e) { const auto& p = e->GetPosition(); std::fprintf(h, " pos=%.3f,%.3f,%.3f rw=%d", p.x, p.y, p.z, e->m_pRwObject ? 1 : 0); }
+    if (e) { const auto& p = e->GetPosition(); std::fprintf(h, " pos=%.3f,%.3f,%.3f rw=%d", p.x, p.y, p.z, const_cast<CEntity*>(e)->GetRwObject() ? 1 : 0); }
     std::fprintf(h, " ref=%d callers=", ref);
 #ifdef _WIN32
     static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);

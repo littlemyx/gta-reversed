@@ -12,3 +12,4 @@
 | v5 | 2026-10-24 | never kill by image name; agents gate on touched targets + soak (orchestrator runs the full suite); gate window with <=1 agent; 200k token stop |
 | v6 | 2026-10-27 | portable coding rules (PORTABLE_GATE.md table) binding for new code; pre-commit grep; PortableWin64 compile for shared-header changes |
 | v7 | 2026-12-12 | no .scmtrace by default (DISK.md), large dumps on request, absolute paths only (two main-checkout incidents) |
+| v8 | 2026-12-12 | item 1 fixed: driver recordings need NOTSA_SCMTRACE=NUL (hooks arm only when it names a file); real trace only with WANT_SCMTRACE=1 |

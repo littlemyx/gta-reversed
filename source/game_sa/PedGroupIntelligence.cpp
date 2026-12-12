@@ -93,35 +93,42 @@ void CPedGroupIntelligence::SetGroupDecisionMakerType(eDecisionMakerType t) {
 
 // 0x5F7470
 bool CPedGroupIntelligence::AddEvent(CEvent* event) {
+    const auto fin153 = [&](const char* why, bool r) { // BOOTLOG153 (log only, pure reads)
+#ifdef NOTSA_STATEHASH
+        const auto g = notsa::dyn_cast<CEventGroupEvent>(event);
+        notsa::rr::BootLogDmAddEvent(this, (int)event->GetEventType(), g ? (int)g->GetEvent().GetEventType() : -1, g ? g->GetEvent().GetSourceEntity() : nullptr, why, r);
+#endif
+        return r;
+    };
     const auto eGrpEvent = notsa::dyn_cast<CEventGroupEvent>(event);
     if (!eGrpEvent) {
-        return false;
+        return fin153("notGroupEvent", false);
     }
     if (!eGrpEvent->AffectsPedGroup(m_pPedGroup) || !eGrpEvent->GetEvent().AffectsPedGroup(m_pPedGroup)) {
-        return false;
+        return fin153("notAffected", false);
     }
     if (const auto src = eGrpEvent->GetEvent().GetSourceEntity()) {
         if (src->GetIsTypePed() && m_pPedGroup->GetMembership().IsMember(src->AsPed())) {
-            return false;
+            return fin153("srcIsMember", false);
         }
     }
     if (eGrpEvent->GetEvent().HasEditableResponse()) {
         const auto eEditableResponse = notsa::cast<CEventEditableResponse>(&eGrpEvent->GetEvent());
         eEditableResponse->ComputeResponseTaskType(m_pPedGroup);
         if (!eEditableResponse->WillRespond()) {
-            return false;
+            return fin153("noWillRespond", false);
         }
     }
     if (!m_HighestPriorityEvent) { // 0x5F74F2
         m_HighestPriorityEvent = notsa::cast<CEventGroupEvent>(eGrpEvent->Clone());
-        return true;
+        return fin153("acceptedFirst", true);
     }
     if (!eGrpEvent->BaseEventTakesPriorityOverBaseEvent(*m_HighestPriorityEvent)) { // 0x5F750B: `test al,al; je 0x5F7534` => returns false (the port returned true)
-        return false;
+        return fin153("lowerPriority", false);
     }
     delete std::exchange(m_HighestPriorityEvent, nullptr); // 0x5F751C: the old event is deleted BEFORE the clone is made
     m_HighestPriorityEvent = notsa::cast<CEventGroupEvent>(eGrpEvent->Clone());
-    return true;
+    return fin153("acceptedReplace", true);
 }
 
 // notsa

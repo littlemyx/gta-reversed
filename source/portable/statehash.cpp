@@ -39,6 +39,7 @@
 #include <cstring>
 
 #include "Pools/Pools.h"
+#include "DecisionMakers/DecisionMakerTypes.h"
 #include "Attractors/PedAttractor.h"
 #include "Game.h"
 #include "Camera.h"
@@ -5590,7 +5591,75 @@ void BootLogGrpEv(const char* field, const void* obj, bool objIsIntel, int oldv,
 #endif
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG153 DM (log only, off by default, pure reads). NOTSA_BOOTLOG_DM=<file>, NOTSA_BOOTLOG_DM_REC=lo-hi[,..] (default 11190-11210). See statehash.h.
+static FILE* Dm153File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_DM", f, init); }
+static bool Dm153Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_DM") != nullptr;
+    if (!any || !g_recording || !Dm153File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_DM_REC", "11190-11210");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static void Dm153Callers(FILE* h) {
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[10] = {}; const USHORT c = RtlCaptureStackBackTrace(2, 10, bt, nullptr); // skip the log function and the hooked function: bt[0] = the hooked function's caller
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+}
+static void Dm153Row(FILE* h, const CDecision& d) { // every choice: task,p0..p3,b0,b1
+    for (int i = 0; i < CDecision::MAX_NUM_CHOICES; i++)
+        std::fprintf(h, "%s%d,%d,%d,%d,%d,%d,%d", i ? ";" : "", (int)d.m_Tasks[i], (int)d.m_Probs[i][0], (int)d.m_Probs[i][1], (int)d.m_Probs[i][2], (int)d.m_Probs[i][3], (int)d.m_Bools[i][0], (int)d.m_Bools[i][1]);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogDm(const char* kind, const CDecisionMaker* dm, int idx, int dmt, int eventType, int eventIdx, int src, bool inVeh, int avoid1, int avoid2, int avoid3, int seek, const CPed* ped, const CPedGroup* grp, int task, uint64_t randBefore) {
+    if (!Dm153Win()) return;
+    FILE* h = Dm153File();
+    std::fprintf(h, "dm rec=%d fc=%u level=%s table=%s idx=%d ptr=%p dmt=%d evType=%d evIdx=%d srcType=%d inVeh=%d avoid=%d,%d,%d seek=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), grp ? "group" : "ped", kind, idx, (const void*)dm, dmt, eventType, eventIdx, src, (int)inVeh, avoid1, avoid2, avoid3, seek);
+    if (ped) { auto* intel = const_cast<CPed*>(ped)->GetIntelligence(); std::fprintf(h, " ped=%d model=%d pedDmt=%d pedDmtInGroup=%d", (int)CPools::GetPedRef(const_cast<CPed*>(ped)), (int)ped->m_nModelIndex, (int)intel->m_nDecisionMakerType, (int)intel->m_nDecisionMakerTypeInGroup); }
+    if (grp) std::fprintf(h, " group=%d mission=%d", CPedGroups::GetGroupId(const_cast<CPedGroup*>(grp)), (int)grp->m_bIsMissionGroup);
+    std::fprintf(h, " task=%d rand=%llu-%llu row=", task, (unsigned long long)randBefore, (unsigned long long)notsa::rr::RandCountNow());
+    if (dm && eventIdx >= 0 && eventIdx < (int)dm->m_aDecisions.size()) Dm153Row(h, dm->m_aDecisions[eventIdx]); else std::fprintf(h, "-");
+    std::fprintf(h, " callers=");
+    Dm153Callers(h);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted) {
+    if (!Dm153Win()) return;
+    FILE* h = Dm153File();
+    int g = -1; for (int i = 0; i < 8; i++) if ((const void*)&CPedGroups::ms_groups[i].GetIntelligence() == intel) { g = i; break; }
+    std::fprintf(h, "dm.addevent rec=%d fc=%u group=%d evType=%d innerEvType=%d accepted=%d why=%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), g, outerType, innerType, (int)accepted, why);
+    if (src) { std::fprintf(h, " src=%s model=%d", src->GetIsTypePed() ? "ped" : "other", (int)src->m_nModelIndex); if (src->GetIsTypePed()) std::fprintf(h, " ped=%d", (int)CPools::GetPedRef(const_cast<CPed*>(static_cast<const CPed*>(src)))); } else std::fprintf(h, " src=none");
+    std::fprintf(h, " callers=");
+    Dm153Callers(h);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+static void BootLog153Load() { // once, first recorded frame: the loaded rows of the default decision makers for event type 15 (via m_EventIndices) and raw index 15
+    static bool done = false;
+    if (done || !std::getenv("NOTSA_BOOTLOG_DM") || !g_recording || !Dm153File()) return;
+    done = true;
+    FILE* h = Dm153File();
+    auto* t = CDecisionMakerTypes::GetInstance();
+    struct E { const char* name; const CDecisionMaker* dm; };
+    std::vector<E> list = { {"DefaultRandomPed", &t->m_DefaultRandomPedDecisionMaker}, {"DefaultMissionPed", &t->m_DefaultMissionPedDecisionMaker}, {"DefaultPlayerPed", &t->m_DefaultPlayerPedDecisionMaker}, {"DefaultRandomPedGroup", &t->m_DefaultRandomPedGroupDecisionMaker}, {"DefaultMissionPedGroup", &t->m_DefaultMissionPedGroupDecisionMaker} };
+    static char names[20][24]; for (int i = 0; i < 20; i++) { std::snprintf(names[i], sizeof names[i], "DecisionMakers[%d]", i); list.push_back({names[i], &t->m_DecisionMakers[i]}); }
+    const int evIdx = t->m_EventIndices[15];
+    for (const auto& e : list) {
+        std::fprintf(h, "dm.load rec=%d fc=%u table=%s ptr=%p evType15->evIdx=%d row=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), e.name, (const void*)e.dm, evIdx);
+        if (evIdx >= 0 && evIdx < (int)e.dm->m_aDecisions.size()) Dm153Row(h, e.dm->m_aDecisions[evIdx]); else std::fprintf(h, "-");
+        std::fprintf(h, " rawIdx15row=");
+        Dm153Row(h, e.dm->m_aDecisions[15]);
+        std::fprintf(h, "\n");
+    }
+    std::fprintf(h, "dm.load.idx evIdx for evType 0..%d:", (int)t->m_EventIndices.size() - 1); for (int i = 0; i < (int)t->m_EventIndices.size(); i++) std::fprintf(h, " %d", t->m_EventIndices[i]); std::fprintf(h, "\n");
+    std::fflush(h);
+}
 static void BootLog152Frame() {
+    BootLog153Load();
     if (!Grp152Win()) return;
     FILE* h = Grp152File();
     struct S { bool valid = false; int act = 0, mis = 0, dmt = 0, mem = 0, leader = 0, lmodel = 0; };

@@ -21,7 +21,7 @@
 #include <string>
 
 class CBike; class CObject; // BOOTLOG13
-class CReference; class CEntity; class CColPoint; class CVector; class CPed;
+class CReference; class CEntity; class CColPoint; class CVector; class CPed; class CPedGroup; class CDecisionMaker;
 class CWanted; // BOOTLOG95
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
@@ -785,6 +785,9 @@ void BootLog150Row(const char* tag, const CObject* o, int model);
 void BootLogModrw(const char* ev, const CEntity* e, int model, const void* mi = nullptr);
 //! BOOTLOG152 GRP (log only, off by default, pure reads): NOTSA_BOOTLOG_GRP=<file>, NOTSA_BOOTLOG_GRP_REC=lo-hi[,..]. Per frame `grp rec= fc= g= act= mission= dmt= members= leader= lmodel=` for each CPedGroups::ms_groups[0..7] when a field changed; `grp.ev rec= fc= g= field= old= new= callers=` at each write site of m_bIsMissionGroup (obj = CPedGroup*) / m_DecisionMakerType (obj = CPedGroupIntelligence*, objIsIntel).
 void BootLogGrpEv(const char* field, const void* obj, bool objIsIntel, int oldv, int newv);
+//! BOOTLOG153 DM (log only, off by default, pure reads): NOTSA_BOOTLOG_DM=<file>, NOTSA_BOOTLOG_DM_REC=lo-hi[,..] (default 11190-11210). `dm` rows for every CDecisionMakerTypes::MakeDecision (ped / group) with the table used, its row for the event, the choice and the rand() count before-after; `dm.addevent` rows for CPedGroupIntelligence::AddEvent; `dm.load` rows once with the loaded default decision makers' rows.
+void BootLogDm(const char* kind, const CDecisionMaker* dm, int idx, int dmt, int eventType, int eventIdx, int src, bool inVeh, int avoid1, int avoid2, int avoid3, int seek, const CPed* ped, const CPedGroup* grp, int task, uint64_t randBefore);
+void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)
 void BootLog121EntStr(const CEntity* e, const char* name, char* buf, size_t sz); //!< "name=tTYPE:slotN:mMODEL name.pos=hex/dec" (for the extra arg of a row)

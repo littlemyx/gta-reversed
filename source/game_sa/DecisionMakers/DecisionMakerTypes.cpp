@@ -3,6 +3,9 @@
 #include "DecisionMakerTypes.h"
 #include "PedStats.h"
 #include "PedGroups.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CDecisionMakerTypes::InjectHooks() {
     RH_ScopedClass(CDecisionMakerTypes);
@@ -60,6 +63,9 @@ void CDecisionMakerTypes::MakeDecision(CPed* ped, eEventType eventType, int32 ev
         ? intel->m_nDecisionMakerTypeInGroup
         : intel->m_nDecisionMakerType;
     const auto eventIdx = m_EventIndices[eventType];
+#ifdef NOTSA_STATEHASH
+    const uint64_t dm153Rb = notsa::rr::RandCountNow(); // BOOTLOG153 (log only)
+#endif
 
     taskType       = 200;
     facialTaskType = -1;
@@ -75,6 +81,15 @@ void CDecisionMakerTypes::MakeDecision(CPed* ped, eEventType eventType, int32 ev
     } else { // 0x606F3F
         m_DecisionMakers[dmType].m_aDecisions[eventIdx].MakeDecision(eventSourceType, bIsPedInVehicle, taskTypeToAvoid1, taskTypeToAvoid2, taskTypeToAvoid3, taskTypeToSeek, taskType, facialTaskType);
     }
+#ifdef NOTSA_STATEHASH
+    { // BOOTLOG153 (log only, pure reads)
+        const CDecisionMaker* dm = nullptr; const char* kind = "?"; int idx = -1;
+        if (dmType == -2) { dm = &m_DefaultPlayerPedDecisionMaker; kind = "DefaultPlayerPed"; }
+        else if (dmType == -1) { if (ped->IsCreatedBy(PED_MISSION)) { dm = &m_DefaultMissionPedDecisionMaker; kind = "DefaultMissionPed"; } else { dm = &m_DefaultRandomPedDecisionMaker; kind = "DefaultRandomPed"; } }
+        else { dm = &m_DecisionMakers[dmType]; kind = "DecisionMakers"; idx = (int)dmType; }
+        notsa::rr::BootLogDm(kind, dm, idx, (int)dmType, (int)eventType, (int)eventIdx, eventSourceType, bIsPedInVehicle, (int)taskTypeToAvoid1, (int)taskTypeToAvoid2, (int)taskTypeToAvoid3, (int)taskTypeToSeek, ped, nullptr, (int)taskType, dm153Rb);
+    }
+#endif
 }
 
 // 0x6043A0
@@ -105,6 +120,9 @@ void CDecisionMakerTypes::RemoveDecisionMaker(eDecisionTypes dm) {
 eTaskType CDecisionMakerTypes::MakeDecision(CPedGroup* pedGroup, eEventType eventType, int32 eventSourceType, bool bIsPedInVehicle, eTaskType taskId1, eTaskType taskId2, eTaskType taskId3, eTaskType taskId4) {
     const auto eventIdx = m_EventIndices[eventType];
     const auto dmType   = (int32)pedGroup->GetIntelligence().GetGroupDecisionMakerType();
+#ifdef NOTSA_STATEHASH
+    const uint64_t dm153Rb = notsa::rr::RandCountNow(); // BOOTLOG153 (log only)
+#endif
 
     int16 taskType       = 200;
     int16 facialTaskType; // Always written by `CDecision::MakeDecision`, and not used by the original
@@ -118,6 +136,12 @@ eTaskType CDecisionMakerTypes::MakeDecision(CPedGroup* pedGroup, eEventType even
         dm = &m_DecisionMakers[dmType];
     }
     dm->m_aDecisions[eventIdx].MakeDecision(eventSourceType, bIsPedInVehicle, taskId1, taskId2, taskId3, taskId4, taskType, facialTaskType);
+#ifdef NOTSA_STATEHASH
+    { // BOOTLOG153 (log only, pure reads)
+        const char* kind = dmType == -1 ? (pedGroup->m_bIsMissionGroup ? "DefaultMissionPedGroup" : "DefaultRandomPedGroup") : "DecisionMakers";
+        notsa::rr::BootLogDm(kind, dm, dmType == -1 ? -1 : dmType, dmType, (int)eventType, (int)eventIdx, eventSourceType, bIsPedInVehicle, (int)taskId1, (int)taskId2, (int)taskId3, (int)taskId4, nullptr, pedGroup, (int)taskType, dm153Rb);
+    }
+#endif
     return (eTaskType)taskType;
 }
 

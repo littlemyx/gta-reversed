@@ -298,8 +298,9 @@ void CMonsterTruck::SetupSuspensionLines() {
         m_aSuspensionLineLength[i]   = wheelPos.z + handling.m_fSuspensionLowerLimit;
     }
 
-    m_fFrontHeightAboveRoad = (m_fSuspensionRadius - m_aSuspensionSpringLength[0])
-                            + (1.0f - 1.0f / (handling.m_fSuspensionForceLevel * 4.0f)) * (m_aSuspensionSpringLength[0] - m_aSuspensionLineLength[0]);
+    // 0x6C8132: the whole expression stays on the x87 stack (fdivr / fsubr / fmulp / faddp), only the result is stored as a float (0x6C8171 fst)
+    m_fFrontHeightAboveRoad = (float)(((x87d)m_fSuspensionRadius - (x87d)m_aSuspensionSpringLength[0])
+                            + ((x87d)1.0 - (x87d)1.0 / ((x87d)handling.m_fSuspensionForceLevel * (x87d)4.0)) * ((x87d)m_aSuspensionSpringLength[0] - (x87d)m_aSuspensionLineLength[0]));
     m_fRearHeightAboveRoad  = m_fFrontHeightAboveRoad;
 
     for (auto i = 0; i < 4; i++) {
@@ -312,12 +313,16 @@ void CMonsterTruck::SetupSuspensionLines() {
         cm->m_boundBox.m_vecMin.z = minZ;
     }
 
-    auto radius = cm->m_boundBox.m_vecMin.Magnitude();
-    if (const auto maxMag = cm->m_boundBox.m_vecMax.Magnitude(); !(radius > maxMag)) {
+    // 0x6C81CA: both magnitudes are x87 sqrt results that are not rounded to float (fsqrt, no fstp dword); only the final store is a float
+    const auto MagExt = [](const CVector& v) -> x87d {
+        return std::sqrt(((x87d)v.x * v.x + (x87d)v.y * v.y) + (x87d)v.z * v.z);
+    };
+    x87d radius = MagExt(cm->m_boundBox.m_vecMin);
+    if (const auto maxMag = MagExt(cm->m_boundBox.m_vecMax); !(radius > maxMag)) { // 0x6C820D fcompp / test ah,0x41 / je: keeps min only for ordered min > max (NaN takes max)
         radius = maxMag;
     }
-    if (radius > cm->m_boundSphere.m_fRadius) {
-        cm->m_boundSphere.m_fRadius = radius;
+    if (radius > (x87d)cm->m_boundSphere.m_fRadius) { // 0x6C8239 fcom / test ah,0x41 / jne: stores only for ordered radius > sphere (NaN: no store)
+        cm->m_boundSphere.m_fRadius = (float)radius;
     }
 }
 

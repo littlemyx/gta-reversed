@@ -180,6 +180,13 @@ CTask* CTaskComplexMedicTreatInjuredPed::CreateNextSubTask(CPed* ped) {
     return nullptr;
 }
 
+// 0x40FE00/0x40FE60 CVector::Difference (floats stored) + 0x406DA0 (x*x + y*y) + z*z: the sum is returned in st0 UNROUNDED and compared with fcomp(p)
+// against 100.0 / 25.0 (0x65ACBC, 0x65AD3E, 0x65AEB1); the float SquaredMagnitude() rounds after every operation
+static x87d ExeDistSq(const CVector& a, const CVector& b) {
+    const float dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z;
+    return ((x87d)dx * (x87d)dx + (x87d)dy * (x87d)dy) + (x87d)dz * (x87d)dz;
+}
+
 // 0x65ABF0
 CTask* CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed* ped) {
     eTaskType subTaskId = m_pSubTask->GetTaskType();
@@ -201,7 +208,7 @@ CTask* CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed* ped) {
                 auto* taskTreat = reinterpret_cast<CTaskComplexMedicTreatInjuredPed*>(partnerTask);
                 if (taskTreat->m_pAccident && taskTreat->m_pAccident->m_pPed) {
                     m_vecAccidentPosition = taskTreat->m_vecAccidentPosition;
-                    if (DistanceBetweenPointsSquared(m_vecAccidentPosition, m_pVehicle->GetPosition()) < 100.0f) {
+                    if (ExeDistSq(m_vecAccidentPosition, m_pVehicle->GetPosition()) < (x87d)100.0) {
                         ped->Say(CTX_GLOBAL_VAN, 0, 1.0F);
                         return CreateSubTask(TASK_COMPLEX_LEAVE_CAR);
                     }
@@ -217,7 +224,7 @@ CTask* CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed* ped) {
                 return CreateSubTask(TASK_COMPLEX_CAR_DRIVE_WANDER);
             }
 
-            if (DistanceBetweenPointsSquared(m_vecAccidentPosition, m_pVehicle->GetPosition()) < 100.0f) {
+            if (ExeDistSq(m_vecAccidentPosition, m_pVehicle->GetPosition()) < (x87d)100.0) {
                 ped->Say(CTX_GLOBAL_VAN, 0, 1.0F);
                 return CreateSubTask(TASK_COMPLEX_LEAVE_CAR);
             }
@@ -240,7 +247,7 @@ CTask* CTaskComplexMedicTreatInjuredPed::ControlSubTask(CPed* ped) {
             return CreateDealWithNextAccidentTask(ped, nullptr);
 
         auto subTask = reinterpret_cast<CTaskComplexGoToPointAndStandStill*>(m_pSubTask);
-        if (subTask->m_moveState != PEDMOVE_WALK && DistanceBetweenPointsSquared(ped->GetPosition(), m_vecAccidentPosition) < 25.0F) {
+        if (subTask->m_moveState != PEDMOVE_WALK && ExeDistSq(ped->GetPosition(), m_vecAccidentPosition) < (x87d)25.0) {
             for (auto& entity : ped->GetIntelligence()->m_vehicleScanner.GetEntities<CEntity>()) {
                 if (CPedGeometryAnalyser::IsEntityBlockingTarget(&entity, m_vecAccidentPosition, 0.125F)) {
                     return CreateDealWithNextAccidentTask(ped, nullptr);

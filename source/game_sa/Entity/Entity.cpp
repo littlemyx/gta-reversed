@@ -25,6 +25,25 @@
 #include "Shadows.h"
 #include "CustomBuildingRenderer.h"
 
+// Sector indices of CEntity::Add(CRect) 0x5347D0 / CEntity::Remove 0x534AE0, as the exe computes them (CWorld::GetSectorX / GetLodSectorX round the product and the sum to float):
+// - sectors: 0x534C79.. `fmul [0x858B38] (0.02f); fadd [0x858B34] (60.0f); fstp qword; call 0x8219F0 (floor); call 0x821B40 (_ftol)`: the sum stays unrounded until the double store
+// - lod sectors: 0x534B8D.. `fmul [0x858B4C] (0.005f); fadd [0x858B48] (15.0f); call 0x821B40 (_ftol)`: unrounded sum and TRUNCATION (no floor: a value in (-1, 0) gives 0)
+static int32 EntitySectorIdx(float v) {
+    const x87d t = (x87d)v * (x87d)0.02f + (x87d)60.0f;
+#ifdef NOTSA_PORTABLE
+    return std::clamp(NOTSA_FTOL(int32, std::floor(t)), -1, (int32)MAX_SECTORS_X);
+#else
+    return NOTSA_FTOL(int32, std::floor(t));
+#endif
+}
+static int32 EntityLodSectorIdx(float v) {
+    const x87d t = (x87d)v * (x87d)0.005f + (x87d)15.0f;
+#ifdef NOTSA_PORTABLE
+    return std::clamp(NOTSA_FTOL(int32, t), -1, (int32)MAX_LOD_PTR_LISTS_X);
+#else
+    return NOTSA_FTOL(int32, t);
+#endif
+}
 void CEntity::InjectHooks() {
     RH_ScopedVirtualClass(CEntity, 0x863928, 22);
     RH_ScopedCategory("Entity");
@@ -165,13 +184,13 @@ void CEntity::Add(const CRect& rect) {
     }
 
     if (m_bIsBIGBuilding) {
-        CWorld::IterateLodSectorsOverlappedByRect({ usedRect }, [&](int32 x, int32 y) {
+        CWorld::IterateSectors(EntityLodSectorIdx(usedRect.left), EntityLodSectorIdx(usedRect.bottom), EntityLodSectorIdx(usedRect.right), EntityLodSectorIdx(usedRect.top), [&](int32 x, int32 y) {
             auto& pLodListEntry = CWorld::GetLodPtrList(x, y);
             pLodListEntry.AddItem(this);
             return true;
         });
     } else {
-        CWorld::IterateSectorsOverlappedByRect({ usedRect }, [&](int32 x, int32 y) {
+        CWorld::IterateSectors(EntitySectorIdx(usedRect.left), EntitySectorIdx(usedRect.bottom), EntitySectorIdx(usedRect.right), EntitySectorIdx(usedRect.top), [&](int32 x, int32 y) {
             auto& s = CWorld::GetSector(x, y);
             auto& rs = CWorld::GetRepeatSector(x, y);
             const auto  ProcessAddItem = [this]<typename PtrListType>(PtrListType& list) {
@@ -207,13 +226,13 @@ void CEntity::Remove() {
     }
 
     if (m_bIsBIGBuilding) {
-        CWorld::IterateLodSectorsOverlappedByRect({ usedRect }, [&](int32 x, int32 y) {
+        CWorld::IterateSectors(EntityLodSectorIdx(usedRect.left), EntityLodSectorIdx(usedRect.bottom), EntityLodSectorIdx(usedRect.right), EntityLodSectorIdx(usedRect.top), [&](int32 x, int32 y) {
             auto& list = CWorld::GetLodPtrList(x, y);
             list.DeleteItem(this);
             return true;
         });
     } else {
-        CWorld::IterateSectorsOverlappedByRect({ usedRect }, [&](int32 x, int32 y) {
+        CWorld::IterateSectors(EntitySectorIdx(usedRect.left), EntitySectorIdx(usedRect.bottom), EntitySectorIdx(usedRect.right), EntitySectorIdx(usedRect.top), [&](int32 x, int32 y) {
             auto& s = CWorld::GetSector(x, y);
             auto& rs = CWorld::GetRepeatSector(x, y);
             const auto  ProcessDeleteItem = [this]<typename PtrListType>(PtrListType& list) {

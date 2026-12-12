@@ -31,6 +31,51 @@ float CCurves::DistForLineToCrossOtherLine(float lineBaseX, float lineBaseY, flo
 // 0x8594EC: the exe's `1/3` here is 0x3EAAAAAA (truncated, NOT the rounded 0x3EAAAAAB)
 constexpr float CURVE_THIRD = std::bit_cast<float>(0x3EAAAAAAu);
 
+// 0x412A30 as the x87 value the exe leaves in st0 (CCollision::DistToMathematicalLine2D rounds it to float only for a C++ caller)
+static x87d DistToMathematicalLine2DExt(float lineStartX, float lineStartY, float lineEndX, float lineEndY, float pointX, float pointY) {
+    const x87d px     = (x87d)pointX - lineStartX, py = (x87d)pointY - lineStartY;
+    const x87d dot    = px * lineEndX + py * lineEndY;
+    const x87d distSq = py * py + px * px - dot * dot;
+    return distSq <= 0.0 ? 0.0 : (x87d)std::sqrt(distSq); // 0x412A64 fcom / test ah,0x41 / jp: only an ordered <= 0 gives 0, NaN goes into fsqrt
+}
+
+// 0x43C660 as the x87 value the exe returns: every `ret` leaves an unrounded st0 (fld const / fmul / fdivp, no fstp)
+static x87d CalcSpeedVariationInBendExt(
+    const CVector& startCoors,
+    const CVector& endCoors,
+    float          startDirX,
+    float          startDirY,
+    float          endDirX,
+    float          endDirY
+) {
+    // 0x43C660..0x43C672: dot = sx*ex + sy*ey stays extended for the first compare; `fst [esp+0xc]` keeps a float copy for the later tests
+    const x87d dotExt = (x87d)startDirX * endDirX + (x87d)startDirY * endDirY;
+
+    // 0x43C676 fcomp 0 / test ah,0x41 / jp 0x43C68A: returns 1/3 only for an ordered dot <= 0 (NaN continues)
+    if (dotExt <= 0.0) {
+        return CURVE_THIRD;
+    }
+
+    const float dotProduct = (float)dotExt;
+
+    // 0x43C68E fld [esp+0xc] / fcomp 0.7f / test ah,0x41 / jne 0x43C6EA: the interpolation is taken for dot <= 0.7 and for NaN
+    if (dotProduct > 0.7f) {
+        // 0x43C6BD: DistToMathematicalLine2D(end.x, end.y, endDir.x, endDir.y, start.x, start.y), left unrounded on the x87 stack
+        const x87d distToLine = DistToMathematicalLine2DExt(endCoors.x, endCoors.y, endDirX, endDirY, startCoors.x, startCoors.y);
+
+        // 0x43C6C2..0x43C6DD: |start - end|_2D = sqrt(dx*dx + dy*dy), extended
+        const x87d dx = (x87d)startCoors.x - endCoors.x;
+        const x87d dy = (x87d)startCoors.y - endCoors.y;
+        const x87d straightDist = (x87d)std::sqrt(dx * dx + dy * dy);
+
+        // 0x43C6E1 fdivp / 0x43C6E3 fmul [0x8594EC]
+        return (distToLine / straightDist) * (x87d)CURVE_THIRD;
+    }
+
+    // 0x43C6EA: (1.0 - dot * (1/0.7f)) * 1/3, all on the x87 stack
+    return ((x87d)1.0 - (x87d)dotProduct * (x87d)ExeRecip(0.7f)) * (x87d)CURVE_THIRD;
+}
+
 // 0x43C660
 float CCurves::CalcSpeedVariationInBend(
     const CVector& startCoors,
@@ -40,31 +85,47 @@ float CCurves::CalcSpeedVariationInBend(
     float          endDirX,
     float          endDirY
 ) {
-    float returnVal = 0.0f;
-    float dotProduct = startDirX * endDirX + startDirY * endDirY;
+    return (float)CalcSpeedVariationInBendExt(startCoors, endCoors, startDirX, startDirY, endDirX, endDirY);
+}
 
-    if (dotProduct <= 0.0f) {
-        // If the dot product is <= 0, return a constant value (1/3)
-        returnVal = CURVE_THIRD;
-        return returnVal;
+// 0x43C710 as the x87 value the exe returns: both `ret`s leave an unrounded st0 (fadd chain, no fstp), CAutoPilot::ModifySpeed multiplies it on (0x41BC28 fmulp)
+x87d CCurves::CalcSpeedScaleFactorExt(
+    const CVector& startCoors,
+    const CVector& endCoors,
+    float          startDirX,
+    float          startDirY,
+    float          endDirX,
+    float          endDirY
+) {
+    // 0x43C730: the speed variation stays on the x87 stack unrounded (only used by the parallel/behind fallback; the success path pops it, 0x43C7EC)
+    const x87d speedVariation = CalcSpeedVariationInBendExt(startCoors, endCoors, startDirX, startDirY, endDirX, endDirY);
+
+    // 0x43C74C..0x43C7C4: both results are spilled to float (fstp dword [esp+0x20] / [esp+0x1c]); a parallel pair (ordered dir == 0) gives -1
+    const float distToPoint1 = DistForLineToCrossOtherLine(
+        startCoors.x, startCoors.y, startDirX, startDirY, endCoors.x, endCoors.y, endDirX, endDirY
+    );
+
+    const float distToPoint2 = DistForLineToCrossOtherLine(
+        endCoors.x, endCoors.y, -endDirX, -endDirY, startCoors.x, startCoors.y, startDirX, startDirY
+    );
+
+    // 0x43C7CE / 0x43C7DF: fcomp 0 / test ah,0x41 / jne 0x43C83F: the fallback is taken for d <= 0 and for NaN
+    if (distToPoint1 > 0.0f && distToPoint2 > 0.0f) {
+        // 0x43C7EE..0x43C80D: m = (d1 < d2) ? d1 : d2 (fcomp / test ah,5 / jp), then m = (5 < m) ? 5 : m (0x43C80D fcomp st(1) / test ah,5 / jp)
+        float m = (distToPoint1 < distToPoint2) ? distToPoint1 : distToPoint2;
+        m       = (5.0f < m) ? 5.0f : m;
+
+        // 0x43C826 / 0x43C830: both legs are spilled to float; 0x43C834..0x43C83A: ((2*m) + s2) + s1 stays extended
+        const float s1 = (float)((x87d)distToPoint1 - m);
+        const float s2 = (float)((x87d)distToPoint2 - m);
+        return (((x87d)m + (x87d)m) + (x87d)s2) + (x87d)s1;
     }
 
-    if (dotProduct > 0.7f) {
-        // Calculate the distance from the start point to the mathematical line defined by the end point and direction
-        float distToLine = CCollision::DistToMathematicalLine2D(endCoors.x, endCoors.y, endDirX, endDirY, startCoors.x, startCoors.y);
-
-        // Calculate the straight-line distance between the start and end points
-        float straightDist = (startCoors - endCoors).Magnitude2D();
-
-        // Normalize the distance to the line by the straight-line distance
-        returnVal = (distToLine / straightDist) * CURVE_THIRD;
-        return returnVal;
-    }
-
-    // If the dot product is <= 0.7, interpolate the return value
-    returnVal = (1.0f - (dotProduct * ExeRecip(0.7f))) * CURVE_THIRD;
-
-    return returnVal;
+    // 0x43C83F..0x43C87B: |start - end|_2D / (1 - speedVariation), all extended, then (+0.0f) + 0.0f
+    const x87d dx  = (x87d)startCoors.x - endCoors.x;
+    const x87d dy  = (x87d)startCoors.y - endCoors.y;
+    const x87d mag = (x87d)std::sqrt(dx * dx + dy * dy);
+    return ((mag / ((x87d)1.0 - speedVariation)) + (x87d)0.0f) + (x87d)0.0f;
 }
 
 // 0x43C710
@@ -76,42 +137,8 @@ float CCurves::CalcSpeedScaleFactor(
     float          endDirX,
     float          endDirY
 ) {
-    float speedVariation = CalcSpeedVariationInBend(startCoors, endCoors, startDirX, startDirY, endDirX, endDirY);
-
-    float distToPoint1 = DistForLineToCrossOtherLine(
-        startCoors.x, startCoors.y, startDirX, startDirY, endCoors.x, endCoors.y, endDirX, endDirY
-    );
-
-    float distToPoint2 = DistForLineToCrossOtherLine(
-        endCoors.x, endCoors.y, -endDirX, -endDirY, startCoors.x, startCoors.y, startDirX, startDirY
-    );
-
-    float straightDist2, straightDist1, bendDist, bendDist_Time, bendDistOneSegment, totalDist_Time;
-
-    if (distToPoint1 > 0.0f && distToPoint2 > 0.0f) {
-        bendDistOneSegment = std::min(distToPoint1, distToPoint2);
-        bendDistOneSegment = std::min(5.0f, bendDistOneSegment);
-
-        straightDist1 = distToPoint1 - bendDistOneSegment;
-        straightDist2 = distToPoint2 - bendDistOneSegment;
-
-        bendDist = 2.0f * bendDistOneSegment;
-
-        totalDist_Time = bendDist;
-    } else {
-        bendDist = (startCoors - endCoors).Magnitude2D();
-        bendDist_Time = 1.0f - speedVariation;
-
-        straightDist1 = 0.0f;
-        straightDist2 = 0.0f;
-
-        totalDist_Time = bendDist / bendDist_Time;
-    }
-
-    // 0x43C834..0x43C83A: (2 * bendDistOneSegment + (distToPoint2 - bendDistOneSegment)) + (distToPoint1 - bendDistOneSegment): the second leg is added first
-    return totalDist_Time + straightDist2 + straightDist1;
+    return (float)CalcSpeedScaleFactorExt(startCoors, endCoors, startDirX, startDirY, endDirX, endDirY);
 }
-
 // 0x43C880
 float CCurves::CalcCorrectedDist(float current, float total, float speedVariation, float* outT) {
     // Epsilon to avoid division by zero

@@ -222,7 +222,7 @@ bool CTaskSimpleFightingControl::ProcessPed(CPed* ped) {
             // x87: `2.0 * rate * 0.025` is kept in extended precision for the comparison
             if (   m_target->GetType() == ENTITY_TYPE_PED
                 && m_someTime == 0
-                && (double)CGeneral::GetRandomNumberInRange(0.f, 100.f) < (x87d)2.0 * (x87d)shootingRate * (x87d)0.025f
+                && CGeneral::GetRandomNumberInRange<x87d>(0.0, 100.0) < (x87d)2.0 * (x87d)shootingRate * (x87d)0.025f // 0x62A234: 0x41BD90 returns its x87 result in st0 unrounded (no fstp), compared as is
             ) {
                 m_someTime = (uint32)CGeneral::GetRandomNumberInRange(500, 2000); // 0x8D2E58, 0x8D2E5C
                 moveCmd    = 2;

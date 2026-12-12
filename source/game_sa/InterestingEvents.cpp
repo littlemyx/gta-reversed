@@ -95,7 +95,12 @@ static void UpdateScanCenter(CInterestingEvents& ie, const CVector& camPos) {
     if (ie.vec148.NormaliseAndMag() == 0.f) {
         ie.vec148 = player->GetMatrix().GetForward();
     }
-    ie.m_vecCenter = ie.vec148 * ie.m_fRadius + playerPos;
+    // 0x602679..0x6026D9 (and 0x605B3A..): x and y are fmul / fstp float / fadd / fstp; z (`fmul [edi+8]`) stays on the x87 stack through the `fadd [ebp+8]` before its fstp
+    ie.m_vecCenter = {
+        ie.vec148.x * ie.m_fRadius + playerPos.x,
+        ie.vec148.y * ie.m_fRadius + playerPos.y,
+        (float)((x87d)ie.vec148.z * (x87d)ie.m_fRadius + (x87d)playerPos.z)
+    };
 }
 
 // 0x602590
@@ -115,18 +120,20 @@ void CInterestingEvents::Add(CInterestingEvents::EType type, CEntity* entity) {
     // Is the entity inside of the scan area? (2D)
     const CVector entityPos = entity->GetPosition();
     {
-        const float dx = m_vecCenter.x - entityPos.x;
-        const float dy = m_vecCenter.y - entityPos.y;
-        if (dy * dy + dx * dx > m_fRadius * m_fRadius) {
+        // 0x6026DC..0x60271B: r*r, dx, dy and dy*dy + dx*dx are all kept on the x87 stack; fcomp st(3) / test ah,0x41 / je returns only for an ordered sum > r*r
+        const x87d dx = (x87d)m_vecCenter.x - (x87d)entityPos.x;
+        const x87d dy = (x87d)m_vecCenter.y - (x87d)entityPos.y;
+        if (dy * dy + dx * dx > (x87d)m_fRadius * (x87d)m_fRadius) {
             return;
         }
     }
 
     // Is the entity in front of the camera?
     if (m_b2) {
-        const float entityDot = (vec148.z * entityPos.z + vec148.y * entityPos.y) + vec148.x * entityPos.x;
-        const float camDot    = (camPos.y * vec148.y + camPos.z * vec148.z) + camPos.x * vec148.x;
-        if (entityDot + -camDot < 0.f) {
+        // 0x60272A..0x602785: both dot products and their sum stay on the x87 stack (fchs of the camera one, fadd st(1)); test ah,5 / jnp returns for an ordered sum < 0
+        const x87d entityDot = ((x87d)vec148.z * (x87d)entityPos.z + (x87d)vec148.y * (x87d)entityPos.y) + (x87d)vec148.x * (x87d)entityPos.x;
+        const x87d camDot    = ((x87d)camPos.y * (x87d)vec148.y + (x87d)camPos.z * (x87d)vec148.z) + (x87d)camPos.x * (x87d)vec148.x;
+        if (entityDot + -camDot < (x87d)0.0) {
             return;
         }
     }

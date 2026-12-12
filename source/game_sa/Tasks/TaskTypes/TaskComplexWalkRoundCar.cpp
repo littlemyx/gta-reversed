@@ -239,7 +239,9 @@ CTask* CTaskComplexWalkRoundCar::CreateFirstSubTask(CPed* ped) {
     const auto& pedPos = ped->GetPosition();
     CVector     dirToRoute = m_Route->m_Entries[0] - pedPos;
     const float distToRoute = dirToRoute.NormaliseAndMag();
-    const float dot = dirToRoute.z * ped->GetForward().z + dirToRoute.y * ped->GetForward().y + dirToRoute.x * ped->GetForward().x;
+    // 0x658347..0x658365: the products and both sums stay on the x87 stack, one fstp
+    const auto& pedFwd = ped->GetForward();
+    const float dot = (float)(((x87d)dirToRoute.z * (x87d)pedFwd.z + (x87d)dirToRoute.y * (x87d)pedFwd.y) + (x87d)dirToRoute.x * (x87d)pedFwd.x);
 
     const float distThreshold = m_MoveState == PEDMOVE_WALK
         ? 2.f

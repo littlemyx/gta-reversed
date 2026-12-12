@@ -2810,8 +2810,9 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
         auto& compression = m_fWheelsSuspensionCompression[i];
         auto& rotation = m_wheelRotation[i];
 
-        const auto GetRemainingSuspensionCompression = [&] {
-            return (lineLen - springLen) / lineLen;
+        // 0x6A48B3..0x6A48BC / 0x6A4986..0x6A498F / 0x6A4AA1..0x6A4AAA: fld / fsub / fdiv stay on the x87 stack (no float spill)
+        const auto GetRemainingSuspensionCompression = [&]() -> x87d {
+            return ((x87d)lineLen - (x87d)springLen) / (x87d)lineLen;
         };
 
         switch (m_damageManager.GetWheelStatus((eCarWheel)i)) {
@@ -2821,9 +2822,10 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
         case eCarWheelStatus::WHEEL_STATUS_BURST: {
             // The more opposite the speedsq is to the forward vector the bigger chance
             // The highest chance is when the speedsq is opposite to forward (ie.: It's backwards)
-            const auto val = CGeneral::GetRandomNumberInRange(0, (int32)(uint16)NOTSA_FTOL(int32, speedToFwdRatio * 40.0f) + 98); // exe 0x6A4897: movzx eax, ax after the ftol
+            const auto val = CGeneral::GetRandomNumberInRange(0, (int32)(uint16)NOTSA_FTOL(int32, (x87d)speedToFwdRatio * (x87d)40.0f) + 98); // exe 0x6A4897: movzx eax, ax after the ftol
             if (val < 100) {
-                compression += GetRemainingSuspensionCompression() / 4.f;
+                // 0x6A48B3..0x6A48C5: remaining * 0.25 + compression unrounded, one fst; 1.0 is stored when the (unrounded) sum is > 1.0 - the rounded value would be 1.0 then as well
+                compression = (float)(GetRemainingSuspensionCompression() * (x87d)0.25 + (x87d)compression);
                 compression = std::min(compression, 1.0f); // exe 0x6A48C8: stores 1.0 only when the sum is > 1.0 (NaN is kept)
             }
             break;
@@ -2834,22 +2836,26 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
                 || ModelIndices::IsRhino(m_nModelIndex)
             ) {
                 if (compression < 1.0f && wheelCP.m_nSurfaceTypeB == SURFACE_RAILTRACK) {
-                    auto wheelSizeFactor = 1.5f / (mi.GetSizeOfWheel((eCarWheel)i) / 2.0f);
+                    // 0x6A49F2..0x6A4A26: 1.5 / (size * 0.5), * (ratio / 0.3) and 1.0 / factor stay on the x87 stack; only the reciprocal is stored as a float (fstp [esp+0x24])
+                    x87d wheelSizeFactor = (x87d)1.5f / ((x87d)mi.GetSizeOfWheel((eCarWheel)i) * (x87d)0.5f);
                     if (speedToFwdRatio > 0.3f) {
-                        wheelSizeFactor *= speedToFwdRatio / 0.3f;
+                        wheelSizeFactor = wheelSizeFactor * ((x87d)speedToFwdRatio / (x87d)0.3f);
                     }
 
-                    auto wheelSizeInv = 1.0f / wheelSizeFactor;
+                    const float wheelSizeInv = (float)((x87d)1.0 / wheelSizeFactor);
                     auto wheelRotFactor = wheelSizeInv * rotation;
                     auto wheelRotFactorFract = wheelRotFactor - std::floor(wheelRotFactor);
 
-                    auto timeSpeedRotFactor = (CTimer::GetTimeStep() * m_wheelSpeed[i] + rotation) * wheelSizeInv;
+                    // 0x6A4A47..0x6A4A56: (ts * speed + rotation) * inv unrounded, one fst [esp+0x24]
+                    const float timeSpeedRotFactor = (float)(((x87d)CTimer::GetTimeStep() * (x87d)m_wheelSpeed[i] + (x87d)rotation) * (x87d)wheelSizeInv);
                     auto timeSpeedRotFactorFract = timeSpeedRotFactor - std::floor(timeSpeedRotFactor);
 
                     if (   m_wheelSpeed[i] > 0.0f && timeSpeedRotFactorFract < wheelRotFactorFract
                         || m_wheelSpeed[i] < 0.0f && timeSpeedRotFactorFract > wheelRotFactorFract
                     ) {
-                        compression = std::max(0.2f, compression - GetRemainingSuspensionCompression() * 0.3f);
+                        // 0x6A4AA1..0x6A4AC8: compression - remaining * 0.3 unrounded; fcom 0.2 / test ah,0x41 / je keeps it only when ordered > 0.2, else 0.2 (NaN -> 0.2)
+                        const x87d reduced = (x87d)compression - GetRemainingSuspensionCompression() * (x87d)0.3f;
+                        compression = (float)((x87d)0.2f < reduced ? reduced : (x87d)0.2f);
                     }
                 }
             } else {
@@ -2860,13 +2866,14 @@ void CAutomobile::DoBurstAndSoftGroundRatios()
                     offroadFactor = 0.2f;
                 }
 
-                auto adhesionFactor = 1.0f - speedToFwdRatio / 0.3f * 0.7f - CWeather::WetRoads * 0.7f;
-                if (adhesionFactor < 0.4f) { // exe 0x6A4975: 0.4 replaces it only when it is below 0.4 (NaN is kept)
-                    adhesionFactor = 0.4f;
+                // 0x6A494B..0x6A496D: 1.0 - ratio/0.3*0.7 - wet*0.7 on the x87 stack (not spilled)
+                x87d adhesionFactor = (x87d)1.0 - (x87d)speedToFwdRatio / (x87d)0.3f * (x87d)0.7f - (x87d)CWeather::WetRoads * (x87d)0.7f;
+                if (adhesionFactor < (x87d)0.4f) { // exe 0x6A4975: 0.4 replaces it only when it is below 0.4 (NaN is kept)
+                    adhesionFactor = (x87d)0.4f;
                 }
 
-                // exe 0x6A498F-0x6A4995: offroad * (remaining * adhesion)
-                compression += offroadFactor * (GetRemainingSuspensionCompression() * adhesionFactor);
+                // exe 0x6A498F-0x6A499A: offroad * (remaining * adhesion) + compression unrounded, one fst; 1.0 stored when the sum is > 1.0
+                compression = (float)((x87d)offroadFactor * (GetRemainingSuspensionCompression() * adhesionFactor) + (x87d)compression);
                 compression = std::min(compression, 1.0f);
             }
             break;
@@ -4180,8 +4187,11 @@ void CAutomobile::SetRandomDamage(bool bRemoveStuff) {
             NOTSA_UNREACHABLE_RET(n); // This is reached if the first `ncomps` bits are all set - Should never happen
         };
 
+        // 0x6A2662 (doors: `mov ecx, 6 / sub ecx, i`) and 0x6A2722 (panels: starts at 4, decremented per pick): the pick is drawn among the
+        // components that are still unpicked (total - initially picked - i), NOT among `numToDmg - i`
+        const auto numPickable = (int32)numTotal - (int32)std::popcount(pickedbs);
         for (size_t i = 0u; i < numToDmg; i++) {
-            const auto pick = GetNthUnpicked((size_t)CGeneral::GetRandomNumberInRange(0, (int32)(numToDmg - i)));
+            const auto pick = GetNthUnpicked((size_t)CGeneral::GetRandomNumberInRange(0, (int32)(numPickable - (int32)i)));
             pickedbs |= 1 << pick; // We mark here for simplicity
             if (!IsDamStateOk(pick)) {
                 continue;
@@ -4197,6 +4207,10 @@ void CAutomobile::SetRandomDamage(bool bRemoveStuff) {
 
     //> Doors
     const auto numDoorsToDmg = FixedRandom(0, bRemoveStuff ? MAX_DOORS : 1);
+    // 0x6A2571..0x6A263C: both counts are drawn BEFORE any component is picked (door count, then panel count, then the door picks, then the panel picks)
+    const auto numPanelsToDmg = numDoorsToDmg == 0
+        ? bRemoveStuff ? FixedRandom(1, 4) : 1 // The 4 here and below comes from MAX_PANELS - 3 (As 3 panels are never damaged, see below)
+        : FixedRandom(0, bRemoveStuff ? 4 : 1);
     Process(
         0,
         numDoorsToDmg,
@@ -4207,16 +4221,13 @@ void CAutomobile::SetRandomDamage(bool bRemoveStuff) {
     );
 
     //> Panels (With a few exceptions)
-    const auto numPanelsToDmg = numDoorsToDmg == 0
-        ? bRemoveStuff ? FixedRandom(1, 4) : 1 // The 4 here and below comes from MAX_PANELS - 3 (As 3 panels are never damaged, see below)
-        : FixedRandom(0, bRemoveStuff ? 4 : 1);
     Process(
         1 << REAR_LEFT_PANEL | 1 << REAR_RIGHT_PANEL | 1 << WINDSCREEN_PANEL, // These are never damaged
         numPanelsToDmg,
         MAX_PANELS,
         [](auto i)     { return CDamageManager::GetCarNodeIndexFromPanel((ePanels)i); },
         [this](auto i) { return m_damageManager.GetPanelStatus((ePanels)i) == DAMSTATE_OK; },
-        [this](auto i) { return m_damageManager.SetPanelStatus((ePanels)i, DAMSTATE_DAMAGED); }
+        [this](auto i) { return m_damageManager.SetPanelStatus((ePanels)i, DAMSTATE_OPENED); } // 0x6A27AD: `push 1` (the panel "damaged" value; DAMSTATE_DAMAGED is 2 and is the door one)
     );
 }
 
@@ -4635,7 +4646,8 @@ void CAutomobile::TowTruckControl() {
     const auto carUpDown = driversPad->GetCarGunUpDown();
     if (std::fabs(carUpDown) > 10.f) {
         const auto speed = carUpDown > 0 ? DOWN_SPEED : UP_SPEED;
-        const auto step = NOTSA_FTOL(uint16, float(carUpDown) * speed * CTimer::GetTimeStep());
+        // 0x6A41A8..0x6A41B6 / 0x6A423B..0x6A4249: fild * speed * timestep stays on the x87 stack up to _ftol (no float rounding in between)
+        const auto step = NOTSA_FTOL(uint16, (x87d)carUpDown * (x87d)speed * (x87d)CTimer::GetTimeStep());
 
         while (true) {
             // up
@@ -4677,7 +4689,11 @@ void CAutomobile::TowTruckControl() {
         if (vehicle->vehicleFlags.bIsLocked != 0u)
             continue;
 
-        if (std::fabs(hitchPos.z - towBarPos.z) < 1.0f && DistanceBetweenPointsSquared2D(towBarPos, hitchPos) < sq(0.5f)) {
+        // 0x6A436E..0x6A43BF: dx/dy are fsub results on the x87 stack, fsqrt(dy*dy + dx*dx) < 0.5 (0x871094, test ah,5 / jp skips unless ordered <); only dz is stored as float, then fabs < 1.0 (0x871098)
+        const x87d towDx  = (x87d)hitchPos.x - (x87d)towBarPos.x;
+        const x87d towDy  = (x87d)hitchPos.y - (x87d)towBarPos.y;
+        const x87d towLen = std::sqrt(towDy * towDy + towDx * towDx);
+        if (towLen < 0.5 && std::fabs(hitchPos.z - towBarPos.z) < 1.0f) {
             vehicle->SetTowLink(this, false);
             m_wMiscComponentAngle -= 100; // "hide" hoist
             break;
@@ -5076,21 +5092,37 @@ void CAutomobile::dmgDrawCarCollidingParticles(const CVector& position, float fo
     }
 
 
-    CVector fxPos{ lerp(GetPosition(), position, 0.7f) }; // Actually const, just that fx functions dont take consts :D
+    // 0x6A6EE6..0x6A6F3C: x/y: the unrounded difference is scaled and stored as float, then added (rounded again);
+    // z: the difference is rounded to float first, then scaled and added unrounded (not lerp()'s float chain)
+    const auto& myPos = GetPosition();
+    const auto  LerpXY = [](float to, float from) {
+        const auto scaled = (float)(((x87d)to - (x87d)from) * (x87d)0.7f);
+        return (float)((x87d)scaled + (x87d)from);
+    };
+    const auto diffZ = (float)((x87d)position.z - (x87d)myPos.z);
+    CVector fxPos{ LerpXY(position.x, myPos.x), LerpXY(position.y, myPos.y), (float)((x87d)diffZ * (x87d)0.7f + (x87d)myPos.z) }; // Actually const, just that fx functions dont take consts :D
 
     // Add smoke
     {
         // The higher our speedsq the more particles we create
-        const auto numSmokes = std::max(1u, NOTSA_FTOL(uint32, (m_vecMoveSpeed * CTimer::GetTimeStep()).Magnitude() * 4.f));
+        // 0x6A6F40..0x6A6F79: timestep * speed per axis stays unrounded, sum order (z^2 + y^2) + x^2, sqrt and * 4.0 unrounded
+        const x87d tx = (x87d)CTimer::GetTimeStep() * (x87d)m_vecMoveSpeed.x;
+        const x87d ty = (x87d)CTimer::GetTimeStep() * (x87d)m_vecMoveSpeed.y;
+        const x87d tz = (x87d)CTimer::GetTimeStep() * (x87d)m_vecMoveSpeed.z;
+        const auto numSmokes = std::max(1u, NOTSA_FTOL(uint32, std::sqrt((tz * tz + ty * ty) + tx * tx) * (x87d)4.0f));
         for (auto i = 0u; i < numSmokes; i++) {
             g_fx.m_SmokeHuge->AddParticle(fxPos, {}, 0.f, FxPrtMult_c{ 0.4f, 0.4f, 0.4f, 0.6f, 0.4f, 1.f, 0.1f } /* 0x6A6E93: life 0.1 */);
         }
     }
 
     // Add debris
-    if (m_vecMoveSpeed.SquaredMagnitude() > sq(0.25f)) { // 0x6A6FD9: skipped when |v|^2 <= 0.0625 (the port had it inverted)
+    // 0x6A6FC0..0x6A6FEA: (x^2 + y^2) + z^2 unrounded, fcomp 0.0625 / test ah,0x41 / jne: skipped when <= 0.0625 or NaN
+    if (((x87d)m_vecMoveSpeed.x * m_vecMoveSpeed.x + (x87d)m_vecMoveSpeed.y * m_vecMoveSpeed.y) + (x87d)m_vecMoveSpeed.z * m_vecMoveSpeed.z > (x87d)0.0625f) {
         auto color = CVehicleModelInfo::ms_vehicleColourTable[m_nPrimaryColor];
-        color.ScaleRGB(m_fContactSurfaceBrightness); // 0x6A700D: only R, G, B are scaled, the alpha stays
+        // 0x6A7009..0x6A7050: fild channel / fmul brightness (extended product, no float rounding) / ftol; only R, G, B are scaled, the alpha stays
+        color.r = NOTSA_FTOL(uint8, (x87d)color.r * m_fContactSurfaceBrightness);
+        color.g = NOTSA_FTOL(uint8, (x87d)color.g * m_fContactSurfaceBrightness);
+        color.b = NOTSA_FTOL(uint8, (x87d)color.b * m_fContactSurfaceBrightness);
         auto rwcolor = color.ToRwRGBA();
         g_fx.AddDebris(fxPos, rwcolor, 0.06f, NOTSA_FTOL(int32, force) / 100 + 1);
     }

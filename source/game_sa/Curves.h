@@ -27,6 +27,9 @@ public:
 
     static float CalcSpeedScaleFactor(const CVector& startCoors, const CVector& endCoors, float startDirX, float startDirY, float endDirX, float endDirY);
 
+    //! @notsa The unrounded x87 value the exe returns in st0 (0x43C710); use it where the caller keeps the result on the x87 stack (CAutoPilot::ModifySpeed 0x41BC28)
+    static x87d CalcSpeedScaleFactorExt(const CVector& startCoors, const CVector& endCoors, float startDirX, float startDirY, float endDirX, float endDirY);
+
     /*!
     * @brief Calculate a point on a smooth curve between two positions with direction vectors
     * @brief The curve consists of straight segments and a bend connecting them for natural-looking movement

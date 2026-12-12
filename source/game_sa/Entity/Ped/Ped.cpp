@@ -1493,18 +1493,21 @@ void CPed::PositionAttachedPed()
         }
         desiredHeading = CGeneral::LimitRadianAngle(desiredHeading);
 
-        m_fCurrentRotation = CGeneral::LimitRadianAngle(m_fCurrentRotation);
+        // 0x5DFFA1..0x5E0013: LimitRadianAngle returns unrounded in st0, fst stores the float copy, but diff = st0 - desired, +-2pi and both compares with
+        // +-m_fTurretAngleB stay on the x87 stack (fcom / test ah,0x41 / jne; fcompp / test ah,5 / jp: ordered compares only)
+        const double curRotExt = CGeneral::LimitRadianAngleExt(m_fCurrentRotation);
+        m_fCurrentRotation = (float)curRotExt;
 
-        float diff = m_fCurrentRotation - desiredHeading;
-        if (diff > PI) {
-            diff -= TWO_PI;
-        } else if (diff < -PI) {
-            diff += TWO_PI;
+        x87d diff = (x87d)curRotExt - (x87d)desiredHeading;
+        if (diff > (x87d)PI) {
+            diff -= (x87d)TWO_PI;
+        } else if (diff < -(x87d)PI) {
+            diff += (x87d)TWO_PI;
         }
 
-        if (diff > m_fTurretAngleB) {
+        if (diff > (x87d)m_fTurretAngleB) {
             m_fCurrentRotation = desiredHeading + m_fTurretAngleB;
-        } else if (diff < -m_fTurretAngleB) {
+        } else if (diff < -(x87d)m_fTurretAngleB) {
             m_fCurrentRotation = desiredHeading - m_fTurretAngleB;
         }
 
@@ -1957,10 +1960,11 @@ bool CPed::PositionAnyPedOutOfCollision() {
 
             // Skip points colliding with buildings or objects
             if (!CWorld::TestSphereAgainstWorld(testPoint, 0.6f, this, true, false, false, true, false, false)) {
-                const float dx = testPoint.x - GetPosition().x;
-                const float dy = testPoint.y - GetPosition().y;
-                const float dz = testPoint.z - GetPosition().z;
-                const float distSq = (dz * dz + dy * dy) + dx * dx; // Order of the additions is the exe's
+                // 0x5E148C..0x5E14DB: fsub / fmul / faddp all stay on the x87 stack, only the sum is stored as a float (fstp dword [esp+0x40])
+                const x87d dx = (x87d)testPoint.x - GetPosition().x;
+                const x87d dy = (x87d)testPoint.y - GetPosition().y;
+                const x87d dz = (x87d)testPoint.z - GetPosition().z;
+                const float distSq = (float)((dz * dz + dy * dy) + dx * dx); // Order of the additions is the exe's
 
                 lastVehTest = CWorld::TestSphereAgainstWorld(testPoint, 0.6f, this, false, true, false, false, false, false);
                 if (!lastVehTest) { // Not colliding with a vehicle

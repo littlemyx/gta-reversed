@@ -4298,7 +4298,9 @@ static void Pc166Tail(FILE* h, const CEntity* e) { // ped state tail: standing f
     std::fprintf(h, " pieceType=%d ignoredEnt=%s", (int)p->m_nPieceType, Pcm74Ent(p->m_pEntityIgnoredCollision)); Boot30F(h, "movingSpeed", p->m_fMovingSpeed);
     std::fprintf(h, "}");
 }
+void BootLog171Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int n, const char* where);
 void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int n, const char* where) {
+    BootLog171Pts(a, b, cps, n, where); // BOOTLOG171 (log only)
     if (!Pc166Win() || !(Pc166Match(a) || Pc166Match(b))) return;
     FILE* h = Pc166File();
     std::fprintf(h, "P rec=%d fc=%u seq=%d rand=%llu where=%s n=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Phy31Seq(), (unsigned long long)RandCount(), where, n);
@@ -4310,9 +4312,39 @@ void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int
     }
     std::fflush(h);
 }
-static void Phy31Row(const Phy31Scope& s, const char* io, const char* names, std::initializer_list<float> v) {
-    FILE* h = s.pc ? Pc166File() : Phy31File();
-    std::fprintf(h, "Y rec=%d fc=%u seq=%d d=%d rand=%llu %s.%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Phy31Seq(), s_phy31Depth, (unsigned long long)RandCount(), s.tag, io);
+// BOOTLOG171 CARCOL (log only, pure reads): NOTSA_BOOTLOG_CARCOL=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8275-8275). Same Phy31 rows for every physical function whose this/partner is the car, plus pass name, matrix right and stage rows.
+static FILE* Cc171File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CARCOL", f, init); }
+static int Cc171Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_CARCOL_SLOT"); return e && *e ? std::atoi(e) : 11; }(); return s; }
+static const char* s_cc171Pass = "-";
+void BootLog171Pass(const char* name) { s_cc171Pass = name; }
+static bool Cc171Win() {
+    if (!g_recording || !Cc171File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_CARCOL_REC", "8275-8275");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Cc171Match(const CEntity* e) { return e && e->GetIsTypeVehicle() && (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))) == Cc171Slot(); }
+static void Cc171Tail(FILE* h, const CEntity* e) { if (Cc171Match(e) && e->m_matrix) Boot30V(h, "WATCH.right", e->GetRight()); }
+void BootLog171Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int n, const char* where) {
+    if (!Cc171Win() || !(Cc171Match(a) || Cc171Match(b))) return;
+    FILE* h = Cc171File();
+    std::fprintf(h, "P rec=%d fc=%u seq=%d pass=%s rand=%llu where=%s n=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Phy31Seq(), s_cc171Pass, (unsigned long long)RandCount(), where, n);
+    Phy31Ent(h, "A", a); Phy31Ent(h, "B", b); std::fprintf(h, "\n");
+    for (int i = 0; i < n; i++) {
+        const CColPoint& c = cps[i];
+        std::fprintf(h, "P   i=%d", i); Boot30V(h, "pt", c.m_vecPoint); Boot30V(h, "n", c.m_vecNormal); Boot30F(h, "depth", c.m_fDepth);
+        std::fprintf(h, " pieceA=%d pieceB=%d surfA=%d surfB=%d\n", (int)c.m_nPieceTypeA, (int)c.m_nPieceTypeB, (int)c.m_nSurfaceTypeA, (int)c.m_nSurfaceTypeB);
+    }
+    std::fflush(h);
+}
+void BootLog171Stage(const CEntity* e, const char* tag) { // stage row: car state after a World::Process stage
+    if (!Cc171Win() || !Cc171Match(e)) return;
+    FILE* h = Cc171File();
+    std::fprintf(h, "S rec=%d fc=%u seq=%d pass=%s rand=%llu stage=%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Phy31Seq(), s_cc171Pass, (unsigned long long)RandCount(), tag);
+    Phy31Ent(h, "A", e); Cc171Tail(h, e);
+    std::fprintf(h, " safe=%d stuck=%d\n", (int)static_cast<const CPhysical*>(e)->m_bIsInSafePosition, (int)static_cast<const CPhysical*>(e)->m_bIsStuck); std::fflush(h);
+}
+static void Phy31RowTo(FILE* h, const Phy31Scope& s, const char* io, const char* names, std::initializer_list<float> v, int seq) {
+    std::fprintf(h, "Y rec=%d fc=%u seq=%d d=%d rand=%llu pass=%s %s.%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), seq, s_phy31Depth, (unsigned long long)RandCount(), s_cc171Pass, s.tag, io);
     if (names) {
         std::fprintf(h, " args(%s)=", names);
         bool first = true;
@@ -4320,12 +4352,21 @@ static void Phy31Row(const Phy31Scope& s, const char* io, const char* names, std
     }
     Phy31Ent(h, "A", s.e); Phy31Ent(h, "B", s.e2);
     if (s.pc) { Pc166Tail(h, s.e); Pc166Tail(h, s.e2); }
+    if (s.cc) { Cc171Tail(h, s.e); Cc171Tail(h, s.e2); }
     if (!std::strcmp(io, "in")) { char st[200]; Sh12Stack(st, sizeof st, 2); std::fprintf(h, " callers=%s", st); } // BOOTLOG99: Phy31Row <- Phy31Scope ctor <- the hooked function
     std::fprintf(h, "\n"); std::fflush(h);
 }
+static void Phy31Row(const Phy31Scope& s, const char* io, const char* names, std::initializer_list<float> v) {
+    const int seq = Phy31Seq();
+    if (s.pc || s.cc) {
+        if (s.pc) Phy31RowTo(Pc166File(), s, io, names, v, seq);
+        if (s.cc) Phy31RowTo(Cc171File(), s, io, names, v, seq);
+    } else Phy31RowTo(Phy31File(), s, io, names, v, seq);
+}
 Phy31Scope::Phy31Scope(const char* tag, const CEntity* e, const CEntity* e2, const char* names, std::initializer_list<float> v)
     : tag(tag), e(e), e2(e2), on(false) {
-    if (Pc166Win() && (Pc166Match(e) || Pc166Match(e2))) { pc = true; on = true; Phy31Row(*this, "in", names, v); s_phy31Depth++; return; } // BOOTLOG166
+    { const bool p = Pc166Win() && (Pc166Match(e) || Pc166Match(e2)); const bool c = Cc171Win() && (Cc171Match(e) || Cc171Match(e2)); // BOOTLOG166 / BOOTLOG171
+      if (p || c) { pc = p; cc = c; on = true; Phy31Row(*this, "in", names, v); s_phy31Depth++; return; } }
     if (!Phy31File() || !g_recording) return;
     static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PHY31_REC", "2673-2676,1036-1039");
     if (!Boot30In(ranges, LoadLogRecFrame()) || !(Phy31Match(e) || Phy31Match(e2))) return;

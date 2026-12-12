@@ -2369,6 +2369,7 @@ void CWorld::Process() {
 #ifdef NOTSA_STATEHASH
                     }
                     notsa::rr::BootLog15Obj(entity, "A");
+                    notsa::rr::BootLog171Stage(entity, "ctl.after"); // BOOTLOG171 (log only)
                     notsa::rr::BootLog18Ent(entity, "ProcessControl after");
                     notsa::rr::BootLogMovRow("proc.after", entity, "forceCtl,isStaticGet", { (int)bForceProcessControl, (int)entity->GetIsStatic() }); // BOOTLOG158 (log only)
 #endif
@@ -2384,8 +2385,12 @@ void CWorld::Process() {
         notsa::rr::BootLog18Poll("W:pre_control"); notsa::rr::BootLogMovSnap("W:pre_control");
         notsa::rr::BootLog165Moving(); // BOOTLOG165 (log only)
 #endif
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog171Pass("ctl"); // BOOTLOG171 (log only)
+#endif
         IterateMovingList(DoProcessMovingEntity);
 #ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog171Pass("ctl.postponed"); // BOOTLOG171 (log only)
         notsa::rr::Probe("post_control1");
         notsa::rr::BootLog18Poll("W:post_control1"); notsa::rr::BootLogMovSnap("W:post_control1");
 #endif
@@ -2449,6 +2454,7 @@ void CWorld::Process() {
                     entity->UpdateRwFrame();
 #ifdef NOTSA_STATEHASH
                     notsa::rr::BootLog18Ent(entity, "ProcessCollision after");
+                    notsa::rr::BootLog171Stage(entity, "coll.after"); // BOOTLOG171 (log only)
 #endif
                     SH12_SAFE("ent_after_processcollision", entity);
 #ifdef NOTSA_STATEHASH
@@ -2464,6 +2470,9 @@ void CWorld::Process() {
             SH12_PASS("pre_collision"); SH12_SAFEALL("before_collision_passes");
             bNoMoreCollisionTorque = false;
             SH12_PASS("coll0");
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog171Pass("coll0"); // BOOTLOG171 (log only)
+#endif
             ProcessMovingEntityCollisions();
             SH12_SAFEALL("after_coll0");
 #ifdef NOTSA_STATEHASH
@@ -2475,6 +2484,9 @@ void CWorld::Process() {
             // Process entities a few more times..
             for (auto i = 0; i < 4; i++) {
                 SH12_PASS(i == 0 ? "coll1" : i == 1 ? "coll2" : i == 2 ? "coll3" : "coll4");
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog171Pass(i == 0 ? "coll1" : i == 1 ? "coll2" : i == 2 ? "coll3" : "coll4"); // BOOTLOG171 (log only)
+#endif
                 ProcessMovingEntityCollisions();
                 SH12_SAFEALL(i == 0 ? "after_coll1" : i == 1 ? "after_coll2" : i == 2 ? "after_coll3" : "after_coll4");
 #ifdef NOTSA_STATEHASH
@@ -2485,6 +2497,9 @@ void CWorld::Process() {
 
             // Mark entities as `stuck` if they're still in unsafe positions
             SH12_PASS("stuck");
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog171Pass("stuck"); // BOOTLOG171 (log only)
+#endif
             IterateMovingList([&](CEntity* entity) {
                 SH12_SAFE("stuck_check", entity);
                 if (!entity->GetIsInSafePosition()) {
@@ -2493,6 +2508,9 @@ void CWorld::Process() {
                     entity->ProcessCollision();
                     entity->UpdateRwMatrix();
                     entity->UpdateRwFrame();
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog171Stage(entity, "stuck.after"); // BOOTLOG171 (log only)
+#endif
                     SH12_SAFE("stuck_after_processcollision", entity);
 
                     if (!entity->GetIsInSafePosition()) {
@@ -2507,12 +2525,18 @@ void CWorld::Process() {
             ZoneScopedN("Process shift");
 
             bSecondShift = false;
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog171Pass("shift1"); // BOOTLOG171 (log only)
+#endif
 
             IterateMovingList([&](CEntity* entity) {
                 if (!entity->GetIsInSafePosition()) {
                     entity->ProcessShift();
                     entity->UpdateRwMatrix();
                     entity->UpdateRwFrame();
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog171Stage(entity, "shift1.after"); // BOOTLOG171 (log only)
+#endif
 
                     if (!entity->GetIsInSafePosition()) {
                         entity->SetIsStuck(true);
@@ -2521,12 +2545,18 @@ void CWorld::Process() {
             });
 
             bSecondShift = true;
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog171Pass("shift2"); // BOOTLOG171 (log only)
+#endif
 
             IterateMovingList([&](CEntity* entity) {
                 if (!entity->GetIsInSafePosition()) {
                     entity->ProcessShift();
                     entity->UpdateRwMatrix();
                     entity->UpdateRwFrame();
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog171Stage(entity, "shift2.after"); // BOOTLOG171 (log only)
+#endif
 
                     if (!entity->GetIsInSafePosition()) {
                         entity->SetIsStuck(true);
@@ -2548,6 +2578,9 @@ void CWorld::Process() {
         }
     }
     g_LoadMonitor.EndTimer(eLoadType::COLLISION);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog171Pass("after"); // BOOTLOG171 (log only)
+#endif
 
     CVehicleRecording::SaveOrRetrieveDataForThisFrame();
     g_ikChainMan.Update(CTimer::GetTimeStepInSeconds());

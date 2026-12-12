@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "InformGroupEventQueue.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CInformGroupEventQueue::InjectHooks() {
     RH_ScopedClass(CInformGroupEventQueue);
@@ -20,10 +23,16 @@ void CInformGroupEventQueue::Init() {
 // 0x4B7CD0
 bool CInformGroupEventQueue::Add(CPed* ped, CPedGroup* pedGroup, CEventEditableResponse* event) {
     CInformGroupEvent* freeField{};
+    const auto fin154 = [&](const char* why, bool r, int extra) { // BOOTLOG154 (log only, pure reads)
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogIgeqAdd(ped, pedGroup, event, why, r, freeField ? (int)(freeField - ms_informGroupEvents.data()) : -1, extra);
+#endif
+        return r;
+    };
     for (auto& e : ms_informGroupEvents) {
         if (e.m_Ped == ped) {
             if (event->GetEventType() == e.m_Event->GetEventType()) {
-                return false; // Already added
+                return fin154("alreadyAdded", false, 0);
             }
         } else if (!freeField && !e.m_Event) {
             freeField = &e;
@@ -31,7 +40,7 @@ bool CInformGroupEventQueue::Add(CPed* ped, CPedGroup* pedGroup, CEventEditableR
     }
 
     if (!freeField) {
-        return false; // Queue is full.
+        return fin154("queueFull", false, 0);
     }
 
     const auto extraTime = [ped, pedGroup, event] {
@@ -54,7 +63,7 @@ bool CInformGroupEventQueue::Add(CPed* ped, CPedGroup* pedGroup, CEventEditableR
     freeField->m_PedGroup = pedGroup;
     freeField->m_Event    = event;
     freeField->m_Time     = CTimer::GetTimeInMS() + extraTime;
-    return true;
+    return fin154("added", true, extraTime);
 }
 
 // 0x4AC410

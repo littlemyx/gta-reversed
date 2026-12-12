@@ -96,7 +96,8 @@ bool CPedGroupIntelligence::AddEvent(CEvent* event) {
     const auto fin153 = [&](const char* why, bool r) { // BOOTLOG153 (log only, pure reads)
 #ifdef NOTSA_STATEHASH
         const auto g = notsa::dyn_cast<CEventGroupEvent>(event);
-        notsa::rr::BootLogDmAddEvent(this, (int)event->GetEventType(), g ? (int)g->GetEvent().GetEventType() : -1, g ? g->GetEvent().GetSourceEntity() : nullptr, why, r);
+        notsa::rr::BootLogIgeqAddEvent(this, (int)event->GetEventType(), g ? (int)g->GetEvent().GetEventType() : -1, g ? g->GetEvent().GetSourceEntity() : nullptr, why, r);
+        notsa::rr::BootLogDmAddEvent(this,(int)event->GetEventType(), g ? (int)g->GetEvent().GetEventType() : -1, g ? g->GetEvent().GetSourceEntity() : nullptr, why, r);
 #endif
         return r;
     };

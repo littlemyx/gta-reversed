@@ -318,6 +318,10 @@ public:
         DoFillDebug(DEADLAND_FILL, (StorageType*)(obj)); // the exe only sets the 0x80 flag (0x5E4784) and lowers the first-free index
     }
 
+    //! BOOTLOG154 (log only, pure reads): raw slot flag byte (bit7 = free, low 7 bits = ref counter) and raw slot address, valid for free slots too
+    uint8 DbgSlotByte(size_t idx) const { return m_SlotState[idx].ToInt(); }
+    T*    DbgRawAt(size_t idx) { return (T*)&m_Storage[idx]; }
+
     /*!
     * @brief Returns SCM handle (ref) for object (0x424160)
     */

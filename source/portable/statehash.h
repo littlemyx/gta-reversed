@@ -21,7 +21,7 @@
 #include <string>
 
 class CBike; class CObject; // BOOTLOG13
-class CReference; class CEntity; class CColPoint; class CVector; class CPed; class CPedGroup; class CDecisionMaker;
+class CReference; class CEntity; class CColPoint; class CVector; class CPed; class CPedGroup; class CDecisionMaker; class CEvent; class CInformGroupEvent;
 class CWanted; // BOOTLOG95
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
@@ -787,6 +787,11 @@ void BootLogModrw(const char* ev, const CEntity* e, int model, const void* mi = 
 void BootLogGrpEv(const char* field, const void* obj, bool objIsIntel, int oldv, int newv);
 //! BOOTLOG153 DM (log only, off by default, pure reads): NOTSA_BOOTLOG_DM=<file>, NOTSA_BOOTLOG_DM_REC=lo-hi[,..] (default 11190-11210). `dm` rows for every CDecisionMakerTypes::MakeDecision (ped / group) with the table used, its row for the event, the choice and the rand() count before-after; `dm.addevent` rows for CPedGroupIntelligence::AddEvent; `dm.load` rows once with the loaded default decision makers' rows.
 void BootLogDm(const char* kind, const CDecisionMaker* dm, int idx, int dmt, int eventType, int eventIdx, int src, bool inVeh, int avoid1, int avoid2, int avoid3, int seek, const CPed* ped, const CPedGroup* grp, int task, uint64_t randBefore);
+//! BOOTLOG154 IGEQ (log only, off by default, pure reads): NOTSA_BOOTLOG_IGEQ=<file>, NOTSA_BOOTLOG_IGEQ_REC=lo-hi[,..] (default 9900-11202), NOTSA_BOOTLOG_IGEQ_SLOT (default 15). `igeq.add` (CInformGroupEventQueue::Add), `igeq.proc` (CInformGroupEvent::Process handled / dropped entries), `igeq.q` (queue slot changes per frame), `igeq.slot` (ped pool slot flag / model per change), `igeq.pedrm` (~CPed / RemovePed / CWorld::Remove of that slot). Pointers are dereferenced only for live pool slots.
+void BootLogIgeqAdd(const CPed* ped, const CPedGroup* grp, const CEvent* ev, const char* why, bool res, int slot, int extra);
+void BootLogIgeqProc(const CInformGroupEvent* e, const char* stage, int groupId, bool active);
+void BootLogIgeqPed(const char* tag, const CEntity* e);
+void BootLogIgeqAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted); //!< CPedGroupIntelligence::AddEvent: source entity checked against the ped pool flag first
 void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)

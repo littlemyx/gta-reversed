@@ -355,6 +355,7 @@ CPed::CPed(ePedType pedType) : CPhysical(), m_pedIK{CPedIK(this)} {
 CPed::~CPed() {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog64Tm(this, "~CPed"); // BOOTLOG64 (log only)
+    notsa::rr::BootLogIgeqPed("~CPed", this); // BOOTLOG154 (log only)
 #endif
     CReplay::RecordPedDeleted(this);
 

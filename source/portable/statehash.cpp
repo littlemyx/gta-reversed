@@ -40,6 +40,8 @@
 
 #include "Pools/Pools.h"
 #include "DecisionMakers/DecisionMakerTypes.h"
+#include "InformGroupEventQueue.h"
+#include "InformGroupEvent.h"
 #include "Attractors/PedAttractor.h"
 #include "Game.h"
 #include "Camera.h"
@@ -5658,7 +5660,104 @@ static void BootLog153Load() { // once, first recorded frame: the loaded rows of
     std::fprintf(h, "dm.load.idx evIdx for evType 0..%d:", (int)t->m_EventIndices.size() - 1); for (int i = 0; i < (int)t->m_EventIndices.size(); i++) std::fprintf(h, " %d", t->m_EventIndices[i]); std::fprintf(h, "\n");
     std::fflush(h);
 }
+// BOOTLOG154 IGEQ (log only, off by default, pure reads). NOTSA_BOOTLOG_IGEQ=<file>, NOTSA_BOOTLOG_IGEQ_REC=lo-hi[,..] (default 9900-11202), NOTSA_BOOTLOG_IGEQ_SLOT=<ped pool slot> (default 15). See statehash.h.
+static FILE* Igeq154File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IGEQ", f, init); }
+static bool Igeq154Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_IGEQ") != nullptr;
+    if (!any || !g_recording || !Igeq154File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_IGEQ_REC", "9900-11202");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int Igeq154Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_IGEQ_SLOT"); return e && *e ? std::atoi(e) : 15; }(); return s; }
+// "label=<ptr> {pool state}" ; the pointer is dereferenced only when it is a LIVE ped pool slot (the pool flag is read first)
+static void Igeq154Ped(FILE* h, const char* label, const void* p, const void* refHolder) {
+    std::fprintf(h, " %s=%p", label, p);
+    if (!p) return;
+    auto* pool = GetPedPool();
+    if (!pool || !pool->IsPtrFromPool((const CPed*)p)) { std::fprintf(h, "(notInPedPool)"); return; }
+    const int idx = (int)pool->GetIndex((const CPed*)p);
+    const unsigned flag = pool->DbgSlotByte((size_t)idx);
+    if (pool->IsFreeSlotAtIndex((size_t)idx)) { std::fprintf(h, "(slot=%d FREE flag=0x%02x)", idx, flag); return; }
+    auto* ped = const_cast<CPed*>((const CPed*)p);
+    std::fprintf(h, "(slot=%d live flag=0x%02x ref=%d model=%d hp=%.3f alive=%d createdBy=%d g0member=%d", idx, flag, (idx << 8) | (int)(flag & 0x7f), (int)ped->m_nModelIndex, (double)ped->m_fHealth, (int)ped->IsAlive(), (int)ped->GetCreatedBy(), CPedGroups::ms_groups[0].GetMembership().GetMemberId(ped));
+    if (refHolder) { bool reg = false; int n = 0; for (auto* r = ped->m_pReferences; r && n < 200; r = r->m_pNext, n++) if ((const void*)r->m_ppEntity == refHolder) { reg = true; break; } std::fprintf(h, " registeredRef=%d", (int)reg); }
+    std::fprintf(h, ")");
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogIgeqAdd(const CPed* ped, const CPedGroup* grp, const CEvent* ev, const char* why, bool res, int slot, int extra) {
+    if (!Igeq154Win()) return;
+    FILE* h = Igeq154File();
+    std::fprintf(h, "igeq.add rec=%d fc=%u now=%u result=%d why=%s qslot=%d extraTime=%d evType=%d group=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), (int)res, why, slot, extra, ev ? (int)ev->GetEventType() : -1, grp ? CPedGroups::GetGroupId(grp) : -1);
+    Igeq154Ped(h, "ped", ped, nullptr);
+    Igeq154Ped(h, "evSrc", ev ? (const void*)ev->GetSourceEntity() : nullptr, nullptr);
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogIgeqProc(const CInformGroupEvent* e, const char* stage, int groupId, bool active) {
+    if (!Igeq154Win()) return;
+    const bool enter = std::strcmp(stage, "enter") == 0;
+    if (enter && !((e->m_Ped || e->m_Event) && (!e->m_Ped || (uint32)e->m_Time < (uint32)CTimer::GetTimeInMS()))) return; // only entries that are handled / dropped now
+    FILE* h = Igeq154File();
+    std::fprintf(h, "igeq.proc rec=%d fc=%u now=%u stage=%s qslot=%d time=%d group=%d active=%d evType=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), stage, (int)(e - CInformGroupEventQueue::ms_informGroupEvents.data()), (int)e->m_Time, groupId, (int)active, e->m_Event ? (int)e->m_Event->GetEventType() : -1);
+    Igeq154Ped(h, "m_Ped", e->m_Ped, &e->m_Ped);
+    Igeq154Ped(h, "evSrc", e->m_Event ? (const void*)e->m_Event->GetSourceEntity() : nullptr, nullptr);
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogIgeqPed(const char* tag, const CEntity* e) {
+    if (!Igeq154Win() || !e) return;
+    auto* pool = GetPedPool(); if (!pool || !pool->IsPtrFromPool((const CPed*)e)) return;
+    const int idx = (int)pool->GetIndex((const CPed*)e); if (idx != Igeq154Slot()) return;
+    FILE* h = Igeq154File();
+    std::fprintf(h, "igeq.pedrm rec=%d fc=%u tag=%s slot=%d ptr=%p flagBefore=0x%02x model=%d callers=", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), tag, idx, (const void*)e, (unsigned)pool->DbgSlotByte((size_t)idx), (int)e->m_nModelIndex);
+    Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogIgeqAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted) {
+    if (!Igeq154Win()) return;
+    FILE* h = Igeq154File();
+    int g = -1; for (int i = 0; i < 8; i++) if ((const void*)&CPedGroups::ms_groups[i].GetIntelligence() == intel) { g = i; break; }
+    std::fprintf(h, "igeq.addevent rec=%d fc=%u group=%d outer=%d inner=%d accepted=%d why=%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), g, outerType, innerType, (int)accepted, why);
+    Igeq154Ped(h, "src", src, nullptr);
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+static void BootLog154Frame() {
+    if (!Igeq154Win()) return;
+    FILE* h = Igeq154File();
+    struct Q { const void* ped; const void* ev; int time; };
+    static Q prevQ[8]; static bool qInit = false;
+    for (int i = 0; i < 8; i++) {
+        const auto& e = CInformGroupEventQueue::ms_informGroupEvents[i];
+        const Q q{ e.m_Ped, e.m_Event, (int)e.m_Time };
+        if (!qInit || q.ped != prevQ[i].ped || q.ev != prevQ[i].ev || q.time != prevQ[i].time) {
+            std::fprintf(h, "igeq.q rec=%d fc=%u now=%u qslot=%d time=%d evType=%d", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned)CTimer::GetTimeInMS(), i, q.time, e.m_Event ? (int)e.m_Event->GetEventType() : -1);
+            Igeq154Ped(h, "m_Ped", e.m_Ped, &e.m_Ped);
+            std::fprintf(h, "\n");
+        }
+        prevQ[i] = q;
+    }
+    qInit = true;
+    auto* pool = GetPedPool(); const int s = Igeq154Slot();
+    static unsigned prevFlag = 0xffff; static const void* prevAddr = nullptr; static int prevModel = -2;
+    const unsigned flag = pool->DbgSlotByte((size_t)s); const bool free = pool->IsFreeSlotAtIndex((size_t)s);
+    const CPed* live = free ? nullptr : pool->GetAt((size_t)s);
+    const int model = live ? (int)live->m_nModelIndex : -1;
+    const int rec = LoadLogRecFrame();
+    if (flag != prevFlag || prevModel != model || (const void*)live != prevAddr || (rec >= 11200 && rec <= 11201)) {
+        std::fprintf(h, "igeq.slot rec=%d fc=%u slot=%d addr=%p free=%d flag=0x%02x refIfLive=%d model=%d", rec, (unsigned)CTimer::GetFrameCounter(), s, (const void*)pool->DbgRawAt((size_t)s), (int)free, flag, (s << 8) | (int)(flag & 0x7f), model);
+        if (live) std::fprintf(h, " g0member=%d", CPedGroups::ms_groups[0].GetMembership().GetMemberId(const_cast<CPed*>(live)));
+        std::fprintf(h, "\n");
+    }
+    prevFlag = flag; prevModel = model; prevAddr = (const void*)live;
+    std::fflush(h);
+}
 static void BootLog152Frame() {
+    BootLog154Frame();
     BootLog153Load();
     if (!Grp152Win()) return;
     FILE* h = Grp152File();

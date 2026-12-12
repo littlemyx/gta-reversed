@@ -182,6 +182,7 @@ void CWorld::Add(CEntity* entity) {
 void CWorld::Remove(CEntity* entity) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog99Pop("remove", entity); // BOOTLOG99 (log only)
+    notsa::rr::BootLogIgeqPed("CWorld::Remove", entity); // BOOTLOG154 (log only)
 #endif
     entity->Remove();
     if (entity->GetIsTypePhysical()) {

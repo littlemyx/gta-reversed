@@ -300,6 +300,7 @@ float CPopulation::FindPedDensityMultiplierCullZone() {
 void CPopulation::RemovePed(CPed* ped) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog64Tm(ped, "RemovePed"); // BOOTLOG64 (log only)
+    notsa::rr::BootLogIgeqPed("RemovePed", ped); // BOOTLOG154 (log only)
 #endif
     CWorld::Remove(ped);
     delete ped;

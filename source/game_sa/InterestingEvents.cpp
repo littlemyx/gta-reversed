@@ -96,11 +96,11 @@ static void UpdateScanCenter(CInterestingEvents& ie, const CVector& camPos) {
         ie.vec148 = player->GetMatrix().GetForward();
     }
     // 0x602679..0x6026D9 (and 0x605B3A..): x and y are fmul / fstp float / fadd / fstp; z (`fmul [edi+8]`) stays on the x87 stack through the `fadd [ebp+8]` before its fstp
-    ie.m_vecCenter = {
+    ie.m_vecCenter = CVector(
         ie.vec148.x * ie.m_fRadius + playerPos.x,
         ie.vec148.y * ie.m_fRadius + playerPos.y,
         (float)((x87d)ie.vec148.z * (x87d)ie.m_fRadius + (x87d)playerPos.z)
-    };
+    );
 }
 
 // 0x602590

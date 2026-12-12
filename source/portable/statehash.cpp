@@ -5726,7 +5726,106 @@ void BootLogIgeqAddEvent(const void* intel, int outerType, int innerType, const 
     Igeq154Ped(h, "src", src, nullptr);
     std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
+static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }
+static bool Cj155Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_CJVEL") != nullptr;
+    if (!any || !g_recording || !Cj155File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_CJVEL_REC", "4216-4220");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Cj155Is(const CEntity* e) { const CPlayerPed* p = FindPlayerPed(); return e && p && e == static_cast<const CEntity*>(p); }
+static int Cj155Seq() { static int rec = -1, seq = 0; const int r = LoadLogRecFrame(); if (r != rec) { rec = r; seq = 0; } return seq++; }
+static unsigned Cj155Bits(float v) { unsigned b; std::memcpy(&b, &v, 4); return b; }
+static void Cj155F(FILE* h, const char* n, float v) { std::fprintf(h, " %s=%08x/%.9g", n, Cj155Bits(v), (double)v); }
+static void Cj155V2(FILE* h, const char* n, float x, float y) { std::fprintf(h, " %s=%08x,%08x/%.9g,%.9g", n, Cj155Bits(x), Cj155Bits(y), (double)x, (double)y); }
+static void Cj155V3(FILE* h, const char* n, float x, float y, float z) { std::fprintf(h, " %s=%08x,%08x,%08x/%.9g,%.9g,%.9g", n, Cj155Bits(x), Cj155Bits(y), Cj155Bits(z), (double)x, (double)y, (double)z); }
+static FILE* Cj155Head(const char* kind, const char* tag) {
+    FILE* h = Cj155File();
+    std::fprintf(h, "cj.%s rec=%d seq=%d fc=%u tag=%s", kind, LoadLogRecFrame(), Cj155Seq(), (unsigned)CTimer::GetFrameCounter(), tag);
+    return h;
+}
+static void Cj155Dots(const CPed* p, float& fwdDot, float& rightDot) {
+    auto& m = const_cast<CPed*>(p)->GetMatrix();
+    fwdDot   = p->field_578.z * m.GetForward().z + p->field_578.y * m.GetForward().y + p->field_578.x * m.GetForward().x;
+    rightDot = p->field_578.z * m.GetRight().z   + p->field_578.y * m.GetRight().y   + p->field_578.x * m.GetRight().x;
+}
+static void Cj155Snap(FILE* h, const CPed* p) {
+    auto* mp = const_cast<CPed*>(p);
+    Cj155V3(h, "pos", p->GetPosition().x, p->GetPosition().y, p->GetPosition().z);
+    Cj155V3(h, "ms", p->m_vecMoveSpeed.x, p->m_vecMoveSpeed.y, p->m_vecMoveSpeed.z);
+    Cj155V3(h, "ts3", p->m_vecTurnSpeed.x, p->m_vecTurnSpeed.y, p->m_vecTurnSpeed.z);
+    Cj155V2(h, "shiftLocal", p->m_vecAnimMovingShiftLocal.x, p->m_vecAnimMovingShiftLocal.y);
+    Cj155V2(h, "shift", p->m_vecAnimMovingShift.x, p->m_vecAnimMovingShift.y);
+    Cj155F(h, "curRot", p->m_fCurrentRotation); Cj155F(h, "aimRot", p->m_fAimingRotation); Cj155F(h, "moveAnim", p->m_fMoveAnim);
+    Cj155F(h, "heading", mp->GetHeading());
+    Cj155F(h, "timeStep", CTimer::GetTimeStep());
+    if (p->m_matrix) {
+        auto& m = mp->GetMatrix();
+        Cj155V3(h, "right", m.GetRight().x, m.GetRight().y, m.GetRight().z);
+        Cj155V3(h, "fwd", m.GetForward().x, m.GetForward().y, m.GetForward().z);
+        Cj155V3(h, "up", m.GetUp().x, m.GetUp().y, m.GetUp().z);
+        float fd, rd; Cj155Dots(p, fd, rd);
+        Cj155V3(h, "n578", p->field_578.x, p->field_578.y, p->field_578.z);
+        Cj155F(h, "fwdDot", fd); Cj155F(h, "rightDot", rd);
+    } else std::fprintf(h, " nomatrix");
+    std::fprintf(h, " standing=%d inAir=%d contactSurf=%d standingOn=%p", (int)p->bIsStanding, (int)p->bIsInTheAir, (int)p->m_nContactSurface, (const void*)p->m_standingOnEntity);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Cjvel155Scope::Cjvel155Scope(const char* t, const CEntity* ent) {
+    if (!Cj155Win() || !Cj155Is(ent)) return;
+    tag = t; e = ent;
+    FILE* h = Cj155Head("in", t);
+    Cj155Snap(h, static_cast<const CPed*>(ent));
+    std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Cjvel155Scope::~Cjvel155Scope() {
+    if (!tag) return;
+    const CPed* p = static_cast<const CPed*>(e);
+    FILE* h = Cj155Head("out", tag);
+    Cj155Snap(h, p);
+    std::fprintf(h, "\n");
+    if (std::strcmp(tag, "CPed::CalculateNewVelocity") == 0 && p->m_matrix) { // the TS trace tr133.txt layout (hex only)
+        float fd, rd; Cj155Dots(p, fd, rd);
+        auto& m = const_cast<CPed*>(p)->GetMatrix();
+        std::fprintf(h, "%d CNV fwdDot %08x rightDot %08x local %08x,%08x ts %08x shift %08x,%08x fwd %08x,%08x right %08x,%08x cur %08x\n", LoadLogRecFrame(), Cj155Bits(fd), Cj155Bits(rd), Cj155Bits(p->m_vecAnimMovingShiftLocal.x), Cj155Bits(p->m_vecAnimMovingShiftLocal.y), Cj155Bits(CTimer::GetTimeStep()), Cj155Bits(p->m_vecAnimMovingShift.x), Cj155Bits(p->m_vecAnimMovingShift.y), Cj155Bits(m.GetForward().x), Cj155Bits(m.GetForward().y), Cj155Bits(m.GetRight().x), Cj155Bits(m.GetRight().y), Cj155Bits(p->m_fCurrentRotation));
+    }
+    std::fflush(h);
+}
+void BootLogCjvelUpd(const CPed* p, float dx0, float dy0, float dx, float dy, const char* branch) { // CPed::UpdatePosition, right before `m_vecMoveSpeed += d` (the exe row `UPD msBefore .. d .. shift ..`)
+    if (!Cj155Win() || !Cj155Is(p)) return;
+    FILE* h = Cj155Head("upd", branch);
+    Cj155V2(h, "d0", dx0, dy0); Cj155V2(h, "d", dx, dy); Cj155V2(h, "msBefore", p->m_vecMoveSpeed.x, p->m_vecMoveSpeed.y); Cj155V2(h, "shift", p->m_vecAnimMovingShift.x, p->m_vecAnimMovingShift.y);
+    Cj155V2(h, "msAfter(pred)", p->m_vecMoveSpeed.x + dx, p->m_vecMoveSpeed.y + dy);
+    std::fprintf(h, " standingOn=%p\n", (const void*)p->m_standingOnEntity);
+    std::fprintf(h, "%d UPD msBefore %08x,%08x d %08x,%08x shift %08x,%08x\n", LoadLogRecFrame(), Cj155Bits(p->m_vecMoveSpeed.x), Cj155Bits(p->m_vecMoveSpeed.y), Cj155Bits(dx), Cj155Bits(dy), Cj155Bits(p->m_vecAnimMovingShift.x), Cj155Bits(p->m_vecAnimMovingShift.y));
+    std::fflush(h);
+}
+bool BootLogCjvelAnimOn(const void* pedPosition) {
+    if (!pedPosition || !Cj155Win()) return false;
+    const CPlayerPed* p = FindPlayerPed();
+    return p && pedPosition == (const void*)&p->m_vecAnimMovingShiftLocal;
+}
+void BootLogCjvelNamed(const char* tag, int a, std::initializer_list<std::pair<const char*, float>> fl) { // caller checked BootLogCjvelAnimOn
+    if (!Cj155Win()) return;
+    FILE* h = Cj155Head("anim", tag);
+    std::fprintf(h, " i=%d", a);
+    for (const auto& f : fl) Cj155F(h, f.first, f.second);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogCjvelMark(const char* tag, const CEntity* ent) { // a plain snapshot row
+    if (!Cj155Win() || !Cj155Is(ent)) return;
+    FILE* h = Cj155Head("mark", tag);
+    Cj155Snap(h, static_cast<const CPed*>(ent));
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 static void BootLog154Frame() {
+    BootLogCjvelMark("frame.OnFrame", FindPlayerPed());
     if (!Igeq154Win()) return;
     FILE* h = Igeq154File();
     struct Q { const void* ped; const void* ev; int time; };

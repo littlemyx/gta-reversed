@@ -792,6 +792,12 @@ void BootLogIgeqAdd(const CPed* ped, const CPedGroup* grp, const CEvent* ev, con
 void BootLogIgeqProc(const CInformGroupEvent* e, const char* stage, int groupId, bool active);
 void BootLogIgeqPed(const char* tag, const CEntity* e);
 void BootLogIgeqAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted); //!< CPedGroupIntelligence::AddEvent: source entity checked against the ped pool flag first
+//! BOOTLOG155 CJVEL (log only, off by default, pure reads): NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220), player ped (FindPlayerPed()) only. `cj.in` / `cj.out` rows = full state (pos, move / turn speed, anim shift (local + world), rotations, heading, matrix, ground normal field_578 + dots) on entry to / exit from the scoped functions, `cj.upd` = CPed::UpdatePosition's wanted change d, `cj.anim` = RpAnimBlend velocity-extraction steps (per node: anim id, blend, time, root translation), `cj.mark` = plain snapshot; every row has a per-frame sequence number. Rows that start with the record number (`4219 CNV ...`, `4219 UPD ...`) follow the TS trace layout tr133.txt (hex only).
+struct Cjvel155Scope { const char* tag = nullptr; const CEntity* e = nullptr; Cjvel155Scope(const char* t, const CEntity* ent); ~Cjvel155Scope(); };
+void BootLogCjvelUpd(const CPed* p, float dx0, float dy0, float dx, float dy, const char* branch);
+bool BootLogCjvelAnimOn(const void* pedPosition); //!< window on and `pedPosition` is the player ped's m_vecAnimMovingShiftLocal
+void BootLogCjvelNamed(const char* tag, int a, std::initializer_list<std::pair<const char*, float>> fl);
+void BootLogCjvelMark(const char* tag, const CEntity* ent);
 void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)

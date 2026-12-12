@@ -2110,6 +2110,7 @@ void CPed::UpdatePosition()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPed::UpdatePosition", this); // BOOTLOG45 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPed::UpdatePosition", this); // BOOTLOG155 (log only)
 #endif
     if (CReplay::Mode == MODE_PLAYBACK) {
         return;
@@ -2193,6 +2194,9 @@ void CPed::UpdatePosition()
         m_fAimingRotation  += CTimer::GetTimeStep() * standingOn->AsPhysical()->m_vecTurnSpeed.z;
     }
 
+#ifdef NOTSA_STATEHASH
+    const float cj155dx0 = dx, cj155dy0 = dy; // BOOTLOG155 (log only): d before the limit
+#endif
     // Limit the change in velocity
     const auto standingOn2 = m_standingOnEntity;
     if (!standingOn2
@@ -2239,6 +2243,9 @@ void CPed::UpdatePosition()
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogCjvelUpd(this, cj155dx0, cj155dy0, dx, dy, standingOn ? "onEntity" : "ground"); // BOOTLOG155 (log only)
+#endif
     m_vecMoveSpeed.x += dx;
     m_vecMoveSpeed.y += dy;
 }
@@ -2735,6 +2742,7 @@ void CPed::SetCharCreatedBy(ePedCreatedBy createdBy) {
 void CPed::CalculateNewVelocity() {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPed::CalculateNewVelocity", this); // BOOTLOG45 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPed::CalculateNewVelocity", this); // BOOTLOG155 (log only)
 #endif
     const auto timeStep = CTimer::GetTimeStep();
 
@@ -5048,6 +5056,7 @@ void CPed::ProcessControl()
     const notsa::rr::Ped45Scope ped45("CPed::ProcessControl", this); // BOOTLOG45 (log only)
     const notsa::rr::Tm64Scope tm64(this); // BOOTLOG64 (log only)
     const notsa::rr::Los92Scope los92(this); // BOOTLOG92 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPed::ProcessControl", this); // BOOTLOG155 (log only)
     notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.pc", this, "inVeh,testShotInVeh,usesCol", { bInVehicle ? 1 : 0, bTestForShotInVehicle ? 1 : 0, GetUsesCollision() ? 1 : 0 }); // BOOTLOG121 NOTSA_BOOTLOG_TRACE: ProcessControl order (log only)
 #endif
     // x87 keeps the (x*x + y*y) + z*z sum in extended precision (0x406DA0 returns it in ST0 without a sqrt)
@@ -5224,16 +5233,31 @@ void CPed::ProcessControl()
         || bIsInTheAir
         || m_standingOnEntity
     ) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogCjvelMark("pc.before.CPhysical::ProcessControl", this); // BOOTLOG155 (log only)
+#endif
         CPhysical::ProcessControl(); // 0x5485E0
     } else {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogCjvelMark("pc.before.SkipPhysics", this); // BOOTLOG155 (log only)
+#endif
         CPhysical::SkipPhysics(); // 0x5433B0
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogCjvelMark("pc.after.physics", this); // BOOTLOG155 (log only)
+#endif
     RequestDelayedWeapon(); // 0x5E8910
     PlayFootSteps();        // 0x5E57F0
     bTestForBlockedPositions = false;
     bFallenDown = false;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogCjvelMark("pc.before.Intelligence::Process", this); // BOOTLOG155 (log only)
+#endif
     GetIntelligence()->Process(); // 0x608260
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogCjvelMark("pc.after.Intelligence::Process", this); // BOOTLOG155 (log only)
+#endif
     if (m_nPedState != PEDSTATE_DEAD) {
         CalculateNewVelocity(); // 0x5E4C50
     }

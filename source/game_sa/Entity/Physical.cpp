@@ -321,6 +321,7 @@ void CPhysical::ProcessControl()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ProcessControl", this); // BOOTLOG45 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPhysical::ProcessControl", this); // BOOTLOG155 (log only)
 #endif
     PHY31("p.ctl");
     if (!GetIsTypePed())
@@ -340,11 +341,23 @@ void CPhysical::ProcessControl()
         m_fDamageIntensity = 0.0f;
         CEntity::SafeCleanUpRef(m_pDamageEntity);
         m_pDamageEntity = nullptr;
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogCjvelMark("phys.before.ApplyFriction", this); // BOOTLOG155 (log only)
+#endif
         ApplyFriction();
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLogCjvelMark("phys.after.ApplyFriction", this); // BOOTLOG155 (log only)
+#endif
         if (!m_pAttachedTo || physicalFlags.bInfiniteMass)
         {
             ApplyGravity();
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLogCjvelMark("phys.after.ApplyGravity", this); // BOOTLOG155 (log only)
+#endif
             ApplyAirResistance();
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLogCjvelMark("phys.after.ApplyAirResistance", this); // BOOTLOG155 (log only)
+#endif
         }
     }
 }
@@ -353,6 +366,7 @@ void CPhysical::ProcessControl()
 void CPhysical::ProcessCollision() {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ProcessCollision", this); // BOOTLOG45 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPhysical::ProcessCollision", this); // BOOTLOG155 (log only)
 #endif
     PHY31("p.col");
     ZoneScoped;
@@ -903,6 +917,7 @@ void CPhysical::ApplyMoveSpeed()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ApplyMoveSpeed", this); // BOOTLOG45 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPhysical::ApplyMoveSpeed", this); // BOOTLOG155 (log only)
 #endif
     PHY31("p.ams");
     SH21_Z(this, "ApplyMoveSpeed", 0);
@@ -923,6 +938,7 @@ void CPhysical::ApplyTurnSpeed()
 {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPhysical::ApplyTurnSpeed", this); // BOOTLOG45 (log only)
+    const notsa::rr::Cjvel155Scope cj155("CPhysical::ApplyTurnSpeed", this); // BOOTLOG45 (log only)
 #endif
     PHY31("p.ats");
     SH21_Z(this, "ApplyTurnSpeed", 0);

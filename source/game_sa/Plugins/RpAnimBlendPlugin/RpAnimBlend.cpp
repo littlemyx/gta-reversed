@@ -723,6 +723,10 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
     const bool CheckExtractXVelocity      = ExtractVelocity && (!Extract3DVelocity || notsa::IsFixBugs());
 
     const float partialScale = 1.f - CalculateTotalBlendOfPartial(c, fd, CheckDontAddToPartial);
+#ifdef NOTSA_STATEHASH
+    const bool cj155 = ExtractVelocity && notsa::rr::BootLogCjvelAnimOn(gpAnimBlendClump->m_PedPosition); // BOOTLOG155 (log only): the player ped's root frame
+    if (cj155) notsa::rr::BootLogCjvelNamed("root.begin", (int)fd->BoneTag, { {"partialScale", partialScale}, {"skinned", IsSkinned ? 1.f : 0.f}, {"compressed", IsCompressed ? 1.f : 0.f}, {"is3D", Extract3DVelocity ? 1.f : 0.f} });
+#endif
 
     const auto GetVelocityFromTranslation = [&](CAnimBlendNode* node, const CVector& t) {
         return CVector{
@@ -757,6 +761,9 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
             CVector t;
             node->I_GetCurrentTranslation<IsCompressed>(t, partialScale); // 0x4CFC50 / 0x4CFE60
             currV += GetVelocityFromTranslation(node, t);
+#ifdef NOTSA_STATEHASH
+            if (cj155) notsa::rr::BootLogCjvelNamed("root.curr", (int)assoc->m_AnimId, { {"blend", assoc->m_BlendAmount}, {"time", assoc->m_CurrentTime}, {"tx", t.x}, {"ty", t.y}, {"tz", t.z}, {"currVx", currV.x}, {"currVy", currV.y} });
+#endif
         }
     }
 
@@ -814,6 +821,9 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
         i38++;
 #endif
 
+#ifdef NOTSA_STATEHASH
+        if (cj155) notsa::rr::BootLogCjvelNamed("root.node", (int)assoc->m_AnimId, { {"blend", assoc->m_BlendAmount}, {"blendExt", (float)AnimBlendNodeX87::BlendAmountExt(assoc, partialScale)}, {"time", assoc->m_CurrentTime}, {"timeStep", assoc->m_TimeStep}, {"flags", (float)assoc->m_Flags}, {"looped", looped ? 1.f : 0.f}, {"hasTrans", node->GetRootKF()->HasTranslation() ? 1.f : 0.f}, {"tx", t.x}, {"ty", t.y}, {"tz", t.z}, {"kfRemain", node->m_KFRemainingTime}, {"kfCurr", (float)node->m_KFCurr} });
+#endif
         if (!node->GetRootKF()->HasTranslation()) {
             continue;
         }
@@ -889,6 +899,9 @@ void FrameUpdateCallBackT(AnimBlendFrameData* fd, AnimBlendUpdateData* c) {
                     wsPos->z += loopedNextV.z;
                 }
             }
+#ifdef NOTSA_STATEHASH
+            if (cj155) notsa::rr::BootLogCjvelNamed("root.wsPos", (int)hasLoopedVelocity, { {"nextVx", nextV.x}, {"nextVy", nextV.y}, {"currVx", currV.x}, {"currVy", currV.y}, {"loopVx", loopedNextV.x}, {"loopVy", loopedNextV.y}, {"nextTx", nextT.x}, {"nextTy", nextT.y}, {"nextTz", nextT.z}, {"wsX", wsPos->x}, {"wsY", wsPos->y} });
+#endif
 
             // Apply translation (without the velocity)
             t->x = nextT.x - nextV.x;
@@ -1017,6 +1030,16 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     size_t             nodesCnt{};
 
     float totalTime{}, totalBlendAmnt{};
+#ifdef NOTSA_STATEHASH
+    const bool cj155 = notsa::rr::BootLogCjvelAnimOn(bd->m_PedPosition); // BOOTLOG155 (log only): the player ped's clump
+    if (cj155) {
+        notsa::rr::BootLogCjvelNamed("upd.begin", 0, { {"step", timeStep}, {"onScreen", isOnScreen ? 1.f : 0.f}, {"shiftLocalX", bd->m_PedPosition->x}, {"shiftLocalY", bd->m_PedPosition->y} });
+        int i155 = 0;
+        RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
+            notsa::rr::BootLogCjvelNamed("upd.assoc.pre", (int)a->m_AnimId, { {"idx", (float)i155++}, {"flags", (float)a->m_Flags}, {"playing", a->IsPlaying() ? 1.f : 0.f}, {"blend", a->m_BlendAmount}, {"blendDelta", a->m_BlendDelta}, {"speed", a->m_Speed}, {"timeStep", a->m_TimeStep}, {"time", a->m_CurrentTime} });
+        });
+    }
+#endif
 
     // 0x4D351F
     RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
@@ -1065,6 +1088,14 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     }
 #endif
 
+#ifdef NOTSA_STATEHASH
+    if (cj155) { // BOOTLOG155 (log only)
+        int i155 = 0;
+        RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
+            notsa::rr::BootLogCjvelNamed("upd.assoc.step", (int)a->m_AnimId, { {"idx", (float)i155++}, {"flags", (float)a->m_Flags}, {"playing", a->IsPlaying() ? 1.f : 0.f}, {"blend", a->m_BlendAmount}, {"blendDelta", a->m_BlendDelta}, {"speed", a->m_Speed}, {"timeStep", a->m_TimeStep}, {"time", a->m_CurrentTime}, {"totalTime", totalTime}, {"totalBlend", totalBlendAmnt} });
+        });
+    }
+#endif
     // Multiplier for `UpdateTime` below (Unused in the function, but kept for reference)
     const auto animTimeMult = totalTime == 0.f
         ? 1.f
@@ -1112,6 +1143,15 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     }
 #endif
     
+#ifdef NOTSA_STATEHASH
+    if (cj155) { // BOOTLOG155 (log only)
+        int i155 = 0;
+        RpAnimBlendClumpForEachAssociation(clump, [&](CAnimBlendAssociation* a) {
+            notsa::rr::BootLogCjvelNamed("upd.assoc.post", (int)a->m_AnimId, { {"idx", (float)i155++}, {"flags", (float)a->m_Flags}, {"playing", a->IsPlaying() ? 1.f : 0.f}, {"blend", a->m_BlendAmount}, {"time", a->m_CurrentTime}, {"timeStep", a->m_TimeStep} });
+        });
+        notsa::rr::BootLogCjvelNamed("upd.end", 0, { {"shiftLocalX", bd->m_PedPosition->x}, {"shiftLocalY", bd->m_PedPosition->y} });
+    }
+#endif
     // 0x4D3764
     RwFrameUpdateObjects(RpClumpGetFrame(clump));
 }

@@ -5802,6 +5802,239 @@ void BootLogFallTask(const char* tag, const CPed* ped, const char* branch, const
     if (const auto* a = Fa156PlayerAssoc()) Fa156State(h, a); else std::fprintf(h, " assoc=none");
     std::fprintf(h, " callers="); Dm153Callers(h); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG157 SHOT (log only, off by default, pure reads). NOTSA_BOOTLOG_SHOT=<file>, NOTSA_BOOTLOG_SHOT_FC=lo-hi[,..] (default 12168-12171), NOTSA_BOOTLOG_SHOT_PEDS (default 1027,3843). See statehash.h.
+const CEntity* g_Shot157Ent = nullptr;
+static bool s_sh157Active = false; static const CEntity* s_sh157Shooter = nullptr; static const CEntity* s_sh157Target = nullptr;
+static FILE* Sh157File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_SHOT", f, init); }
+static bool Sh157Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_SHOT") != nullptr;
+    if (!any || !g_recording || !Sh157File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_SHOT_FC", "12158-12171");
+    return Boot30In(ranges, (int)CTimer::GetFrameCounter());
+}
+bool BootLogShotOn() { return Sh157Win(); }
+bool BootLogShotActive() { return s_sh157Active && Sh157Win(); }
+static int Sh157Seq() { static unsigned fc = ~0u; static int seq = 0; const unsigned c = (unsigned)CTimer::GetFrameCounter(); if (c != fc) { fc = c; seq = 0; } return seq++; }
+static unsigned Sh157Bits(float v) { unsigned b; std::memcpy(&b, &v, 4); return b; }
+static void Sh157Callers(FILE* h) {
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[5] = {}; const USHORT c = RtlCaptureStackBackTrace(2, 5, bt, nullptr); // bt[0] = inside the function that called the log function, then its callers
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+}
+static void Sh157Vals(FILE* h, const char* names, const Bl121V* v, size_t n) {
+    std::string nm = names ? names : ""; size_t b = 0;
+    for (size_t k = 0; k < n; k++) {
+        size_t c = nm.find(',', b); if (c == std::string::npos) c = nm.size();
+        const std::string one = b < nm.size() ? nm.substr(b, c - b) : std::string("v") + std::to_string(k);
+        b = c + 1;
+        if (v[k].isF) std::fprintf(h, " %s=%08x/%.9g", one.c_str(), Sh157Bits(v[k].f), (double)v[k].f);
+        else std::fprintf(h, " %s=%lld", one.c_str(), v[k].i);
+    }
+}
+static FILE* Sh157Head(const char* tag) {
+    FILE* h = Sh157File();
+    std::fprintf(h, "shot.%s rec=%d fc=%u seq=%d rand=%llu", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Sh157Seq(), (unsigned long long)RandCountNow());
+    return h;
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogShotRow(const char* tag, const char* names, std::initializer_list<Bl121V> v, bool callers, const char* extra) {
+    if (!Sh157Win()) return;
+    FILE* h = Sh157Head(tag);
+    Sh157Vals(h, names, v.begin(), v.size());
+    if (extra) std::fprintf(h, " %s", extra);
+    if (callers) { std::fprintf(h, " callers="); Sh157Callers(h); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+static int Sh157Handle(const CEntity* e) {
+    if (!e) return -1;
+    if (e->GetIsTypePed()) return (int)CPools::GetPedRef(const_cast<CPed*>(static_cast<const CPed*>(e)));
+    if (e->GetIsTypeVehicle()) return (int)CPools::GetVehicleRef(const_cast<CVehicle*>(static_cast<const CVehicle*>(e)));
+    return -1;
+}
+static void Sh157F(FILE* h, const char* n, float v) { std::fprintf(h, " %s=%08x/%.9g", n, Sh157Bits(v), (double)v); }
+static void Sh157V3(FILE* h, const char* n, const CVector& v) { char b[32]; std::snprintf(b, sizeof b, "%s.x", n); Sh157F(h, b, v.x); std::snprintf(b, sizeof b, "%s.y", n); Sh157F(h, b, v.y); std::snprintf(b, sizeof b, "%s.z", n); Sh157F(h, b, v.z); }
+static void Sh157EntStr(FILE* h, const char* pre, const CEntity* e) {
+    std::fprintf(h, " %s=%s", pre, e ? "" : "null");
+    if (!e) return;
+    std::fprintf(h, "type%d:h%d:m%d", (int)e->GetType(), Sh157Handle(e), (int)e->m_nModelIndex);
+}
+static void Sh157Mat(FILE* h, const char* n, const CMatrix& m) {
+    char b[32];
+    std::snprintf(b, sizeof b, "%s.r", n); Sh157V3(h, b, m.GetRight()); std::snprintf(b, sizeof b, "%s.f", n); Sh157V3(h, b, m.GetForward());
+    std::snprintf(b, sizeof b, "%s.u", n); Sh157V3(h, b, m.GetUp()); std::snprintf(b, sizeof b, "%s.p", n); Sh157V3(h, b, m.GetPosition());
+}
+static void Sh157RwMat(FILE* h, const char* n, const RwMatrix* m) {
+    if (!m) { std::fprintf(h, " %s=null", n); return; }
+    char b[32];
+    std::snprintf(b, sizeof b, "%s.r", n); Sh157V3(h, b, CVector{ m->right.x, m->right.y, m->right.z }); std::snprintf(b, sizeof b, "%s.u", n); Sh157V3(h, b, CVector{ m->up.x, m->up.y, m->up.z });
+    std::snprintf(b, sizeof b, "%s.a", n); Sh157V3(h, b, CVector{ m->at.x, m->at.y, m->at.z }); std::snprintf(b, sizeof b, "%s.p", n); Sh157V3(h, b, CVector{ m->pos.x, m->pos.y, m->pos.z });
+}
+static const std::vector<int>& Sh157Peds() {
+    static const std::vector<int> ids = [] { std::vector<int> r; const char* e = std::getenv("NOTSA_BOOTLOG_SHOT_PEDS"); std::string s = e && *e ? e : "1027,3843"; size_t b = 0;
+        while (b < s.size()) { size_t c = s.find(',', b); if (c == std::string::npos) c = s.size(); if (c > b) r.push_back(std::atoi(s.substr(b, c - b).c_str())); b = c + 1; } return r; }();
+    return ids;
+}
+bool BootLogShotWatch(const CEntity* e) {
+    if (!e || !e->GetIsTypePed()) return false;
+    if (e == s_sh157Target) return true;
+    const int hd = Sh157Handle(e);
+    for (const int x : Sh157Peds()) if (x == hd) return true;
+    return false;
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogShotEnt(const char* tag, const CEntity* e) {
+    if (!Sh157Win()) return;
+    FILE* h = Sh157Head("ent"); std::fprintf(h, " tag=%s", tag);
+    Sh157EntStr(h, "e", e);
+    if (e) {
+        std::fprintf(h, " ptr=%p", (const void*)e);
+        Sh157V3(h, "pos", e->GetPosition()); Sh157F(h, "heading", e->GetHeading());
+        if (e->m_matrix) Sh157Mat(h, "mat", const_cast<CEntity*>(e)->GetMatrix());
+        if (e->GetIsTypePed()) {
+            const auto* p = static_cast<const CPed*>(e);
+            Sh157F(h, "curRot", p->m_fCurrentRotation); Sh157F(h, "aimRot", p->m_fAimingRotation);
+            Sh157V3(h, "move", p->m_vecMoveSpeed);
+            std::fprintf(h, " usesCol=%d alive=%d inVeh=%d testShotInVeh=%d attached=%d state=%d", (int)p->GetUsesCollision(), (int)p->IsAlive(), (int)p->bInVehicle, (int)p->bTestForShotInVehicle, (int)(p->m_pAttachedTo != nullptr), (int)p->m_nPedState);
+        }
+        Sh157F(h, "boundRadius", e->GetModelInfo() ? e->GetModelInfo()->GetColModel() ? e->GetModelInfo()->GetColModel()->GetBoundRadius() : -1.f : -1.f);
+        if (const auto* mi = e->GetModelInfo(); mi && mi->GetColModel()) { // the static col model of the model info
+            const auto* cm = mi->GetColModel();
+            Sh157V3(h, "st.bs", cm->m_boundSphere.m_vecCenter); Sh157F(h, "st.bs.r", cm->m_boundSphere.m_fRadius); Sh157V3(h, "st.bmin", cm->m_boundBox.m_vecMin); Sh157V3(h, "st.bmax", cm->m_boundBox.m_vecMax);
+        }
+        if (e->GetIsTypePed()) if (auto* pmi = CModelInfo::GetModelInfo(e->m_nModelIndex)->AsPedModelInfoPtr(); pmi && pmi->m_pHitColModel) {
+            const auto* cm = pmi->m_pHitColModel;
+            std::fprintf(h, " hit.nsph=%d", cm->m_pColData ? (int)cm->m_pColData->m_nNumSpheres : -1);
+            Sh157V3(h, "hit.bs", cm->m_boundSphere.m_vecCenter); Sh157F(h, "hit.bs.r", cm->m_boundSphere.m_fRadius); Sh157V3(h, "hit.bmin", cm->m_boundBox.m_vecMin); Sh157V3(h, "hit.bmax", cm->m_boundBox.m_vecMax);
+        }
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogShotPedRef(const char* tag, int pedRef) {
+    if (!Sh157Win()) return;
+    BootLogShotEnt(tag, CPools::GetPed(pedRef));
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Shot157Scope::Shot157Scope(const CEntity* shooter, const CEntity* target, int weaponType) {
+    if (!Sh157Win()) return;
+    on = true; rc0 = (unsigned long long)RandCountNow(); s_sh157Active = true; s_sh157Shooter = shooter; s_sh157Target = target;
+    FILE* h = Sh157Head("fih.scope.in"); Sh157EntStr(h, "shooter", shooter); Sh157EntStr(h, "target", target); std::fprintf(h, " weapon=%d callers=", weaponType); Sh157Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Shot157Scope::~Shot157Scope() {
+    if (!on) return;
+    const unsigned long long rc1 = (unsigned long long)RandCountNow();
+    FILE* h = Sh157Head("fih.scope.out"); std::fprintf(h, " draws=%llu\n", rc1 - rc0); std::fflush(h);
+    s_sh157Active = false; s_sh157Shooter = nullptr; s_sh157Target = nullptr; g_Shot157Ent = nullptr;
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogShotLosIn(const CEntity* ignoreEnt, const void* fromV, const void* toV, bool dead, bool bikers, bool tyres, float spreadRate) {
+    if (!Sh157Win()) return;
+    const auto& from = *static_cast<const CVector*>(fromV); const auto& to = *static_cast<const CVector*>(toV);
+    FILE* h = Sh157Head("fih.los.in"); Sh157V3(h, "from", from); Sh157V3(h, "to", to); Sh157EntStr(h, "ignore", ignoreEnt);
+    std::fprintf(h, " inclDead=%d inclBikers=%d inclTyres=%d", (int)dead, (int)bikers, (int)tyres); Sh157F(h, "spreadRate", spreadRate);
+    std::fprintf(h, " callers="); Sh157Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+    for (const int x : Sh157Peds()) BootLogShotPedRef("los.in.watched", x);
+    if (s_sh157Target && s_sh157Target->GetIsTypePed()) BootLogShotEnt("los.in.target", s_sh157Target);
+}
+void BootLogShotLosOut(bool ret, const CEntity* hit, const void* cpV) {
+    if (!Sh157Win()) return;
+    const auto& cp = *static_cast<const CColPoint*>(cpV);
+    FILE* h = Sh157Head("fih.los.out"); std::fprintf(h, " ret=%d", (int)ret); Sh157EntStr(h, "hit", hit);
+    Sh157V3(h, "cp.pos", cp.m_vecPoint); Sh157V3(h, "cp.nrm", cp.m_vecNormal);
+    std::fprintf(h, " cp.pieceA=%d cp.pieceB=%d cp.surfA=%d cp.surfB=%d", (int)cp.m_nPieceTypeA, (int)cp.m_nPieceTypeB, (int)cp.m_nSurfaceTypeA, (int)cp.m_nSurfaceTypeB); Sh157F(h, "cp.depth", cp.m_fDepth);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogShotColModel(const CEntity* ped, const void* cmV) {
+    if (!Sh157Win() || !BootLogShotWatch(ped) || !cmV) return;
+    const auto* cm = static_cast<const CColModel*>(cmV);
+    FILE* h = Sh157Head("col.model"); Sh157EntStr(h, "ped", ped); std::fprintf(h, " cm=%p nsph=%d", cmV, cm->m_pColData ? (int)cm->m_pColData->m_nNumSpheres : -1);
+    Sh157V3(h, "bs", cm->m_boundSphere.m_vecCenter); Sh157F(h, "bs.r", cm->m_boundSphere.m_fRadius); Sh157V3(h, "bmin", cm->m_boundBox.m_vecMin); Sh157V3(h, "bmax", cm->m_boundBox.m_vecMax);
+    std::fprintf(h, "\n"); std::fflush(h);
+    if (cm->m_pColData)
+        for (int i = 0; i < (int)cm->m_pColData->m_nNumSpheres; i++) {
+            const auto& s = cm->m_pColData->m_pSpheres[i];
+            FILE* g = Sh157Head("col.sphere"); std::fprintf(g, " i=%d", i); Sh157V3(g, "c", s.m_vecCenter); Sh157F(g, "r", s.m_fRadius);
+            if (ped) { const auto& M = const_cast<CEntity*>(ped)->GetMatrix(); const CVector w{ s.m_vecCenter.x * M.GetRight().x + s.m_vecCenter.y * M.GetForward().x + s.m_vecCenter.z * M.GetUp().x + M.GetPosition().x, s.m_vecCenter.x * M.GetRight().y + s.m_vecCenter.y * M.GetForward().y + s.m_vecCenter.z * M.GetUp().y + M.GetPosition().y, s.m_vecCenter.x * M.GetRight().z + s.m_vecCenter.y * M.GetForward().z + s.m_vecCenter.z * M.GetUp().z + M.GetPosition().z }; Sh157V3(g, "world", w); }
+            std::fprintf(g, " mat=%d piece=%d\n", (int)s.m_Surface.m_nMaterial, (int)s.m_Surface.m_nPiece); std::fflush(g);
+        }
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogShotAnim(const char* tag, const void* clumpV, const void* cmV, const void* hierV, const void* wm1V) {
+    if (!Sh157Win() || !clumpV) return;
+    const CPed* ped = nullptr;
+    if (auto* pool = GetPedPool()) for (int i = 0; i < (int)pool->GetSize(); i++) { const CPed* p = pool->GetAt(i); if (p && (const void*)p->GetRpClump() == clumpV) { ped = p; break; } }
+    if (!ped || !BootLogShotWatch(ped)) return;
+    auto* clump = static_cast<RpClump*>(const_cast<void*>(clumpV)); const auto* cm = static_cast<const CColModel*>(cmV); auto* hier = static_cast<RpHAnimHierarchy*>(const_cast<void*>(hierV));
+    FILE* h = Sh157Head("anim.in"); std::fprintf(h, " tag=%s", tag); Sh157EntStr(h, "ped", ped); std::fprintf(h, " clump=%p hier=%p numNodes=%d", clumpV, hierV, hier ? (int)hier->numNodes : -1);
+    Sh157RwMat(h, "clumpFrame", RpClumpGetFrame(clump) ? RwFrameGetMatrix(RpClumpGetFrame(clump)) : nullptr); Sh157RwMat(h, "workInv", static_cast<const RwMatrix*>(wm1V));
+    std::fprintf(h, " callers="); Sh157Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+    if (!cm || !cm->m_pColData || !hier) return;
+    const auto* ma = RpHAnimHierarchyGetMatrixArray(hier);
+    for (int i = 0; i < (int)cm->m_pColData->m_nNumSpheres && i < CPedModelInfo::NUM_PED_COL_NODE_INFOS; i++) {
+        const auto& ni = CPedModelInfo::m_pColNodeInfos[i]; const auto& s = cm->m_pColData->m_pSpheres[i];
+        const int idx = RpHAnimIDGetIndex(hier, ni.m_nBoneID);
+        FILE* g = Sh157Head("anim.sphere"); std::fprintf(g, " tag=%s i=%d bone=%d node=%d", tag, i, (int)ni.m_nBoneID, idx);
+        Sh157V3(g, "local", ni.m_vecCenter); Sh157F(g, "nodeR", ni.m_fRadius);
+        if (idx >= 0 && idx < (int)hier->numNodes) Sh157RwMat(g, "bone", &ma[idx]);
+        Sh157V3(g, "result", s.m_vecCenter); Sh157F(g, "r", s.m_fRadius);
+        if (ped->m_matrix) { const auto& M = const_cast<CPed*>(ped)->GetMatrix(); const CVector& c = s.m_vecCenter; Sh157V3(g, "world", CVector{ c.x * M.GetRight().x + c.y * M.GetForward().x + c.z * M.GetUp().x + M.GetPosition().x, c.x * M.GetRight().y + c.y * M.GetForward().y + c.z * M.GetUp().y + M.GetPosition().y, c.x * M.GetRight().z + c.y * M.GetForward().z + c.z * M.GetUp().z + M.GetPosition().z }); }
+        std::fprintf(g, "\n"); std::fflush(g);
+    }
+    const int sidx = RpHAnimIDGetIndex(hier, (int)BONE_SPINE1);
+    FILE* g = Sh157Head("anim.bound"); std::fprintf(g, " tag=%s spineNode=%d", tag, sidx); if (sidx >= 0 && sidx < (int)hier->numNodes) Sh157RwMat(g, "spine", &ma[sidx]);
+    Sh157V3(g, "bs", cm->m_boundSphere.m_vecCenter); Sh157F(g, "bs.r", cm->m_boundSphere.m_fRadius); Sh157V3(g, "bmin", cm->m_boundBox.m_vecMin); Sh157V3(g, "bmax", cm->m_boundBox.m_vecMax); std::fprintf(g, "\n"); std::fflush(g);
+}
+void BootLogShotAssocList(const char* tag, const void* clumpV) { // every association of a watched ped (end of the anim update)
+    if (!Sh157Win() || !clumpV) return;
+    const CPed* ped = nullptr;
+    if (auto* pool = GetPedPool()) for (int i = 0; i < (int)pool->GetSize(); i++) { const CPed* p = pool->GetAt(i); if (p && (const void*)p->GetRpClump() == clumpV) { ped = p; break; } }
+    if (!ped || !BootLogShotWatch(ped)) return;
+    auto* clump = static_cast<RpClump*>(const_cast<void*>(clumpV));
+    if (!RpAnimBlendClumpIsInitialized(clump)) return;
+    int n = 0;
+    for (auto* a = RpAnimBlendClumpGetFirstAssociation(clump); a && n < 64; a = RpAnimBlendGetNextAssociation(a), n++) {
+        FILE* h = Sh157Head("assoc.item"); std::fprintf(h, " tag=%s", tag); Sh157EntStr(h, "ped", ped); std::fprintf(h, " n=%d assoc=%p id=%d group=%d flags=%04x/%u", n, (const void*)a, (int)a->m_AnimId, (int)a->m_AnimGroupId, (unsigned)a->m_Flags, (unsigned)a->m_Flags);
+        Sh157F(h, "time", a->m_CurrentTime); Sh157F(h, "blend", a->m_BlendAmount); Sh157F(h, "delta", a->m_BlendDelta); Sh157F(h, "speed", a->m_Speed); Sh157F(h, "timeStep", a->m_TimeStep);
+        Sh157F(h, "total", a->m_BlendHier ? a->m_BlendHier->m_fTotalTime : -1.f); std::fprintf(h, "\n"); std::fflush(h);
+    }
+    FILE* h = Sh157Head("assoc.count"); std::fprintf(h, " tag=%s", tag); Sh157EntStr(h, "ped", ped); std::fprintf(h, " n=%d\n", n); std::fflush(h);
+}
+void BootLogShotLine(const void* wsV, const void* trV, const void* osV, int boxHit, int numSpheres, float maxTouch) {
+    if (!Sh157Win() || !g_Shot157Ent) return;
+    const auto& ws = *static_cast<const CColLine*>(wsV); const auto& os = *static_cast<const CColLine*>(osV); const auto& tr = *static_cast<const CMatrix*>(trV);
+    FILE* h = Sh157Head("cl.line"); Sh157EntStr(h, "ped", g_Shot157Ent); Sh157V3(h, "ws.s", ws.m_vecStart); Sh157V3(h, "ws.e", ws.m_vecEnd); Sh157V3(h, "os.s", os.m_vecStart); Sh157V3(h, "os.e", os.m_vecEnd);
+    Sh157Mat(h, "tr", tr); std::fprintf(h, " boxHit=%d nsph=%d", boxHit, numSpheres); Sh157F(h, "maxTouch", maxTouch); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogShotSphere(int i, const void* spV, float dBefore, float dAfter, bool ret, const void* osV, const void* cpV) {
+    if (!Sh157Win() || !g_Shot157Ent) return;
+    const auto& s = *static_cast<const CColSphere*>(spV); const auto& os = *static_cast<const CColLine*>(osV); const auto& cp = *static_cast<const CColPoint*>(cpV);
+    // distance of the sphere centre from the ray (object space), double precision, read only
+    const double sx = os.m_vecStart.x, sy = os.m_vecStart.y, sz = os.m_vecStart.z;
+    const double dx = (double)os.m_vecEnd.x - sx, dy = (double)os.m_vecEnd.y - sy, dz = (double)os.m_vecEnd.z - sz;
+    const double cx = (double)s.m_vecCenter.x - sx, cy = (double)s.m_vecCenter.y - sy, cz = (double)s.m_vecCenter.z - sz;
+    const double len2 = dx * dx + dy * dy + dz * dz; double t = len2 > 0 ? (cx * dx + cy * dy + cz * dz) / len2 : 0.0;
+    const double tc = t < 0 ? 0 : t > 1 ? 1 : t;
+    const auto dist = [&](double tt) { const double ex = cx - tt * dx, ey = cy - tt * dy, ez = cz - tt * dz; return std::sqrt(ex * ex + ey * ey + ez * ez); };
+    FILE* h = Sh157Head("cl.sphere"); Sh157EntStr(h, "ped", g_Shot157Ent); std::fprintf(h, " i=%d", i); Sh157V3(h, "c", s.m_vecCenter); Sh157F(h, "r", s.m_fRadius);
+    std::fprintf(h, " lineDist=%.9g segDist=%.9g t=%.9g hitByDist=%d ret=%d hit=%d", dist(t), dist(tc), t, (int)(dist(t) <= (double)s.m_fRadius), (int)ret, (int)(dAfter < dBefore));
+    Sh157F(h, "depthBefore", dBefore); Sh157F(h, "depthAfter", dAfter);
+    if (dAfter < dBefore) { Sh157V3(h, "cp.os", cp.m_vecPoint); Sh157V3(h, "cp.nrm", cp.m_vecNormal); std::fprintf(h, " cp.pieceA=%d cp.pieceB=%d cp.surfA=%d cp.surfB=%d", (int)cp.m_nPieceTypeA, (int)cp.m_nPieceTypeB, (int)cp.m_nSurfaceTypeA, (int)cp.m_nSurfaceTypeB); Sh157F(h, "cp.depth", cp.m_fDepth); }
+    std::fprintf(h, " mat=%d piece=%d\n", (int)s.m_Surface.m_nMaterial, (int)s.m_Surface.m_nPiece); std::fflush(h);
+}
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }
 static bool Cj155Win() {

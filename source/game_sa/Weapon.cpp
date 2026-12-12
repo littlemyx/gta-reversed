@@ -1774,7 +1774,15 @@ static double FireInstantHit_Rand01() {
 
 //! NOTSA: `CGeneral::GetRandomNumberInRange<float>` (0x41BD90), but without the assertion
 static float FireInstantHit_RandomInRange(float lo, float hi) {
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only): the same single draw, split so the raw value / ordinal can be read
+    const auto o157 = notsa::rr::RandCountNow();
+    const int  raw157 = rand();
+    const float res157 = (float)((x87d)lo + X87R(((x87d)hi - (x87d)lo) * ((x87d)raw157 * (x87d)RAND_MAX_FLOAT_RECIPROCAL)));
+    notsa::rr::BootLogShotRow("fih.randRange", "ord,raw,lo,hi,res", { (unsigned long long)o157, raw157, lo, hi, res157 });
+    return res157;
+#else
     return (float)((x87d)lo + X87R(((x87d)hi - (x87d)lo) * FireInstantHit_Rand01()));
+#endif
 }
 
 /*!
@@ -1813,6 +1821,7 @@ static void FireInstantHit_ApplyRandomSpread(CVector& pt, float spread) {
     pt.y = (float)(pt.y + offsY);
     pt.z = offsZ + pt.z;
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogShotRow("fih.spread", "ordZ,ordY,ordX,rawZ,rawY,rawX,rz,ry,rx,spread,bx,by,bz,ax,ay,az", { (unsigned long long)o142z, (unsigned long long)o142y, (unsigned long long)o142x, raw142z, raw142y, raw142x, rz, ry, (float)rx, spread, ptBefore114.x, ptBefore114.y, ptBefore114.z, pt.x, pt.y, pt.z });
     notsa::rr::BootLog114Row("fih.spread", s_fih114Ent, nullptr, "start,endBefore,endAfter,spread,rz,ry,rx",
         { s_fih114Start.x, s_fih114Start.y, s_fih114Start.z, ptBefore114.x, ptBefore114.y, ptBefore114.z, pt.x, pt.y, pt.z, spread, rz, ry, (float)rx }, true);
     // BOOTLOG142 (NOTSA_BOOTLOG_TRACE rows): ordinal = RandCountNow() before the draw (not advanced when isoDepth>0: the draw is in a RandIsolate scope and only isoTot counts it)
@@ -1899,6 +1908,12 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
     s_fih114Start = start; s_fih114Ent = firingEntity; // BOOTLOG114 (log only)
     notsa::rr::BootLog114Row("fih.in", firingEntity, targetEntity, "origin,muzzle,target,hasTarget,type",
         { origin->x, origin->y, origin->z, muzzlePosn->x, muzzlePosn->y, muzzlePosn->z, target ? target->x : 0.f, target ? target->y : 0.f, target ? target->z : 0.f, target ? 1.f : 0.f, (float)m_Type }, true);
+    // BOOTLOG157 SHOT (log only, pure reads)
+    const notsa::rr::Shot157Scope sh157(firingEntity, targetEntity, (int)m_Type);
+    notsa::rr::BootLogShotRow("fih.in", "weapon,state,ammoClip,ammoTotal,arg6,muzzleFlag,hasTarget,hasDriveBy,ox,oy,oz,mx,my,mz,tx,ty,tz,startx,starty,startz", { (int)m_Type, (int)m_State, (int)m_AmmoInClip, (int)m_TotalAmmo, (int)arg6, (int)muzzle, (int)(target != nullptr), (int)(originForDriveBy != nullptr),
+        origin->x, origin->y, origin->z, muzzlePosn->x, muzzlePosn->y, muzzlePosn->z, target ? target->x : 0.f, target ? target->y : 0.f, target ? target->z : 0.f, start.x, start.y, start.z }, true);
+    notsa::rr::BootLogShotEnt("shooter", firingEntity);
+    notsa::rr::BootLogShotEnt("targetEntity", targetEntity);
 #endif
 
     CTaskSimpleUseGun* taskUseGun{};
@@ -1914,12 +1929,23 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
         spread = 0.f;
         CWorld::fWeaponSpreadRate = SHOTGUN_SPREAD_RATE / wi->m_fAccuracy;
     }
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
+    notsa::rr::BootLogShotRow("fih.params", "range,wiAccuracy,pedWeaponAccuracy,spread,gunReachedTarget,doomAim,hasPlayerData,ducking,skipAim,isPlayer,inVehicle,attachedTo,spreadRate,rangeMul", { wi->m_fWeaponRange, wi->m_fAccuracy, ped ? (int)ped->m_nWeaponAccuracy : -1, spread,
+        ped ? (int)ped->m_pedIK.bGunReachedTarget : -1, ped ? (int)ped->bDoomAim : -1, (int)(ped && ped->GetPlayerData()), ped ? (int)ped->bIsDucking : -1, (int)(taskUseGun && taskUseGun->m_SkipAim), ped ? (int)ped->IsPlayer() : -1,
+        ped ? (int)ped->bInVehicle : -1, ped ? (int)(ped->m_pAttachedTo != nullptr) : -1, CWorld::fWeaponSpreadRate, targetEntity ? TargetWeaponRangeMultiplier(targetEntity, ped) : -1.f });
+#endif
 
     // Does the hit test (used by every case below)
     const auto DoLineOfSight = [&](const CVector& from) {
         CBirds::HandleGunShot(&from, &endPt);
         CShadows::GunShotSetsOilOnFire(from, endPt);
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads; the return value is only read here)
+        notsa::rr::BootLogShotLosIn(CWorld::pIgnoreEntity, &from, &endPt, CWorld::bIncludeDeadPeds, CWorld::bIncludeBikers, CWorld::bIncludeCarTyres, CWorld::fWeaponSpreadRate);
+        const bool los157 = CWorld::ProcessLineOfSight(from, endPt, colPoint, hitEntity, true, true, true, true, true, false, false, true);
+        notsa::rr::BootLogShotLosOut(los157, hitEntity, &colPoint);
+#else
         CWorld::ProcessLineOfSight(from, endPt, colPoint, hitEntity, true, true, true, true, true, false, false, true);
+#endif
     };
 
     // 0x7407C1 - Default aiming (Direction of the shooter, with some inaccuracy)
@@ -1992,6 +2018,10 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
         DoLineOfSight(start);
     };
 
+#ifdef NOTSA_STATEHASH // BOOTLOG157
+    notsa::rr::BootLogShotRow("fih.branch", "skipAim,hasPed,hasTargetEnt,hasTarget", { (int)(taskUseGun && taskUseGun->m_SkipAim), (int)(ped != nullptr), (int)(targetEntity != nullptr), (int)(target != nullptr) }, false,
+        (taskUseGun && taskUseGun->m_SkipAim) ? "branch=skipAim" : !ped ? "branch=noPed->default" : (!targetEntity && !target) ? "branch=playerNoTarget" : "branch=aiTarget");
+#endif
     if (taskUseGun && taskUseGun->m_SkipAim) { // 0x73FC94 (NOTE: Offset 0xE of the task)
         // Shoot straight ahead from the hand of the ped
         endPt = CVector{ wi->m_fWeaponRange, 0.f, 0.f };
@@ -2087,6 +2117,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
             }
         }
     } else { // 0x73FDF2 - AI shooting at a target
+#ifdef NOTSA_STATEHASH // BOOTLOG157
+        notsa::rr::BootLogShotRow("fih.ai.gate", "gunReachedTarget,arg6,pass", { (int)ped->m_pedIK.bGunReachedTarget, (int)arg6, (int)(ped->m_pedIK.bGunReachedTarget || arg6) });
+#endif
         if (ped->m_pedIK.bGunReachedTarget || arg6) { // Otherwise there's no line of sight test, and `hitEntity` stays null
             //> 0x73FE0A - Find the point to shoot at
             if (!target) {
@@ -2103,6 +2136,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
             } else {
                 endPt = *target;
             }
+#ifdef NOTSA_STATEHASH // BOOTLOG157
+            notsa::rr::BootLogShotRow("fih.ai.targetpt", "fromTargetPtr,targetIsPed,hasPlayerData,x,y,z,startx,starty,startz", { (int)(target != nullptr), (int)(targetEntity && targetEntity->GetIsTypePed()), (int)(ped->GetPlayerData() != nullptr), endPt.x, endPt.y, endPt.z, start.x, start.y, start.z });
+#endif
 
             //> 0x73FE81 - Direction to the point (Note: The X and Z components are not rounded to float before being used)
             {
@@ -2118,6 +2154,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
                 endPt.y = (float)(invMag * dy);
                 endPt.z = (float)(invMag * dz);
                 dir     = endPt;
+#ifdef NOTSA_STATEHASH // BOOTLOG157
+                notsa::rr::BootLogShotRow("fih.ai.dir", "dx,dy,dz,mag,invMag,dirx,diry,dirz", { (float)dx, (float)dy, (float)dz, (float)mag, (float)invMag, endPt.x, endPt.y, endPt.z });
+#endif
             }
 
             // 0x73FF11 - Shoot as far as the weapon can
@@ -2127,6 +2166,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
                 (x87d)TargetWeaponRangeMultiplier(targetEntity, ped) * wi->m_fWeaponRange
             );
 
+#ifdef NOTSA_STATEHASH // BOOTLOG157
+            notsa::rr::BootLogShotRow("fih.ai.afterRange", "endx,endy,endz,spread,rangeMul,range", { endPt.x, endPt.y, endPt.z, spread, TargetWeaponRangeMultiplier(targetEntity, ped), wi->m_fWeaponRange });
+#endif
             const auto playerData = ped->GetPlayerData();
             if (!playerData || spread == 0.f) { // 0x7401DA
                 if (spread > 0.f) {
@@ -2182,6 +2224,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
                 CWorld::bIncludeDeadPeds = true;
             }
             CWorld::bIncludeBikers = true;
+#ifdef NOTSA_STATEHASH // BOOTLOG157
+            notsa::rr::BootLogShotRow("fih.ai.final", "startx,starty,startz,endx,endy,endz,spread", { start.x, start.y, start.z, endPt.x, endPt.y, endPt.z, spread });
+#endif
 
             DoLineOfSight(start);
         }

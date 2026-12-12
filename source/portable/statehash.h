@@ -804,6 +804,25 @@ void BootLogFallChk(const char* tag);
 void BootLogFallChkClump(const char* tag, const RpClump* clump);
 void BootLogFallCreate(const char* tag, int group, int animId, float blendDelta, const CAnimBlendAssociation* res);
 void BootLogFallTask(const char* tag, const CPed* ped, const char* branch, const void* taskAnim, std::initializer_list<std::pair<const char*, float>> fl);
+//! BOOTLOG157 SHOT (log only, off by default, pure reads): NOTSA_BOOTLOG_SHOT=<file>, NOTSA_BOOTLOG_SHOT_FC=lo-hi[,..] (CTimer frame counter, default 12158-12171), NOTSA_BOOTLOG_SHOT_PEDS=<ped handles to watch, default 1027,3843>.
+//!   Rows `shot.<tag> rec fc seq rand=<RandCount> name=hex/dec ... callers=..`: fih.* = CWeapon::FireInstantHit (entry, branch, aim / spread / rand draws, LOS in / out), ent = entity state (pos / heading / matrix / col bounds),
+//!   los.ped = every ped a line-of-sight test considers, anim.* = CPedModelInfo::AnimatePedColModelSkinned(World) of a watched ped (clump matrix, bone matrices, node centres, resulting sphere centres), col.* = the col model
+//!   the ped LOS test uses, cl.* = CCollision::ProcessLineOfSight on a watched ped (line in world / object space, per sphere: centre, radius, distance from the ray, result).
+extern const CEntity* g_Shot157Ent; //!< the watched ped whose col model CWorld is line-testing right now (null otherwise)
+bool BootLogShotOn();
+bool BootLogShotActive(); //!< inside a CWeapon::FireInstantHit of the window
+bool BootLogShotWatch(const CEntity* e);
+void BootLogShotRow(const char* tag, const char* names, std::initializer_list<Bl121V> v, bool callers = false, const char* extra = nullptr);
+void BootLogShotEnt(const char* tag, const CEntity* e);
+void BootLogShotPedRef(const char* tag, int pedRef);
+struct Shot157Scope { bool on = false; unsigned long long rc0 = 0; Shot157Scope(const CEntity* shooter, const CEntity* target, int weaponType); ~Shot157Scope(); };
+void BootLogShotLosIn(const CEntity* ignoreEnt, const void* from, const void* to, bool dead, bool bikers, bool tyres, float spreadRate);
+void BootLogShotLosOut(bool ret, const CEntity* hit, const void* colPoint);
+void BootLogShotColModel(const CEntity* ped, const void* colModel);
+void BootLogShotAnim(const char* tag, const void* clump, const void* colModel, const void* hierarchy, const void* workMat1);
+void BootLogShotAssocList(const char* tag, const void* clump);
+void BootLogShotLine(const void* lineWS, const void* transform, const void* lineOS, int boxHit, int numSpheres, float maxTouchDist);
+void BootLogShotSphere(int i, const void* sphere, float depthBefore, float depthAfter, bool ret, const void* lineOS, const void* colPoint);
 void BootLogDmAddEvent(const void* intel, int outerType, int innerType, const CEntity* src, const char* why, bool accepted);
 bool BootLog121SphWant(const CEntity* e); //!< SPH: window on + ped slot watched
 void BootLog121Sph(const CEntity* ped, const void* colModel); //!< SPH: sph.skin / sph.bound / sph.clump / sph.hier / sph.bone rows (call right after AnimatePedColModelSkinned)

@@ -1809,6 +1809,12 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
 #ifdef NOTSA_STATEHASH
             notsa::rr::g_Cross36Ent = entity;
 #endif
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
+            if (notsa::rr::g_Shot157Ent) {
+                notsa::rr::BootLogShotRow("los.enlarge", "makeBiggerBy,weaponSpreadRate,distToStart,minTouchIn", { makeBiggerBy, fWeaponSpreadRate, (entity->GetPosition() - colLine.m_vecStart).Magnitude(), localMinTouchDist });
+            }
+            const float touch157 = localMinTouchDist;
+#endif
             if (CCollision::ProcessLineOfSight(
                     colLine,
                     entity->GetMatrix(),
@@ -1823,6 +1829,9 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
             }
 #ifdef NOTSA_STATEHASH
             notsa::rr::g_Cross36Ent = nullptr;
+            if (notsa::rr::g_Shot157Ent) { // BOOTLOG157
+                notsa::rr::BootLogShotRow("los.ped.result", "touchIn,touchOut,isOutEntity", { touch157, localMinTouchDist, (int)(outEntity == entity) });
+            }
 #endif
 
             if (makeBiggerBy > 0.0f) {
@@ -1854,6 +1863,10 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
             notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.los.ped", ped, "usesCol,attached,alive,inVeh,testShotInVeh,inclBikers,inclDead", { ped->GetUsesCollision() ? 1 : 0, ped->m_pAttachedTo ? 1 : 0, ped->IsAlive() ? 1 : 0,
                 ped->bInVehicle ? 1 : 0, ped->bTestForShotInVehicle ? 1 : 0, bIncludeBikers ? 1 : 0, bIncludeDeadPeds ? 1 : 0 });
 #endif
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads): every ped a line test considers, with the gate flags
+            if (notsa::rr::BootLogShotActive()) notsa::rr::BootLogShotRow("los.ped", "usesCol,attached,alive,inclDead,inclBikers,testShotInVeh,gate", { (int)ped->GetUsesCollision(), (int)(ped->m_pAttachedTo != nullptr), (int)ped->IsAlive(), (int)bIncludeDeadPeds, (int)bIncludeBikers, (int)ped->bTestForShotInVehicle,
+                (int)(ped->GetUsesCollision() || ped->m_pAttachedTo || (bIncludeDeadPeds && !ped->IsAlive()) || (bIncludeBikers && ped->bTestForShotInVehicle)) }, false, notsa::rr::BootLogShotWatch(ped) ? "watched" : nullptr);
+#endif
             if (ped->GetUsesCollision()
                 || ped->m_pAttachedTo
                 || (bIncludeDeadPeds && !ped->IsAlive())
@@ -1861,8 +1874,15 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
                 const auto pedColModel = CModelInfo::GetModelInfo(entity->m_nModelIndex)->AsPedModelInfoPtr()->AnimatePedColModelSkinned(entity->GetRpClump());
 #ifdef NOTSA_STATEHASH
                 notsa::rr::BootLog121Sph(ped, pedColModel); // BOOTLOG121 SPH (log only)
+                if (notsa::rr::BootLogShotActive() && notsa::rr::BootLogShotWatch(ped)) { // BOOTLOG157 (log only)
+                    notsa::rr::BootLogShotColModel(ped, pedColModel);
+                    notsa::rr::g_Shot157Ent = ped;
+                }
 #endif
                 ProcessColModel(pedColModel);
+#ifdef NOTSA_STATEHASH
+                notsa::rr::g_Shot157Ent = nullptr; // BOOTLOG157
+#endif
             }
             break;
         }

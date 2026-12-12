@@ -1163,6 +1163,7 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
 #endif
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogFallChkClump("upd.end", clump); // BOOTLOG156 (log only)
+    notsa::rr::BootLogShotAssocList("upd.end", clump); // BOOTLOG157 (log only)
 #endif
     // 0x4D3764
     RwFrameUpdateObjects(RpClumpGetFrame(clump));

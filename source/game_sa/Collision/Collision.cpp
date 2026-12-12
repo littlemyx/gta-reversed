@@ -1529,6 +1529,11 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
     const auto invTransform = Invert(transform);
     const CColLine line_OS{ TransformPointOG(invTransform, lnws.m_vecStart), TransformPointOG(invTransform, lnws.m_vecEnd) };
 
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
+    if (notsa::rr::g_Shot157Ent) {
+        notsa::rr::BootLogShotLine(&lnws, &transform, &line_OS, (int)TestLineBox_DW(line_OS, colModel.GetBoundingBox()), colData->m_nNumSpheres, maxTouchDistance);
+    }
+#endif
     if (!TestLineBox_DW(line_OS, colModel.GetBoundingBox())) {
         return false;
     }
@@ -1545,6 +1550,13 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
     for (auto i = 0; i < colData->m_nNumSpheres; i++) {
         const auto& sphere = colData->m_pSpheres[i];
         if (!ShouldSkip(sphere.m_Surface.m_nMaterial)) {
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
+            if (notsa::rr::g_Shot157Ent) {
+                const float before157 = localMinTouchDist;
+                const bool  ret157    = ProcessLineSphere(line_OS, sphere, colPoint, localMinTouchDist);
+                notsa::rr::BootLogShotSphere(i, &sphere, before157, localMinTouchDist, ret157, &line_OS, &colPoint);
+            } else
+#endif
             ProcessLineSphere(line_OS, sphere, colPoint, localMinTouchDist);
         }
     }

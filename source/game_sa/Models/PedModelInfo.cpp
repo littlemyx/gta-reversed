@@ -129,6 +129,9 @@ CColModel* CPedModelInfo::AnimatePedColModelSkinned(RpClump* clump) {
 #ifdef NOTSA_STATEHASH // BOOTLOG63 (log only, pure reads)
     notsa::rr::BootLog63PedCol(clump, m_pHitColModel, hierarchy);
 #endif
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
+    notsa::rr::BootLogShotAnim("animate", clump, m_pHitColModel, hierarchy, CGame::m_pWorkingMatrix1);
+#endif
 
     return m_pHitColModel;
 }
@@ -160,6 +163,9 @@ CColModel* CPedModelInfo::AnimatePedColModelSkinnedWorld(RpClump* clump) {
         { vecSpine.x - 1.2F, vecSpine.y - 1.2F, vecSpine.z - 1.2F },
         { vecSpine.x + 1.2F, vecSpine.y + 1.2F, vecSpine.z + 1.2F }
     );
+#ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
+    notsa::rr::BootLogShotAnim("animateWorld", clump, m_pHitColModel, hierarchy, nullptr);
+#endif
 
     return m_pHitColModel;
 }

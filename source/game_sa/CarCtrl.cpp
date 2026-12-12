@@ -3817,7 +3817,7 @@ void CCarCtrl::PickNextNodeRandomly(CVehicle* vehicle) {
         0.0f
     };
 
-    const auto scale    = CCurves::CalcSpeedScaleFactor(start, end, curDirX, curDirY, nextDirX, nextDirY); // 0x43C710
+    const x87d scale     = CCurves::CalcSpeedScaleFactorExt(start, end, curDirX, curDirY, nextDirX, nextDirY); // 0x43C710
     const auto newScale = NOTSA_FTOL(int32, (x87d)scale * (1000.0f / (x87d)ap.m_speed));                          // 0x858C4C
     ap.m_nSpeedScaleFactor = newScale > 10 ? newScale : 10;
 }
@@ -4167,7 +4167,7 @@ bool CCarCtrl::PickNextNodeToFollowPath(CVehicle* vehicle) {
             0.0f
         };
 
-        const auto scale    = CCurves::CalcSpeedScaleFactor(start, end, curDirX, curDirY, nextDirX, nextDirY); // 0x43C710
+        const x87d scale     = CCurves::CalcSpeedScaleFactorExt(start, end, curDirX, curDirY, nextDirX, nextDirY); // 0x43C710
         const auto newScale = NOTSA_FTOL(int32, (x87d)scale * (1000.0f / (x87d)ap.m_speed));                          // 0x858C4C
         ap.m_nSpeedScaleFactor = newScale > 10 ? newScale : 10;
     }
@@ -8840,7 +8840,7 @@ void PlaceRandomCarOnCurve(RandomCarState& s, CVector& outCurveSpeed) {
         0.0f
     };
 
-    const auto scale      = CCurves::CalcSpeedScaleFactor(start, end, curDirX, curDirY, nextDirX, nextDirY); // 0x4313F1
+    const x87d scale       = CCurves::CalcSpeedScaleFactorExt(start, end, curDirX, curDirY, nextDirX, nextDirY); // 0x4313F1
     const auto speedScale = NOTSA_FTOL(int32, (x87d)scale * (1000.0f / (x87d)ap.m_speed));                          // 0x858C4C
     ap.m_nSpeedScaleFactor = (uint32)speedScale;
 

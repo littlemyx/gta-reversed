@@ -103,7 +103,8 @@ void CAutoPilot::ModifySpeed(float target) {
         0.0f
     };
 
-    const auto scale = CCurves::CalcSpeedScaleFactor(start, end, adx, ady, bdx, bdy);
+    // 0x41BC20: the call leaves the scale unrounded in st0 and 0x41BC28..0x41BC31 (fld 1000 / fdiv [m_speed] / fmulp) multiplies it as is
+    const x87d scale = CCurves::CalcSpeedScaleFactorExt(start, end, adx, ady, bdx, bdy);
 
     // `_ftol` truncates, the products are kept at extended precision
     const auto newScale = NOTSA_FTOL(int32, (x87d)scale * ((x87d)1000.0 / (x87d)m_speed));

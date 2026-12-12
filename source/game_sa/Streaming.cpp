@@ -486,6 +486,7 @@ bool CStreaming::ConvertBufferToObject(uint8* fileBuffer, int32 modelId) {
 #ifdef NOTSA_STATEHASH
     if (modelId < 11339) notsa::rr::BootLogLs2('V', modelId, 0);
     notsa::rr::BootLogMod('V', modelId, 0);
+    notsa::rr::BootLogStmemModel("ConvertBufferToObject", modelId, 0, 0); // BOOTLOG160
     notsa::rr::BootLog11Conv(modelId, "ConvertBufferToObject"); // BOOTLOG13
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "V", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
@@ -723,6 +724,8 @@ bool CStreaming::ConvertBufferToObject(uint8* fileBuffer, int32 modelId) {
         ms_memoryUsedBytes += bufferSize;
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog121Mem("conv", modelId, (long long)bufferSize);
+        notsa::rr::BootLogStmem("conv", modelId, (long long)bufferSize); // BOOTLOG160
+        notsa::rr::BootLogStmemModel("conv.done", modelId, (int)bufferSize, 0);
 #endif
     }
     return true;
@@ -1564,6 +1567,7 @@ void CStreaming::RequestModel(int32 modelId, int32 streamingFlags) {
     if (modelId >= 11339) notsa::rr::BootLogStream(modelId, streamingFlags);
     if (modelId < 11339) notsa::rr::BootLogLs2('Q', modelId, streamingFlags);
     notsa::rr::BootLogMod('Q', modelId, streamingFlags);
+    notsa::rr::BootLogStmemModel("RequestModel", modelId, streamingFlags, 0); // BOOTLOG160
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "Q", "flags=%d state=%d", streamingFlags, (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
     CStreamingInfo& info = GetInfo(modelId);
@@ -1679,6 +1683,9 @@ int32 CStreaming::FindMIPedSlotForInterior(int32 randFactor) {
 // Finishes loading a big model by loading the second half of the file
 // residing at `pFileBuffer`.
 void CStreaming::FinishLoadingLargeFile(uint8* pFileBuffer, int32 modelId) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogStmemModel("FinishLoadingLargeFile", modelId, 0, 0); // BOOTLOG160
+#endif
     if (SH12_ON()) { char nm[96]; notsa::rr::Sh12Name(modelId, nm, sizeof nm); SH12_ROW("F id=%d %s part2", modelId, nm); }
     CBaseModelInfo* baseModelInfo = CModelInfo::GetModelInfo(modelId);
     CStreamingInfo& streamingInfo = GetInfo(modelId);
@@ -1724,6 +1731,8 @@ void CStreaming::FinishLoadingLargeFile(uint8* pFileBuffer, int32 modelId) {
         ms_memoryUsedBytes += bufferSize;
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog121Mem("large", modelId, (long long)bufferSize);
+        notsa::rr::BootLogStmem("large", modelId, (long long)bufferSize); // BOOTLOG160
+        notsa::rr::BootLogStmemModel("large.done", modelId, (int)bufferSize, 0);
 #endif
         if (!bLoaded) {
             RemoveModel(modelId);
@@ -1944,6 +1953,9 @@ void CStreaming::RequestModelStream(int32 chIdx) {
     }
 
     if (SH12_ON()) { char ids[400]; size_t o = 0; ids[0] = 0; for (int k = 0; k < 16; k++) if (ch.modelIds[k] != MODEL_INVALID && o + 60 < sizeof ids) { char nm[48]; notsa::rr::Sh12Name(ch.modelIds[k], nm, sizeof nm); o += (size_t)snprintf(ids + o, sizeof ids - o, "%d(%s)@%d,", ch.modelIds[k], nm, (int)ch.modelStreamingBufferOffsets[k]); } SH12_ROW("R ch=%d pos=%u/%u sectors=%u big=%d img=%d models=%s", chIdx, (unsigned)pos.Offset, (unsigned)pos.FileID, (unsigned)numSectorsToRead, (int)ms_bLoadingBigModel, (int)GetInfo(ch.modelIds[0] == MODEL_INVALID ? 0 : ch.modelIds[0]).m_ImgID, ids); }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLogStmemChannel(chIdx, ch.modelIds.data(), (int)ch.modelIds.size(), (int)numSectorsToRead); // BOOTLOG160
+#endif
     CdStreamRead(chIdx, ms_pStreamingBuffer[chIdx], pos, numSectorsToRead); // Request models to be read
     ch.LoadStatus   = eChannelState::READING;
     ch.loadingLevel = 0;
@@ -2614,6 +2626,7 @@ void CStreaming::RemoveModel(int32 modelId) {
     notsa::rr::BootLog11Remove(modelId);
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "X", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
     notsa::rr::BootLogModrw("RemoveModel", nullptr, modelId); // BOOTLOG151 (log only, pure reads; ref = before the removal)
+    notsa::rr::BootLogStmemModel("RemoveModel", modelId, 0, 0); // BOOTLOG160
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
     if (streamingInfo.m_LoadState == LOADSTATE_NOT_LOADED)
@@ -2670,6 +2683,7 @@ void CStreaming::RemoveModel(int32 modelId) {
         ms_memoryUsedBytes -= STREAMING_SECTOR_SIZE * streamingInfo.GetCdSize();
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog121Mem("remove", modelId, -(long long)(STREAMING_SECTOR_SIZE * streamingInfo.GetCdSize()));
+        notsa::rr::BootLogStmem("remove", modelId, -(long long)(STREAMING_SECTOR_SIZE * streamingInfo.GetCdSize())); // BOOTLOG160
 #endif
     }
 
@@ -4038,6 +4052,7 @@ void CStreaming::StreamZoneModels_Gangs(const CVector& unused) {
 void CStreaming::Update() {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog121Mem("frame", -1, 0);
+    notsa::rr::BootLogStmemPoll("update_begin"); // BOOTLOG160
     notsa::rr::BootLog121LlDump();
 #endif
     ZoneScoped;
@@ -4121,6 +4136,7 @@ void CStreaming::Update() {
 
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog11Frame("pre_purge");
+    notsa::rr::BootLogStmemPoll("pre_purge"); // BOOTLOG160
 #endif
     if (ms_bEnableRequestListPurge) {
         PurgeRequestList();

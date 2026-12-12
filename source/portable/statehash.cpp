@@ -5553,6 +5553,88 @@ void BootLogModrw(const char* ev, const CEntity* e, int model, const void* mi) {
 #endif
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG160 STMEM (log only, off by default, pure reads). NOTSA_BOOTLOG_STMEM=<file>, NOTSA_BOOTLOG_STMEM_REC (default 17150-17180,17780-17820; full 17100-17830), NOTSA_BOOTLOG_STMEM_MODEL (default 16756). See statehash.h.
+static FILE* Stm160File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_STMEM", f, init); }
+static int Stm160Model() { static const int m = [] { const char* e = std::getenv("NOTSA_BOOTLOG_STMEM_MODEL"); return e && *e ? std::atoi(e) : 16756; }(); return m; }
+static bool Stm160Win() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STMEM") != nullptr;
+    if (!any || !g_recording || !Stm160File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_STMEM_REC", "17150-17180,17780-17820");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static void Stm160Callers(FILE* h) {
+    std::fprintf(h, " callers=");
+#ifdef _WIN32
+    static const uintptr_t modBase = (uintptr_t)GetModuleHandleW(nullptr);
+    void* bt[6] = {}; const USHORT c = RtlCaptureStackBackTrace(2, 5, bt, nullptr); // skip helper + BootLogStmem*: bt[0] = hooked CStreaming function, bt[1..4] = its 4 callers
+    for (USHORT i = 0; i < c; i++) std::fprintf(h, "%s%llx", i ? "," : "", (unsigned long long)((uintptr_t)bt[i] - modBase));
+#endif
+}
+static void Stm160Head(FILE* h, const char* kind, const char* ev, int id) {
+    char nm[96] = "-"; if (id >= 0) Sh12Name(id, nm, sizeof nm);
+    std::fprintf(h, "%s rec=%d fc=%u rc=%llu ev=%s id=%d name=%s mtype=%d", kind, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (unsigned long long)RandCount(), ev, id, nm, id >= 0 ? (int)::GetModelType(id) : -1);
+}
+static unsigned s_stm160Last = 0; static bool s_stm160LastInit = false;
+static int s_stm160LastState = -99;
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogStmem(const char* site, int id, long long delta) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STMEM") != nullptr;
+    if (!any) return;
+    const unsigned after = (unsigned)CStreaming::ms_memoryUsedBytes;
+    s_stm160Last = after; s_stm160LastInit = true;
+    if (!Stm160Win() || delta == 0) return;
+    FILE* h = Stm160File();
+    Stm160Head(h, "stmem", site, id);
+    std::fprintf(h, " delta=%+lld before=%u total=%u cdSectors=%u state=%d", delta, (unsigned)(after - (unsigned)delta), after, id >= 0 ? (unsigned)CStreaming::GetInfo(id).GetCdSize() : 0u, id >= 0 ? (int)CStreaming::GetInfo(id).m_LoadState : -1);
+    Stm160Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+void BootLogStmemModel(const char* ev, int id, int a, int b) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STMEM") != nullptr;
+    if (!any || id != Stm160Model()) return;
+    FILE* h = Stm160File(); if (!h) return;
+    Stm160Head(h, "m16756", ev, id);
+    const auto& si = CStreaming::GetInfo(id);
+    std::fprintf(h, " a=%d b=%d state=%d sflags=0x%x cdSize=%u memUsed=%u reqs=%d", a, b, (int)si.m_LoadState, (unsigned)si.m_Flags, (unsigned)si.GetCdSize(), (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested);
+    s_stm160LastState = (int)si.m_LoadState;
+    Stm160Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
+// per-frame poll (Update begin / pre_purge): load-state transitions of the watched model between the explicit hooks, and stmem changes with no known writer
+void BootLogStmemPoll(const char* tag) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STMEM") != nullptr;
+    if (!any) return;
+    const unsigned now = (unsigned)CStreaming::ms_memoryUsedBytes;
+    if (s_stm160LastInit && now != s_stm160Last && Stm160Win()) {
+        FILE* h = Stm160File(); Stm160Head(h, "stmem", "UNTRACKED", -1);
+        std::fprintf(h, " delta=%+lld before=%u total=%u at=%s\n", (long long)(int)(now - s_stm160Last), s_stm160Last, now, tag); std::fflush(h);
+    }
+    s_stm160Last = now; s_stm160LastInit = true;
+    const int m = Stm160Model(); if (m < 0 || m >= 25000) return;
+    const int st = (int)CStreaming::GetInfo(m).m_LoadState;
+    if (st != s_stm160LastState) {
+        FILE* h = Stm160File(); if (!h) return;
+        Stm160Head(h, "m16756", "STATE", m);
+        std::fprintf(h, " at=%s old=%d new=%d sflags=0x%x memUsed=%u\n", tag, s_stm160LastState, st, (unsigned)CStreaming::GetInfo(m).m_Flags, now); std::fflush(h);
+        s_stm160LastState = st;
+    }
+}
+// RequestModelStream: log the channel's model list when it holds the watched model
+void BootLogStmemChannel(int chIdx, const int* ids, int n, int sectors) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STMEM") != nullptr;
+    if (!any) return;
+    bool has = false; for (int i = 0; i < n; i++) if (ids[i] == Stm160Model()) has = true;
+    if (!has) return;
+    FILE* h = Stm160File(); if (!h) return;
+    Stm160Head(h, "m16756", "chanRead", Stm160Model());
+    std::fprintf(h, " ch=%d sectors=%d ids=", chIdx, sectors);
+    for (int i = 0; i < n; i++) if (ids[i] >= 0) std::fprintf(h, "%s%d", i ? "," : "", ids[i]);
+    std::fprintf(h, " memUsed=%u", (unsigned)CStreaming::ms_memoryUsedBytes);
+    Stm160Callers(h); std::fprintf(h, "\n"); std::fflush(h);
+}
 static void BootLog150Frame() {
     if (!Objnew150Win()) return;
     auto* pool = GetObjectPool(); if (!pool) return;

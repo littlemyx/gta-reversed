@@ -783,6 +783,11 @@ void BootLog148Take(const CReference* node); //!< NOTSA_BOOTLOG_REFSITES2=<file>
 void BootLog150Row(const char* tag, const CObject* o, int model);
 //! BOOTLOG151 MODRW (log only, off by default, pure reads): NOTSA_BOOTLOG_MODRW=<file>, NOTSA_BOOTLOG_MODRW_MODELS=2946,2947, NOTSA_BOOTLOG_MODRW_REC=lo-hi[,..] (default 14000-16340). Row `modrw rec= fc= ev= model= ent= type= slot= pos= rw= ref= callers=<RVAs>` for CreateRwObject / DeleteRwObject / AttachToRwObject / DetachFromRwObject / CBaseModelInfo AddRef + RemoveRef / SetModelIndexNoCreate / ~CEntity / CStreaming::RemoveModel of a listed model; ref = model refcount at the time of the call (after the event for Rw/AddRef/RemoveRef rows). e may be null (model info / streaming rows: pass model or mi).
 void BootLogModrw(const char* ev, const CEntity* e, int model, const void* mi = nullptr);
+//! BOOTLOG160 STMEM (log only, off by default, pure reads): NOTSA_BOOTLOG_STMEM=<file>, NOTSA_BOOTLOG_STMEM_REC (default 17150-17180,17780-17820), NOTSA_BOOTLOG_STMEM_MODEL (default 16756). Rows: stmem (every change of ms_memoryUsedBytes in the rec window) and m16756 (whole-run life of the watched model).
+void BootLogStmem(const char* site, int id, long long delta);
+void BootLogStmemModel(const char* ev, int id, int a, int b);
+void BootLogStmemPoll(const char* tag);
+void BootLogStmemChannel(int chIdx, const int* ids, int n, int sectors);
 //! BOOTLOG152 GRP (log only, off by default, pure reads): NOTSA_BOOTLOG_GRP=<file>, NOTSA_BOOTLOG_GRP_REC=lo-hi[,..]. Per frame `grp rec= fc= g= act= mission= dmt= members= leader= lmodel=` for each CPedGroups::ms_groups[0..7] when a field changed; `grp.ev rec= fc= g= field= old= new= callers=` at each write site of m_bIsMissionGroup (obj = CPedGroup*) / m_DecisionMakerType (obj = CPedGroupIntelligence*, objIsIntel).
 void BootLogGrpEv(const char* field, const void* obj, bool objIsIntel, int oldv, int newv);
 //! BOOTLOG153 DM (log only, off by default, pure reads): NOTSA_BOOTLOG_DM=<file>, NOTSA_BOOTLOG_DM_REC=lo-hi[,..] (default 11190-11210). `dm` rows for every CDecisionMakerTypes::MakeDecision (ped / group) with the table used, its row for the event, the choice and the rand() count before-after; `dm.addevent` rows for CPedGroupIntelligence::AddEvent; `dm.load` rows once with the loaded default decision makers' rows.

@@ -5,6 +5,9 @@
 #include "PedGeometryAnalyser.h"
 #include "InteriorManager_c.h"
 #include "game_sa/DetachedShared.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h" // BOOTLOG167
+#endif
 #line 7
 
 //! Margin by which the bounding boxes are inflated by (0x8D22B0, 0.35f)
@@ -1095,6 +1098,13 @@ bool CPedGeometryAnalyser::ComputeRouteRoundSphere(const CPed& ped, const CColSp
 bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed& ped, const CVector& target, CEntity& entity, float& outDist) {
     CVector start = ped.GetPosition();
     CVector end   = target;
+#ifdef NOTSA_STATEHASH // BOOTLOG167 (log only, pure reads)
+    const bool lg = notsa::rr::BootLog167On(&ped);
+    if (lg) {
+        notsa::rr::BootLog167Row("in", "startx,starty,startz,endx,endy,endz,margin", { start.x, start.y, start.z, end.x, end.y, end.z, (float)s_BoundingBoxMargin });
+        notsa::rr::BootLog167Ent(entity);
+    }
+#endif
 
     CColSphere sphere;
     ComputeEntityBoundingSphere(ped, entity, sphere);
@@ -1103,7 +1113,17 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed& ped, const CVector&
     dir.NormaliseAndMag();
 
     CVector hit1, hit2;
-    if (!sphere.IntersectRay(start, dir, hit1, hit2)) {
+    const bool sphereHit = sphere.IntersectRay(start, dir, hit1, hit2);
+#ifdef NOTSA_STATEHASH
+    if (lg) {
+        notsa::rr::BootLog167Row("sphere", "cx,cy,cz,r,dirx,diry,dirz,hit", { sphere.m_vecCenter.x, sphere.m_vecCenter.y, sphere.m_vecCenter.z, sphere.m_fRadius, dir.x, dir.y, dir.z, (int)sphereHit });
+        notsa::rr::BootLog167Row("hits", "h1x,h1y,h1z,h2x,h2y,h2z", { hit1.x, hit1.y, hit1.z, hit2.x, hit2.y, hit2.z });
+    }
+#endif
+    if (!sphereHit) {
+#ifdef NOTSA_STATEHASH
+        if (lg) notsa::rr::BootLog167Row("ret", "ret,why,dist", { 1, 0, outDist }); // why 0 = sphere miss
+#endif
         return true;
     }
 
@@ -1115,6 +1135,14 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed& ped, const CVector&
     CVector planes[4];
     float   planesDots[4];
     ComputeEntityBoundingBoxPlanesUncached(zPos, corners, &planes, planesDots);
+#ifdef NOTSA_STATEHASH
+    if (lg) {
+        for (int k = 0; k < 4; k++) {
+            notsa::rr::BootLog167Row("corner", "i,x,y,z", { k, corners[k].x, corners[k].y, corners[k].z });
+            notsa::rr::BootLog167Row("plane", "i,nx,ny,nz,d", { k, planes[k].x, planes[k].y, planes[k].z, planesDots[k] });
+        }
+    }
+#endif
 
     outDist = 0.f;
 
@@ -1137,12 +1165,18 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed& ped, const CVector&
         const auto classEnd   = Classify(distEnd);
 
         const float dirDotN = dir.x * n.x + dir.y * n.y + dir.z * n.z;
+#ifdef NOTSA_STATEHASH
+        if (lg) notsa::rr::BootLog167Row("pl", "i,distStart,distEnd,classStart,classEnd,dirDotN,margin,sx,sy,sz,ex,ey,ez", { i, distStart, distEnd, classStart, classEnd, dirDotN, margin, start.x, start.y, start.z, end.x, end.y, end.z });
+#endif
 
         bool clipEnd = false;
         if (classStart < 0) {
             clipEnd = true;
         } else {
             if (classEnd >= 0) {
+#ifdef NOTSA_STATEHASH
+                if (lg) notsa::rr::BootLog167Row("ret", "ret,why,plane,dist", { 1, 1, i, outDist }); // why 1 = both ends outside / near plane `plane`
+#endif
                 return true; // Both points are outside (or near) of the plane
             }
             if (classStart >= 1) { // Start is outside
@@ -1165,6 +1199,9 @@ bool CPedGeometryAnalyser::GetIsLineOfSightClear(const CPed& ped, const CVector&
     // 0x5F5D1D..0x5F5D4B: sqrt(dz*dz + dy*dy + dx*dx) rounded to float (CVector::Magnitude would sum x, y, z)
     const CVector diff = end - start;
     outDist = std::sqrt(diff.z * diff.z + diff.y * diff.y + diff.x * diff.x);
+#ifdef NOTSA_STATEHASH
+    if (lg) notsa::rr::BootLog167Row("ret", "ret,why,plane,dist,sx,sy,sz,ex,ey,ez", { 0, 2, -1, outDist, start.x, start.y, start.z, end.x, end.y, end.z }); // why 2 = fallthrough (blocked)
+#endif
     return false;
 }
 

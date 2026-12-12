@@ -6661,6 +6661,38 @@ void BootLogRrSit(const char* tag, const CPed* ped, const void* taskV, const voi
     if (ret >= 0) std::fprintf(h, " ret=%d draws=%llu", ret, draws);
     std::fprintf(h, " callers="); Mv158Callers(h, 1, 4); std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG167 LOSGEOM (log only, off by default, pure reads). See statehash.h.
+static FILE* Lg167File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOSGEOM", f, init); }
+bool BootLog167On(const CPed* ped) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_LOSGEOM") != nullptr;
+    if (!any || !g_recording || !ped || !Lg167File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_LOSGEOM_REC", "13539-13539");
+    if (!Boot30In(ranges, LoadLogRecFrame())) return false;
+    static const int want = [] { const char* e = std::getenv("NOTSA_BOOTLOG_LOSGEOM_PED"); return e && *e ? std::atoi(e) : 7685; }();
+    return Mv158Handle(ped) == want;
+}
+void BootLog167Row(const char* tag, const char* names, std::initializer_list<Bl121V> v) {
+    static int fr = -1, seq = 0; const int r = LoadLogRecFrame(); if (r != fr) { fr = r; seq = 0; }
+    FILE* h = Lg167File();
+    std::fprintf(h, "lg.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), seq++, (unsigned long long)RandCountNow());
+    std::string nm = names ? names : ""; size_t pos = 0, k = 0;
+    for (const auto& x : v) {
+        const size_t c = nm.find(',', pos); std::string one = nm.substr(pos, c == std::string::npos ? std::string::npos : c - pos); pos = c == std::string::npos ? nm.size() : c + 1;
+        if (one.empty()) one = "v" + std::to_string(k); k++;
+        if (x.isF) std::fprintf(h, " %s=%08x/%.9g", one.c_str(), Mv158Bits(x.f), (double)x.f); else std::fprintf(h, " %s=%lld", one.c_str(), x.i);
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog167Ent(const CEntity& e) {
+    FILE* h = Lg167File(); if (!h) return;
+    BootLog167Row("ent", "handle,type,model,hasMatrix", { Mv158Handle(&e), (int)e.GetType(), (int)e.m_nModelIndex, (int)(e.m_matrix != nullptr) });
+    auto* const cm = e.GetModelInfo()->GetColModel();
+    BootLog167Row("bbox", "minx,miny,minz,maxx,maxy,maxz", { cm->m_boundBox.m_vecMin.x, cm->m_boundBox.m_vecMin.y, cm->m_boundBox.m_vecMin.z, cm->m_boundBox.m_vecMax.x, cm->m_boundBox.m_vecMax.y, cm->m_boundBox.m_vecMax.z });
+    if (e.m_matrix) {
+        const CMatrix& m = *e.m_matrix;
+        BootLog167Row("mat", "rx,ry,rz,fx,fy,fz,ux,uy,uz,px,py,pz", { m.GetRight().x, m.GetRight().y, m.GetRight().z, m.GetForward().x, m.GetForward().y, m.GetForward().z, m.GetUp().x, m.GetUp().y, m.GetUp().z, m.GetPosition().x, m.GetPosition().y, m.GetPosition().z });
+    }
+}
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }
 static bool Cj155Win() {

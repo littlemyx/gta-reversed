@@ -858,6 +858,11 @@ bool BootLogRrWin();
 void BootLogRrRand(unsigned long long idx, unsigned val, bool iso);
 void BootLogRrScan(const char* tag, const CPed* ped, const void* timer, const CEntity* veh, const char* why, std::initializer_list<Bl121V> v);
 void BootLogRrSit(const char* tag, const CPed* ped, const void* task, const void* timer, bool anim, int ret, unsigned long long draws);
+//! BOOTLOG167 LOSGEOM (log only, off by default, pure reads): NOTSA_BOOTLOG_LOSGEOM=<file>, _REC (default 13539), _PED (ped handle, default 7685). Rows `lg.<tag> rec fc seq rand ...` for every
+//!   CPedGeometryAnalyser::GetIsLineOfSightClear(ped, target, entity, dist) call of that ped in that rec: start/end, sphere + IntersectRay, entity bbox + matrix, corners, planes, per-plane dots / classes, margin, return point.
+bool BootLog167On(const CPed* ped);
+void BootLog167Row(const char* tag, const char* names, std::initializer_list<Bl121V> v);
+void BootLog167Ent(const CEntity& e);
 struct Rr162EntScope { bool on = false, pushed = true; const char* tag = nullptr; const CEntity* ent = nullptr; unsigned long long rc0 = 0; Rr162EntScope(const char* tag, const CEntity* e); ~Rr162EntScope(); };
 //! BOOTLOG158 MOVLIST (log only, off by default, pure reads): NOTSA_BOOTLOG_MOVLIST=<file>, _REC (default 15655-15670), _VEH (vehicle handle, default 1030), _HOT (default 15663-15664). Rows `mov.<tag> rec fc seq rand=<RandCount> ...` about the watched vehicle only:
 //!   snap = state at checkpoints of CWorld::Process (static / waitCol / stuck / status / in moving list / flags / pos / speeds), setstatic / mvadd / mvrem = transitions with callers, ctl.* / buoy / scope.* = CAutomobile::ProcessControl branches and ProcessBuoyancy (with RandCount),

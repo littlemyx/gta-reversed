@@ -1,6 +1,9 @@
 #include "StdInc.h"
 #include "TaskSimpleSitIdle.h"
 #include "Ragdoll/IKChainManager.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 void CTaskSimpleSitIdle::InjectHooks() {
     RH_ScopedVirtualClass(CTaskSimpleSitIdle, 0x86df18, 9);
@@ -67,6 +70,13 @@ bool CTaskSimpleSitIdle::MakeAbortable(CPed* ped, eAbortPriority priority, CEven
 
 // 0x637A60
 bool CTaskSimpleSitIdle::ProcessPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH // BOOTLOG162 (log only, pure reads)
+    struct Rr162Sit { CTaskSimpleSitIdle* t; CPed* p; unsigned long long rc0; int ret = -1;
+        ~Rr162Sit() { notsa::rr::BootLogRrSit("sit.out", p, t, &t->m_animStartedTimer, t->m_anim != nullptr, ret, (unsigned long long)notsa::rr::RandCountNow() - rc0); } } S162{ this, ped, (unsigned long long)notsa::rr::RandCountNow() };
+    notsa::rr::BootLogRrSit("sit.in", ped, this, &m_animStartedTimer, m_anim != nullptr, -1, 0);
+#else
+    struct { int ret; } S162{};
+#endif
     if (!m_anim) {
         StartAnim(ped);
     }
@@ -135,8 +145,10 @@ bool CTaskSimpleSitIdle::ProcessPed(CPed* ped) {
 
     if (m_animStartedTimer.IsOutOfTime()) {
         g_ikChainMan.AbortLookAt(ped, 750u); // Omitted redudant `IsLooking` check
+        S162.ret = 1;
         return true;
     }
 
+    S162.ret = 0;
     return false;
 }

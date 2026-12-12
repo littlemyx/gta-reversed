@@ -2361,8 +2361,12 @@ void CWorld::Process() {
                     notsa::rr::BootLog18Ent(entity, "ProcessControl before");
                     notsa::rr::BootLogMovRow("proc.before", entity, "forceCtl,isStaticGet", { (int)bForceProcessControl, (int)entity->GetIsStatic() }); // BOOTLOG158 (log only)
 #endif
+#ifdef NOTSA_STATEHASH
+                    { const notsa::rr::Rr162EntScope rr162{ bForceProcessControl ? "W:ProcessControl.postponed" : "W:ProcessControl", entity }; // BOOTLOG162 (log only)
+#endif
                     entity->ProcessControl();
 #ifdef NOTSA_STATEHASH
+                    }
                     notsa::rr::BootLog15Obj(entity, "A");
                     notsa::rr::BootLog18Ent(entity, "ProcessControl after");
                     notsa::rr::BootLogMovRow("proc.after", entity, "forceCtl,isStaticGet", { (int)bForceProcessControl, (int)entity->GetIsStatic() }); // BOOTLOG158 (log only)
@@ -2400,7 +2404,13 @@ void CWorld::Process() {
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog15Obj(obj, "P");
 #endif
+#ifdef NOTSA_STATEHASH
+        { const notsa::rr::Rr162EntScope rr162{ "W:ProcessControlLogic", obj }; // BOOTLOG162 (log only)
+#endif
         obj->ProcessControlLogic();
+#ifdef NOTSA_STATEHASH
+        }
+#endif
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLog15Obj(obj, "Q");
 #endif

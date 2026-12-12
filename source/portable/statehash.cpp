@@ -5281,11 +5281,11 @@ __declspec(noinline)
 __attribute__((noinline))
 #endif
 void RandHook(uint32_t stateBefore) {
-    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog115Draw(stateBefore); BootLogMovRand(0, RandVal(stateBefore), true); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
+    if (g_isoDepth > 0) { if (std::this_thread::get_id() == ::notsa::msvc_crt::MainThreadId()) { BootLog115Draw(stateBefore); BootLogMovRand(0, RandVal(stateBefore), true); BootLogRrRand(0, RandVal(stateBefore), true); g_isoRand114++; g_isoRandTot114++; } return; } // BOOTLOG114: counter only; BOOTLOG115: log only
     auto& r = RL();
     if (std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return; // worker threads have their own LCG state and are not part of the game stream
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);
-    BootLogMovRand(idx, RandVal(stateBefore), false); // BOOTLOG158 (log only)
+    BootLogMovRand(idx, RandVal(stateBefore), false); BootLogRrRand(idx, RandVal(stateBefore), false); // BOOTLOG158 / BOOTLOG162 (log only)
     if (!r.f) return;
     static const uintptr_t base = (uintptr_t)&StableId;
     uintptr_t ra[5] = {};
@@ -6365,6 +6365,77 @@ Mov158Scope::~Mov158Scope() {
     if (!on) return;
     FILE* h = Mv158Head("scope.out"); std::fprintf(h, " fn=%s randBefore=%llu randAfter=%llu draws=%llu", tag, rc0, (unsigned long long)RandCountNow(), (unsigned long long)RandCountNow() - rc0);
     Mv158State(h, static_cast<const CVehicle*>(ent)); std::fprintf(h, "\n"); std::fflush(h);
+}
+// BOOTLOG162 RNGROLE (log only, off by default, pure reads). NOTSA_BOOTLOG_RNGROLE=<file>, NOTSA_BOOTLOG_RNGROLE_REC=lo-hi[,..] (default 13536-13539). See statehash.h.
+static FILE* Rr162File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_RNGROLE", f, init); }
+bool BootLogRrWin() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_RNGROLE") != nullptr;
+    if (!any || !g_recording || !Rr162File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_RNGROLE_REC", "13536-13539");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static const CEntity* g_rr162Ent[16]; static int g_rr162Depth = 0; static const char* g_rr162Tag[16];
+static int Rr162Seq() { static int fr = -1; static int seq = 0; const int c = LoadLogRecFrame(); if (c != fr) { fr = c; seq = 0; } return seq++; }
+static void Rr162EntStr(FILE* h, const char* pre, const CEntity* e) {
+    if (!e) { std::fprintf(h, " %s=none", pre); return; }
+    std::fprintf(h, " %s=type%d:h%d:m%d", pre, (int)e->GetType(), Mv158Handle(e), (int)e->m_nModelIndex);
+    if (e->GetIsTypePed()) std::fprintf(h, ":pedState%d", (int)static_cast<const CPed*>(e)->m_nPedState);
+    if (e->GetIsTypeVehicle()) std::fprintf(h, ":status%d", (int)static_cast<const CVehicle*>(e)->GetStatus());
+}
+static FILE* Rr162Head(const char* tag) {
+    FILE* h = Rr162File();
+    std::fprintf(h, "rr.%s rec=%d fc=%u seq=%d rand=%llu", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), Rr162Seq(), (unsigned long long)RandCountNow());
+    return h;
+}
+void BootLogRrRand(unsigned long long idx, unsigned val, bool iso) {
+    if (!BootLogRrWin()) return;
+    FILE* h = Rr162File();
+    std::fprintf(h, "rr.rand rec=%d fc=%u iso=%d idx=%llu val=%u", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), (int)iso, idx, val);
+    const CEntity* e = g_rr162Depth > 0 ? g_rr162Ent[g_rr162Depth - 1] : nullptr;
+    Rr162EntStr(h, "ent", e);
+    if (g_rr162Depth > 0) std::fprintf(h, " scope=%s depth=%d", g_rr162Tag[g_rr162Depth - 1], g_rr162Depth);
+    std::fprintf(h, " callers="); Mv158Callers(h, 2, 4); std::fprintf(h, "\n"); std::fflush(h);
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Rr162EntScope::Rr162EntScope(const char* tag, const CEntity* e) {
+    if (!BootLogRrWin()) return;
+    on = true; rc0 = (unsigned long long)RandCountNow();
+    if (g_rr162Depth < 16) { g_rr162Ent[g_rr162Depth] = e; g_rr162Tag[g_rr162Depth] = tag; g_rr162Depth++; } else pushed = false;
+    FILE* h = Rr162Head("ent.in"); std::fprintf(h, " scope=%s", tag); Rr162EntStr(h, "ent", e); std::fprintf(h, "\n"); std::fflush(h);
+    ent = e; this->tag = tag;
+}
+#ifdef _MSC_VER
+__declspec(noinline)
+#endif
+Rr162EntScope::~Rr162EntScope() {
+    if (!on) return;
+    if (pushed && g_rr162Depth > 0) g_rr162Depth--;
+    FILE* h = Rr162Head("ent.out"); std::fprintf(h, " scope=%s draws=%llu", tag, (unsigned long long)RandCountNow() - rc0); Rr162EntStr(h, "ent", ent); std::fprintf(h, "\n"); std::fflush(h);
+}
+static void Rr162Timer(FILE* h, const char* n, const CTaskTimer& t) {
+    std::fprintf(h, " %s.started=%d %s.stopped=%d %s.start=%u %s.interval=%d %s.now=%u", n, (int)t.m_bStarted, n, (int)t.m_bStopped, n, (unsigned)t.m_nStartTime, n, (int)t.m_nInterval, n, (unsigned)CTimer::GetTimeInMS());
+}
+void BootLogRrScan(const char* tag, const CPed* ped, const void* timerV, const CEntity* veh, const char* why, std::initializer_list<Bl121V> v) {
+    if (!BootLogRrWin()) return;
+    FILE* h = Rr162Head(tag); Rr162EntStr(h, "ped", ped); if (ped) Mv158V3(h, "pedPos", ped->GetPosition());
+    if (timerV) Rr162Timer(h, "timer", *static_cast<const CTaskTimer*>(timerV));
+    if (veh) { Rr162EntStr(h, "veh", veh); Mv158V3(h, "vehPos", veh->GetPosition()); }
+    if (why) std::fprintf(h, " why=%s", why);
+    static const char* const names[] = { "bClose", "sqMag", "dist", "los", "losDist", "hasJustLeftCar", "taskType", "closestNull" };
+    size_t k = 0;
+    for (const auto& x : v) { const char* n = k < 8 ? names[k] : "v"; k++; if (x.isF) std::fprintf(h, " %s=%08x/%.9g", n, Mv158Bits(x.f), (double)x.f); else std::fprintf(h, " %s=%lld", n, x.i); }
+    std::fprintf(h, " callers="); Mv158Callers(h, 1, 4); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLogRrSit(const char* tag, const CPed* ped, const void* taskV, const void* timerV, bool anim, int ret, unsigned long long draws) {
+    if (!BootLogRrWin()) return;
+    FILE* h = Rr162Head(tag); Rr162EntStr(h, "ped", ped);
+    std::fprintf(h, " task=%p anim=%d", taskV, (int)anim);
+    if (timerV) Rr162Timer(h, "sitTimer", *static_cast<const CTaskTimer*>(timerV));
+    const CEntity* cur = g_rr162Depth > 0 ? g_rr162Ent[g_rr162Depth - 1] : nullptr; Rr162EntStr(h, "curEnt", cur);
+    if (ret >= 0) std::fprintf(h, " ret=%d draws=%llu", ret, draws);
+    std::fprintf(h, " callers="); Mv158Callers(h, 1, 4); std::fprintf(h, "\n"); std::fflush(h);
 }
 // BOOTLOG155 CJVEL (log only, off by default, pure reads). NOTSA_BOOTLOG_CJVEL=<file>, NOTSA_BOOTLOG_CJVEL_REC=lo-hi[,..] (default 4216-4220). Player ped only (FindPlayerPed()). See statehash.h.
 static FILE* Cj155File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_CJVEL", f, init); }

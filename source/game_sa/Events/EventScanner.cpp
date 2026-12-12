@@ -39,6 +39,9 @@
 #include "EventSeenCop.h"
 #include "PedGroups.h"
 #include "Acquaintance.h"
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 
 // Sanity checks for the raw offsets used by the original
 static_assert(WEAPON_FLAMETHROWER == 0x25 && WEAPON_FALL == 0x36 && WEAPON_UNIDENTIFIED == 0x37 && PED_PIECE_TORSO == 3);
@@ -232,14 +235,23 @@ void CEventScanner::ScanForEventsNow(const CPed& ped, bool bDontScan) {
 // 0x603720
 void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(const CPed& ped, CEntity** entities, int32 count) {
     // NOTE: `entities` and `count` are unused by the original
+#ifdef NOTSA_STATEHASH // BOOTLOG162 (log only, pure reads)
+    struct Rr162Scan { const CPed* ped; const void* tm; const CEntity* veh = nullptr; const char* why = "raised"; int bClose = -1; float sq = 0.f, dist = 0.f, losDist = 0.f; int los = -1, left = 0, tt = -1;
+        ~Rr162Scan() { notsa::rr::BootLogRrScan("scan.out", ped, tm, veh, why, { bClose, sq, dist, los, losDist, left, tt }); } } S162{ &ped, &m_timer };
+    notsa::rr::BootLogRrScan("scan.in", &ped, &m_timer, nullptr, nullptr, {});
+#else
+    struct { const char* why; int bClose, los, left, tt; float sq, dist, losDist; const CEntity* veh; } S162{};
+#endif
 
     if (!m_timer.m_bStarted) {
         m_timer.Start(500);
         if (!m_timer.m_bStarted) { // Always false
+            S162.why = "timerNotStarted";
             return;
         }
     }
     if (!m_timer.IsOutOfTime()) {
+        S162.why = "timerNotOutOfTime";
         return;
     }
     m_timer.Start(500);
@@ -247,13 +259,17 @@ void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(c
     auto* const intel = ped.GetIntelligence();
 
     const auto task = intel->m_TaskMgr.GetSimplestActiveTask(); // 0x6037A7
+    S162.tt = task ? (int)task->GetTaskType() : -1;
     if (!task || !CTask::IsGoToTask(task)) {
+        S162.why = "notGoToTask";
         return;
     }
     const auto goToTask = static_cast<CTaskSimpleGoTo*>(task);
 
     CVehicle* const veh = intel->m_vehicleScanner.GetClosestVehicleInRange(); // intel + 0x120
+    S162.veh = veh;
     if (!veh) {
+        S162.why = "noClosestVehicle";
         return;
     }
 
@@ -280,27 +296,35 @@ void CVehiclePotentialCollisionScanner::ScanForVehiclePotentialCollisionEvents(c
             bClose = true;
         }
     }
+    S162.bClose = bClose;
 
     // 0x603935
     float dist = veh->m_nVehicleSubType == VEHICLE_TYPE_TRAIN
         ? (float)((x87d)5.0f + (x87d)5.0f) // 0x86C8DC
         : 5.0f;
     if (!bClose) {
+        S162.why = "notClose";
         return;
     }
 
+    S162.dist = dist; S162.left = ped.bHasJustLeftCar;
     if (!ped.bHasJustLeftCar) { // `TEST byte [ped+0x474], 8` (9th flags byte, bit 3)
         const x87d sqMag = (x87d)pedToVeh.x * pedToVeh.x + (x87d)pedToVeh.y * pedToVeh.y + (x87d)pedToVeh.z * pedToVeh.z; // 0x406DA0
+        S162.sq = (float)sqMag;
         if (!((x87d)dist * dist > sqMag)) {
+            S162.why = "tooFar";
             return;
         }
     }
 
     dist = 0.f;
-    if (CPedGeometryAnalyser::GetIsLineOfSightClear(ped, goToTask->m_vecTargetPoint, *veh, dist)) { // 0x5F5A30
+    const bool los162 = CPedGeometryAnalyser::GetIsLineOfSightClear(ped, goToTask->m_vecTargetPoint, *veh, dist); S162.los = los162; S162.losDist = dist; // BOOTLOG162
+    if (los162) { // 0x5F5A30
+        S162.why = "losClear";
         return;
     }
     if (!(dist > 0.5f)) { // 0x86C8E0
+        S162.why = "losDistLE0.5";
         return;
     }
 

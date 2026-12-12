@@ -840,6 +840,7 @@ Dec Decide(const std::vector<RecP>& loop, int attempt, bool wide = false) {
                 for (auto& m : mem) if (m->raw & 0x8000) { if (m->cond == 0) satisfied.insert(m->p); else if (!AnyGuard(*m)) blockers.push_back(m); }
         }
     }
+    if (std::getenv("NOTSA_MDRIVER_DECLOG")) for (auto& b : blockers) notsa::standalone::Fixups::Log("[declog] ws%d blocker %x/%04X", (int)g_waitSeq, (unsigned)(b->p - g_thread->m_BaseIP), b->raw & 0xFFFF);
     if (!std::getenv("NOTSA_MDRIVER_NOESCORT") && blockers.size() > 1) { // CR24 (11 BIG SMOKE: `WHILE OR(NOT CJ at house, NOT CJ near Ryder)`): in the wait group the TRUE `NOT CJ near char X` blockers go before the `NOT CJ at place` ones (the table rows are in file order, the place row would always win): the place blockers are dropped for this round
         const auto isNearB = [](const RecP& c) { const int op = c->raw & 0x7FFF; if (!((op >= 0x00F2 && op <= 0x00F4) || (op >= 0x0104 && op <= 0x0106))) return false; const auto h = ArgInt(*c, 0); return h && EntityOfHandle((int)*h, op) == (CEntity*)Cj(); };
         const auto isPlaceB = [](const RecP& c) { const int op = c->raw & 0x7FFF; return (op >= 0x00EC && op <= 0x00F1) || (op >= 0x00FE && op <= 0x0103); };
@@ -2227,7 +2228,9 @@ void TickGeneric() {
             for (const float f : { bb->m_vPosition.x, bb->m_vPosition.y, std::fabs(bb->m_vPosition.z) < 0.5f ? -100.f : bb->m_vPosition.z }) { RArg a; a.n = f; d.args.push_back(a); }
         }
     }
-    if (d.act && d.row->action == "wait" && g_attemptsAt[ipPtr] >= 1 && !std::getenv("NOTSA_MDRIVER_NOESCALATE")) { // CR21: the wait row answered this wake ip before and the thread still stands: a TRUE `NOT IS_CHAR_DEAD(x)` of the pass is a wait-until-dead (89: the paramedic passengers of the three ambulances stay alive once the cruising ambulances moved on; the plain 0118 rows only see the drivers): kill that live non-buddy char
+    bool pbWaitsFinish = false; // DRV87 (58 SYN1 / the escort: `NOT IS_PLAYBACK_GOING_ON_FOR_CAR car` is the false member of the pass, the car drives its recorded path with the escorted ped at the wheel, the group's other members are the TRUE `NOT IS_CAR_DEAD car` / `NOT IS_CHAR_DEAD driver`; the escalation below shot the driver as a wait-until-dead and the stage never ended): the wait for a recorded playback ends by itself, nothing is killed for it
+    if (!std::getenv("NOTSA_MDRIVER_NOPBNOKILL")) for (auto& r : loop) { if ((r->raw & 0x7FFF) != 0x060E || r->cond != 0) continue; const auto h = ArgInt(*r, 0); auto* pv = h ? CPools::GetVehicle((int)*h) : nullptr; if (pv && pv->m_fHealth > 0.f && CVehicleRecording::IsPlaybackGoingOnForCar(pv)) pbWaitsFinish = true; }
+    if (d.act && d.row->action == "wait" && g_attemptsAt[ipPtr] >= 1 && !pbWaitsFinish && !std::getenv("NOTSA_MDRIVER_NOESCALATE")) { // CR21: the wait row answered this wake ip before and the thread still stands: a TRUE `NOT IS_CHAR_DEAD(x)` of the pass is a wait-until-dead (89: the paramedic passengers of the three ambulances stay alive once the cruising ambulances moved on; the plain 0118 rows only see the drivers): kill that live non-buddy char
         for (const int kop : { 0x0118, 0x0119 }) { // CR23 (16 NINES AND AK'S, last stage: `WHILE NOT IS_CAR_DEAD(@83)`): the car form too (the plain 0119 kill row wrecks the car; a car with a buddy / CJ in it is refused by ProtectedHandle)
         if (kop == 0x0119 && std::getenv("NOTSA_MDRIVER_NOCARESCALATE")) break;
         const Row* kr = nullptr; int kri = -1; for (size_t i = 0; i < g_rows.size(); i++) if (g_rows[i].op == kop && g_rows[i].match == 1 && g_rows[i].action == "kill") { kr = &g_rows[i]; kri = (int)i; break; }

@@ -60,33 +60,49 @@ void CFormation::FindCoverPointsBehindBox(
         GetCorner2D(bbMax.x, bbMin.y)  // bottom right
     };
 
-    // 0x69A128 - Calculate side's lengths
-    float sides[4]{}; // left, top, right, bottom
-    for (auto&& [i, corner] : rngv::enumerate(corners)) {
-        sides[i] = CVector2D::DistSqr(corners[i], corners[(i + 1) % 4]);
+    // 0x69A128 - distance (float) of every corner to the target (2D): `fsqrt` of (dy*dy + dx*dx) on unrounded differences, stored to a float
+    float cornerDist[4]{};
+    for (int32 i = 0; i < 4; i++) {
+        const x87d dx = (x87d)corners[i].x - target.x;
+        const x87d dy = (x87d)corners[i].y - target.y;
+        cornerDist[i] = (float)std::sqrt(dy * dy + dx * dx);
     }
 
-    // 0x69A160
-    auto shortestSideIdx = std::distance(sides, rng::min_element(sides));
+    // 0x69A160 - index of the corner NEAREST to the target: strictly smaller wins (`fcomp; test ah, 5; jp` skips for >, == and NaN), so the first of equal ones stays
+    int32 nearestIdx = 0;
+    for (int32 i = 1; i < 4; i++) {
+        if (cornerDist[i] < cornerDist[nearestIdx]) {
+            nearestIdx = i;
+        }
+    }
 
-    // 0x69A325
-    for (auto&& [i, corner] : rngv::enumerate(corners)) {
-        if (i == shortestSideIdx) {
+    // 0x69A1C0
+    for (int32 i = 0; i < 4; i++) {
+        if (i == nearestIdx) {
             continue;
         }
-        const auto otherCornerIdx = (i - 2) & 3; // The other corner of the side (exe 0x69A1C8: lea eax,[ebx-2]; and eax,3 - signed i made `% 4` negative for i = 0, 1)
-        if (otherCornerIdx == shortestSideIdx) {
+        if (((i - 2) & 3) == nearestIdx) { // exe 0x69A1C8: lea eax,[ebx-2]; and eax,3
             continue;
         }
-        if (CVector2D::DistSqr(target, corner) > sq(cutoffDist)) {
+        if (outPoints->m_Count >= 24) { // 0x69A1D6
             continue;
         }
-        const auto sideDir = (corners[otherCornerIdx] - corner).Normalized();
-        const auto pt = corner + sideDir;
-        outPoints->AddPoint(pt + (pt - target).Normalized() * 0.75f);
+        if (!(cornerDist[i] < cutoffDist)) { // 0x69A1DF: kept only for `dist < cutoff` (skipped for >, == and NaN)
+            continue;
+        }
+        // 0x69A1F5 - the direction runs from corner i to the corner opposite (index - 2) the NEAREST corner (edi), z = 0, normalised (0x59C910)
+        const CVector& oc = corners[(nearestIdx - 2) & 3];
+        CVector dir{ oc.x - corners[i].x, oc.y - corners[i].y, 0.f };
+        dir.Normalise();
+        CVector pt{ dir.x + corners[i].x, dir.y + corners[i].y, corners[i].z + 0.f };
+        CVector dir2{ pt.x - target.x, pt.y - target.y, 0.f }; // 0x69A264: z is cleared before the normalise
+        dir2.Normalise();
+        pt.x = dir2.x * 0.75f + pt.x; // 0x858F34
+        pt.y = dir2.y * 0.75f + pt.y;
+        pt.z = dir2.z * 0.75f + pt.z;
+        outPoints->AddPoint(pt);
     }
 }
-
 // 0x69A620
 void CFormation::GenerateGatherDestinations(CPedList& pedList, CPed* ped) {
     m_Destinations.m_Count = 0;

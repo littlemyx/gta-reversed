@@ -14,3 +14,4 @@
 | v7 | 2026-12-12 | no .scmtrace by default (DISK.md), large dumps on request, absolute paths only (two main-checkout incidents) |
 | v8 | 2026-12-12 | item 1 fixed: driver recordings need NOTSA_SCMTRACE=NUL (hooks arm only when it names a file); real trace only with WANT_SCMTRACE=1 |
 | v9 | 2026-12-13 | every lock carries an owner file written with the lock; hook.prio build priority for TS hook builds; stale locks reported, not removed |
+| v10 | 2026-12-13 | one build-lock protocol: mkdir buildslot.2 + owner.txt + trap, then build_locked.sh with the default SCRATCH; never SCRATCH=buildslot.2 |

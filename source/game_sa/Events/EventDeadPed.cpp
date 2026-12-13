@@ -53,7 +53,7 @@ bool CEventDeadPed::AffectsPed(CPed* ped) {
         if (dot < 0.0) { // 0x4B48EA: `fcomp 0; test ah,5; jnp` leaves for dot < 0 only (NaN continues)
             return false;
         }
-        if (sqDist >= sq(8.0f)) { // 0x4B4903: `fcomp; test ah,5; jp` continues for 64 > d^2 and NaN
+        if (sqDist > sq(8.0f)) { // 0x4B4903: `fld 8; fmul 8; fcomp d^2; test ah,5; jp` continues for 64 > d^2, 64 == d^2 (C3 only: ah&5 == 0, PF=1) and NaN; leaves only for 64 < d^2
             return false;
         }
     }

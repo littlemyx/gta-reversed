@@ -330,6 +330,9 @@ void CIplStore::LoadAllRemainingIpls() {
  * @notsa Originally took `uchar*`, but for simplicity's sake we're going to use `char*`. Makes no difference.
  */
 bool CIplStore::LoadIpl(int32 iplSlotIndex, char* data, int32 dataSize) {
+#ifdef NOTSA_STATEHASH
+    struct Ip182End { int s; ~Ip182End() { notsa::rr::BootLog182Ipl("CONVERT/LoadIpl.done", s); } } ip182{ iplSlotIndex }; // BOOTLOG182 (log only)
+#endif
     auto& def = *GetInSlot(iplSlotIndex);
     def.loaded = true; // We're setting this here, as it's set in all cases.
 
@@ -650,6 +653,9 @@ void CIplStore::RemoveAllIpls() {
  * @addr 0x404B20
  */
 void CIplStore::RemoveIpl(int32 iplSlotIndex) {
+#ifdef NOTSA_STATEHASH
+    struct Ip182End { int s; ~Ip182End() { notsa::rr::BootLog182Ipl("REMOVE/RemoveIpl.done", s); } } ip182{ iplSlotIndex }; // BOOTLOG182 (log only)
+#endif
     auto def = ms_pPool->GetAt(iplSlotIndex);
     def->loaded = false;
 

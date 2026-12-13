@@ -7917,6 +7917,47 @@ void BootLog181List(const char* where) {
     }
     std::fflush(h);
 }
+// BOOTLOG182 IPLPOOL (log only, off by default, pure reads). NOTSA_BOOTLOG_IPLPOOL=<file>, _REC (default 0-27309), _IPLLO/_IPLHI (default 25255-25510 = streaming ids), _LOADEDREC (default 27300-27300). See statehash.h.
+static FILE* Ip182File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_IPLPOOL", f, init); }
+static bool Ip182Rec(const char* env, const char* def) {
+    if (!g_recording || !Ip182File()) return false;
+    const auto ranges = Boot30Ranges(env, def);
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static void Ip182Range(int& lo, int& hi) {
+    static const int l = [] { const char* e = std::getenv("NOTSA_BOOTLOG_IPLPOOL_IPLLO"); return e && *e ? std::atoi(e) : 25255; }();
+    static const int u = [] { const char* e = std::getenv("NOTSA_BOOTLOG_IPLPOOL_IPLHI"); return e && *e ? std::atoi(e) : 25510; }();
+    lo = l; hi = u;
+}
+static int s_ip182Seq = 0, s_ip182SeqFr = -1;
+static FILE* Ip182Head(const char* tag) {
+    FILE* h = Ip182File(); const int r = LoadLogRecFrame(); if (r != s_ip182SeqFr) { s_ip182SeqFr = r; s_ip182Seq = 0; }
+    std::fprintf(h, "ip.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_ip182Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+template<typename P> static void Ip182Pool(FILE* h, const char* n, P* p) {
+    int first = -1; for (int i = 0; i < (int)p->GetSize(); i++) if (p->IsFreeSlotAtIndex(i)) { first = i; break; }
+    // CPool layout: m_Storage, m_SlotState, m_Capacity (size_t), m_LastFreeSlot (int32) - the search start of FindFreeSlot (private member, read by offset)
+    const int32_t last = *reinterpret_cast<const int32_t*>(reinterpret_cast<const char*>(p) + 2 * sizeof(void*) + sizeof(size_t));
+    std::fprintf(h, " %sUsed=%d %sFirstFree=%d %sLastFreeSlot=%d", n, (int)p->GetNoOfUsedSpaces(), n, first, n, (int)last);
+}
+void BootLog182Ipl(const char* what, int slot) {
+    const int id = RESOURCE_ID_IPL + slot; int lo, hi; Ip182Range(lo, hi);
+    if (id < lo || id > hi || !Ip182Rec("NOTSA_BOOTLOG_IPLPOOL_REC", "0-27309")) return;
+    FILE* h = Ip182Head("ipl"); std::fprintf(h, " op=%s id=%d slot=%d loaded=%d", what, id, slot, (int)(CIplStore::GetInSlot(slot) ? CIplStore::GetInSlot(slot)->loaded : -1));
+    Ip182Pool(h, "bld", GetBuildingPool()); Ip182Pool(h, "dummy", GetDummyPool());
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog182Frame() {
+    static int lastRec = -1; const int r = LoadLogRecFrame(); if (r == lastRec) return;
+    if (!Ip182Rec("NOTSA_BOOTLOG_IPLPOOL_LOADEDREC", "27300-27300")) return;
+    lastRec = r;
+    int lo, hi; Ip182Range(lo, hi);
+    FILE* h = Ip182Head("loaded"); std::fprintf(h, " ids=%d-%d flags=", lo, hi);
+    for (int id = lo; id <= hi; id++) { auto* d = CIplStore::GetInSlot(id - RESOURCE_ID_IPL); std::fputc(d ? (d->loaded ? '1' : '0') : '-', h); }
+    Ip182Pool(h, "bld", GetBuildingPool()); Ip182Pool(h, "dummy", GetDummyPool());
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {

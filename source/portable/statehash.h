@@ -560,6 +560,9 @@ void BootLog180Final(bool hit, float minT, float maxT, const CColPoint& cpOS, co
 //! BOOTLOG181 ANIMREF (log only, off by default, pure reads): NOTSA_BOOTLOG_ANIMREF=<file>, _REC (default 0-16375), _BLOCK (default 81), _LISTREC (default 16375-16375), _DFF (default 1267). ar.ref = every refcount write of the block (callers), ar.list / ar.item = loaded-list positions (from the removal end), loadState, flags, refs of the block's ifp and the dff.
 void BootLog181Ref(const char* fn, int index, int before, int after);
 void BootLog181List(const char* where);
+//! BOOTLOG182 IPLPOOL (log only, off by default, pure reads): NOTSA_BOOTLOG_IPLPOOL=<file>, _REC (default 0-27309), _IPLLO/_IPLHI (default 25255-25510 streaming ids), _LOADEDREC (default 27300-27300). ip.ipl = after each CIplStore::LoadIpl / RemoveIpl in the id range (building + dummy pool used, first free slot, m_LastFreeSlot); ip.loaded = loaded flag of every IplDef in the range, once in the _LOADEDREC rec.
+void BootLog182Ipl(const char* what, int slot);
+void BootLog182Frame();
 //! BOOTLOG177 ENEXSEED (log only, off by default, pure reads): NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). ex.srand = timed-enex srand in CEntity::CreateEffects (seed, entity pool + slot, model, days/hours), ex.first = first rand output after it, ex.pools = building / dummy pool counts + first free slot once per rec, ex.bld.create / ex.bld.delete = CBuilding operator new / delete (slot, model, callers), ex.bld.model = model of a created slot.
 bool BootLog177On();
 void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours);

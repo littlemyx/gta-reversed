@@ -23,9 +23,11 @@ static void rd_input_load(const char* path){
 }
 /* k = 0-based traced frame (0 = the arm frame). Trace line "I k <fnv32 of the injected 48 bytes> <fnv32 of NewState as it was at the tick = what frame k-1 consumed>". */
 static void rd_input_apply(u32 k){
-  u32 seen = 0;
+  u32 seen = 0; static int mp;
   if(!g_in_on) return;
+  if(!mp){ DWORD o; unsigned char* p = (unsigned char*)0x53F3C0; mp = 1; VirtualProtect(p, 1, PAGE_EXECUTE_READWRITE, &o); p[0] = 0xC3; VirtualProtect(p, 1, o, &o); } /* from the arm frame on: CPad::UpdateMouse (0x53F3C0, thiscall, no stack args) = ret, no DirectInput mouse of the machine (the menu route before the arm point still uses it) */
   while(g_in_i < g_in_n && g_in[g_in_i].f <= k){ memcpy(g_in_cur, g_in[g_in_i].v, sizeof g_in_cur); g_in_i++; }
-  __try { seen = rdin_fnv((void*)RDIN_PAD0_NEW, 48); memcpy((void*)RDIN_PAD0_JOY, g_in_cur, 48); } __except(1) { }
-  if(g_f) fprintf(g_f, "I %u %08x %08x\n", k, rdin_fnv(g_in_cur, 48), seen);
+  __try { seen = rdin_fnv((void*)RDIN_PAD0_NEW, 48); memcpy((void*)RDIN_PAD0_JOY, g_in_cur, 48);
+    memset((void*)0xB72CB0, 0, 624); memset((void*)0xB73404, 0, 20); /* hermetic pad: real keyboard (TempKeyState) and mouse (TempMouseControllerState) of the machine never reach the game */ } __except(1) { }
+  if(g_f){ unsigned char* ns = (unsigned char*)RDIN_PAD0_NEW; int i; fprintf(g_f, "I %u %08x %08x ", k, rdin_fnv(g_in_cur, 48), seen); for(i = 0; i < 48; i++) fprintf(g_f, "%02x", ns[i]); fprintf(g_f, "\n"); }
 }

@@ -12,7 +12,7 @@ for ln in open(a[0], errors='replace'):
     t = ln.split()
     if not t: continue
     if t[0] == 'F' and len(t) == 12: F.append((fl(t[5]), fl(t[6]), fl(t[7])))
-    elif t[0] == 'I' and len(t) == 4: I[int(t[1])] = (t[2], t[3])
+    elif t[0] == 'I' and len(t) >= 4: I[int(t[1])] = (t[2], t[3])
 if mx is not None: F = F[:mx]
 ks = sorted(k for k in I if mx is None or k < mx)
 bad = [k for k in ks if k >= 1 and k - 1 in I and I[k][1] != I[k - 1][0]]

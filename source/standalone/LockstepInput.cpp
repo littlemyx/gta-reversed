@@ -46,7 +46,8 @@ void InputApply(std::FILE* trace, unsigned k) {
     CPad* pad = CPad::GetPad(0);
     const uint32_t seen = Fnv(&pad->NewState, sizeof(CControllerState));
     std::memcpy(&pad->PCTempJoyState, in.cur, sizeof in.cur);
-    if (trace) std::fprintf(trace, "I %u %08x %08x\n", k, Fnv(in.cur, sizeof in.cur), seen);
+    std::memset(&CPad::TempKeyState, 0, sizeof CPad::TempKeyState); std::memset(&CPad::TempMouseControllerState, 0, sizeof CPad::TempMouseControllerState); // hermetic pad: the machine's real keyboard / mouse never reach the game
+    if (trace) { std::fprintf(trace, "I %u %08x %08x ", k, Fnv(in.cur, sizeof in.cur), seen); for (int i = 0; i < 48; i++) std::fprintf(trace, "%02x", ((const uint8_t*)&pad->NewState)[i]); std::fputc('\n', trace); }
 }
 } // namespace notsa::lockstep
 #endif

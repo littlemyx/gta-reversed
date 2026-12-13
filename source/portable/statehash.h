@@ -537,6 +537,10 @@ void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int
 //! BOOTLOG171 CARCOL (log only, off by default, pure reads): NOTSA_BOOTLOG_CARCOL=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8275-8275). Same Y/P rows as PEDCOL for the car (plus pass=<CWorld::Process pass>, WATCH.right), S rows = car state after a World::Process stage.
 void BootLog171Pass(const char* name);
 void BootLog171Stage(const CEntity* e, const char* tag);
+//! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
+bool BootLog175On(const CPed* p);
+void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);
+void BootLog175Queue(const char* tag, const CPed* ped, const CEvent* cur, const CEvent* unused);
 //! BOOTLOG174 BULLETFORCE (log only, off by default, pure reads): NOTSA_BOOTLOG_BULLETFORCE=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8276-8276). bf.hit = DoBulletImpact vehicle branch (colpoint, car pos, force build, ApplyForce point), bf.in / bf.calc / bf.out = CPhysical::ApplyForce impl on the slot car (matrix, com, mass, flags, diff, cross, ms/ts before/after).
 bool BootLog174On(const CEntity* e);
 void BootLog174Hit(const CEntity* veh, const CColPoint& cp, float mult, float mass, float massRecip, float mn, float k, const CVector& force, const CVector& rel);

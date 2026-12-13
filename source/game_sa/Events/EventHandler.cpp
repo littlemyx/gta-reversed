@@ -362,6 +362,7 @@ void CEventHandler::HandleEvents() {
         Fl165He(CEventHandler* hh) : h(hh) { Row(false); }
         ~Fl165He() { Row(true); }
     } fl165he{ this };
+    struct Pe175He { CEventHandler* h; Pe175He(CEventHandler* hh) : h(hh) { if (notsa::rr::BootLog175On(h->m_Ped)) notsa::rr::BootLog175Queue("he.enter", h->m_Ped, h->m_History.GetCurrentEvent(), nullptr); } ~Pe175He() { if (notsa::rr::BootLog175On(h->m_Ped)) notsa::rr::BootLog175Queue("he.exit", h->m_Ped, h->m_History.GetCurrentEvent(), nullptr); } } pe175he{ this }; // BOOTLOG175 (log only)
     if (ev81) {
         auto& eg = m_Ped->GetEventGroup();
         const CEvent* cur = m_History.GetCurrentEvent();
@@ -427,6 +428,9 @@ void CEventHandler::HandleEvents() {
 
         const bool takesPriority81 = m_History.TakesPriorityOverCurrentEvent(*priorityEvent); // 0x4C40DE (same single call; named for BOOTLOG81)
 #ifdef NOTSA_STATEHASH
+        if (notsa::rr::BootLog175On(m_Ped)) { const auto* cur175 = m_History.GetCurrentEvent(); notsa::rr::BootLog175Row("he.winner", m_Ped, priorityEvent, false, " takesPriority=%d cur=%d curPri=%d curSrc=%s hasCur=%d", takesPriority81 ? 1 : 0, cur175 ? (int)cur175->GetEventType() : -1, cur175 ? (int)cur175->GetEventPriority() : -1, notsa::rr::Pcm74Ent(cur175 ? cur175->GetSourceEntity() : nullptr), cur175 ? 1 : 0); } // BOOTLOG175 (log only)
+#endif
+#ifdef NOTSA_STATEHASH
         if (ev81) notsa::rr::BootLog81(m_Ped, "P", "ev=%d pri=%d src=%s takesPriority=%d", (int)priorityEvent->GetEventType(), (int)priorityEvent->GetEventPriority(), notsa::rr::Pcm74Ent(priorityEvent->GetSourceEntity()), takesPriority81 ? 1 : 0); // BOOTLOG81
 #endif
         if (takesPriority81) { // 0x4C40DE
@@ -466,6 +470,9 @@ void CEventHandler::HandleEvents() {
             }
 
             ComputeEventResponseTask(priorityEvent, lastAbortedTask);
+#ifdef NOTSA_STATEHASH
+            if (notsa::rr::BootLog175On(m_Ped)) { const auto tt175 = [](const CTask* t) { return t ? (int)t->GetTaskType() : -1; }; notsa::rr::BootLog175Row("he.computed", m_Ped, priorityEvent, false, " resp=%d phys=%d attack=%d say=%d partial=%d temp=%d", tt175(m_EventResponseTask), tt175(m_PhysicalResponseTask), tt175(m_AttackTask), tt175(m_SayTask), tt175(m_PartialAnimTask), IsTemporaryEvent(*priorityEvent) ? 1 : 0); } // BOOTLOG175 (log only)
+#endif
             if (m_EventResponseTask) {
                 m_History.RecordCurrentEvent(m_Ped, *priorityEvent);
             }
@@ -515,6 +522,9 @@ void CEventHandler::SetEventResponseTask(const CEvent& event) {
         notsa::rr::BootLog81(m_Ped, "T", "ev=%d src=%s temp=%d resp=%d phys=%d attack=%d say=%d partial=%d", (int)event.GetEventType(), notsa::rr::Pcm74Ent(event.GetSourceEntity()), IsTemporaryEvent(event) ? 1 : 0,
                              tt(m_EventResponseTask), tt(m_PhysicalResponseTask), tt(m_AttackTask), tt(m_SayTask), tt(m_PartialAnimTask));
     }
+#endif
+#ifdef NOTSA_STATEHASH
+    if (notsa::rr::BootLog175On(m_Ped)) { const auto tt175 = [](const CTask* t) { return t ? (int)t->GetTaskType() : -1; }; notsa::rr::BootLog175Row("setResponse", m_Ped, &event, true, " resp=%d phys=%d attack=%d say=%d partial=%d temp=%d slot=%s", tt175(m_EventResponseTask), tt175(m_PhysicalResponseTask), tt175(m_AttackTask), tt175(m_SayTask), tt175(m_PartialAnimTask), IsTemporaryEvent(event) ? 1 : 0, m_EventResponseTask ? (IsTemporaryEvent(event) ? "P1-temp" : "P2-nontemp") : "-"); } // BOOTLOG175 (log only)
 #endif
     const auto i  = m_Ped->GetIntelligence();
     const auto tm = &i->GetTaskManager();

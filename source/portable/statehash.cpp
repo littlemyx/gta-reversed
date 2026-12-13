@@ -7573,7 +7573,40 @@ void BootLog172Scan(const char* tag, const CPed* ped, const CTask* task, const c
     std::fprintf(h, "\n"); std::fflush(h);
     BootLog172Tree(tag, ped);
 }
-// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
+// BOOTLOG175 PEDEVENTS (log only, off by default, pure reads). NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). See statehash.h.
+static FILE* Pe175File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PEDEVENTS", f, init); }
+bool BootLog175On(const CPed* p) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_PEDEVENTS") != nullptr;
+    if (!any || !p || !g_recording || !Pe175File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PEDEVENTS_REC", "13538-13539");
+    if (!Boot30In(ranges, LoadLogRecFrame())) return false;
+    static const int want = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PEDEVENTS_PED"); return e && *e ? std::atoi(e) : 7685; }();
+    return Mv158Handle(p) == want;
+}
+static int s_pe175Seq = 0, s_pe175SeqFr = -1;
+static FILE* Pe175Head(const char* tag) {
+    FILE* h = Pe175File(); const int r = LoadLogRecFrame(); if (r != s_pe175SeqFr) { s_pe175SeqFr = r; s_pe175Seq = 0; }
+    std::fprintf(h, "pe.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_pe175Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...) {
+    FILE* h = Pe175Head(tag);
+    std::fprintf(h, " ped=%s", Pcm74Ent(ped));
+    if (ev) std::fprintf(h, " ev=%d pri=%d src=%s", (int)ev->GetEventType(), (int)ev->GetEventPriority(), Pcm74Ent(ev->GetSourceEntity()));
+    va_list ap; va_start(ap, fmt); std::vfprintf(h, fmt, ap); va_end(ap);
+    if (callers) Fl165Callers(h, 2, 8);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog175Queue(const char* tag, const CPed* ped, const CEvent* cur, const CEvent*) {
+    FILE* h = Pe175Head(tag);
+    auto& eg = const_cast<CPed*>(ped)->GetEventGroup();
+    std::fprintf(h, " ped=%s queued=%d cur=%d curPri=%d curSrc=%s q=", Pcm74Ent(ped), (int)eg.GetNumEventsInQueue(), cur ? (int)cur->GetEventType() : -1, cur ? (int)cur->GetEventPriority() : -1, Pcm74Ent(cur ? cur->GetSourceEntity() : nullptr));
+    int n = 0;
+    for (auto* e : eg.GetEvents()) { if (e) std::fprintf(h, "%s%d:pri%d:valid%u:%s", n++ ? "," : "", (int)e->GetEventType(), (int)e->GetEventPriority(), (unsigned)e->m_bValid, Pcm74Ent(e->GetSourceEntity())); }
+    if (!n) std::fprintf(h, "-");
+    Fl165TreeRow(h, ped);
+    std::fprintf(h, "\n"); std::fflush(h);
+}// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {
     static const bool any = std::getenv("NOTSA_BOOTLOG_MOVLIST2") != nullptr;

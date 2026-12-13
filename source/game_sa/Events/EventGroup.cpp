@@ -51,6 +51,10 @@ CEvent* CEventGroup::Add(CEvent* event, bool bValid) {
         CEventGroup* g; CEvent* ev; bool bValid; int before;
         ~Fl165Add() { if (g->m_pPed && notsa::rr::BootLog165Ped(g->m_pPed)) { const auto sc = notsa::dyn_cast<CEventScriptCommand>(ev); notsa::rr::BootLog165Add(g->m_pPed, (int)ev->GetEventType(), (int)ev->GetEventPriority(), ev->GetSourceEntity(), sc && sc->m_task ? (int)sc->m_task->GetTaskType() : -1, before, (int)g->m_count, bValid); } }
     } fl165{ this, event, bValid, (int)m_count };
+    struct Pe175Add { // BOOTLOG175 (log only, pure reads): one pe.add row per Add into the watched ped (destroyed before ev81, which supplies why/resp/will)
+        CEventGroup* g; CEvent* ev; bool bValid; int before; const Ev81AddRow& e81;
+        ~Pe175Add() { if (g->m_pPed && notsa::rr::BootLog175On(g->m_pPed)) { const auto sc = notsa::dyn_cast<CEventScriptCommand>(ev); notsa::rr::BootLog175Row("add", g->m_pPed, ev, true, " why=%s resp=%d will=%d accepted=%d count=%d->%d bValid=%d scriptTask=%d", e81.why, e81.resp, e81.will, (int)g->m_count > before ? 1 : 0, before, (int)g->m_count, (int)bValid, sc && sc->m_task ? (int)sc->m_task->GetTaskType() : -1); } }
+    } pe175{ this, event, bValid, (int)m_count, ev81 };
 #else
 #define EV81_WHY(w) ((void)0)
 #endif
@@ -170,6 +174,9 @@ bool CEventGroup::HasEvent(CEvent* needle) {
 void CEventGroup::Remove(CEvent* event) {
     const auto it = rng::find(GetEvents(), event);
     if (it != GetEvents().end()) {
+#ifdef NOTSA_STATEHASH
+        if (m_pPed && notsa::rr::BootLog175On(m_pPed)) notsa::rr::BootLog175Row("remove", m_pPed, *it, true, ""); // BOOTLOG175 (log only)
+#endif
         delete std::exchange(*it, nullptr);
     }
 }
@@ -185,6 +192,9 @@ void CEventGroup::RemoveInvalidEvents(bool bEverythingButScriptEvents) {
                 continue;
             }
         }
+#ifdef NOTSA_STATEHASH
+        if (m_pPed && notsa::rr::BootLog175On(m_pPed)) notsa::rr::BootLog175Row("removeInvalid", m_pPed, event, true, " everythingButScript=%d valid=%d", (int)bEverythingButScriptEvents, (int)event->IsValid(m_pPed)); // BOOTLOG175 (log only)
+#endif
         delete std::exchange(event, nullptr);
     }
 }
@@ -222,6 +232,9 @@ void CEventGroup::Flush(bool bKeepJoinGroupScriptCommands) {
     }();
 
     for (auto& event : GetEvents()) {
+#ifdef NOTSA_STATEHASH
+        if (event && m_pPed && notsa::rr::BootLog175On(m_pPed)) notsa::rr::BootLog175Row("flush", m_pPed, event, true, ""); // BOOTLOG175 (log only)
+#endif
         delete std::exchange(event, nullptr);
     }
 

@@ -651,6 +651,10 @@ void CWeapon::DoBulletImpact(CEntity* firedBy, CEntity* victim, const CVector& s
                         { const float k158 = wepForceMult * std::min(1.f, victimVeh->m_fMass * ExeRecip(1000.f)); const CVector rel158 = hitCP.m_vecPoint - victimVeh->GetPosition();
                           notsa::rr::BootLogMovRow("bullet.vehForce", victimVeh, "mult,mass,k,fx,fy,fz,px,py,pz", { wepForceMult, victimVeh->m_fMass, k158, hitCP.m_vecNormal.x * k158, hitCP.m_vecNormal.y * k158, hitCP.m_vecNormal.z * k158, rel158.x, rel158.y, rel158.z }, true); } // BOOTLOG158 (log only)
 #endif
+#ifdef NOTSA_STATEHASH
+                        { const float mr174 = victimVeh->m_fMass * ExeRecip(1000.f), mn174 = std::min(1.f, mr174), k174 = wepForceMult * mn174; const CVector f174 = hitCP.m_vecNormal * k174, rel174 = hitCP.m_vecPoint - victimVeh->GetPosition();
+                          notsa::rr::BootLog174Hit(victimVeh, hitCP, wepForceMult, victimVeh->m_fMass, mr174, mn174, k174, f174, rel174); } // BOOTLOG174 (log only)
+#endif
                         victimVeh->ApplyForce(
                             hitCP.m_vecNormal * (wepForceMult * std::min(1.f, victimVeh->m_fMass * ExeRecip(1000.f))),
                             hitCP.m_vecPoint - victimVeh->GetPosition(),

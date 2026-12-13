@@ -537,6 +537,12 @@ void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int
 //! BOOTLOG171 CARCOL (log only, off by default, pure reads): NOTSA_BOOTLOG_CARCOL=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8275-8275). Same Y/P rows as PEDCOL for the car (plus pass=<CWorld::Process pass>, WATCH.right), S rows = car state after a World::Process stage.
 void BootLog171Pass(const char* name);
 void BootLog171Stage(const CEntity* e, const char* tag);
+//! BOOTLOG174 BULLETFORCE (log only, off by default, pure reads): NOTSA_BOOTLOG_BULLETFORCE=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8276-8276). bf.hit = DoBulletImpact vehicle branch (colpoint, car pos, force build, ApplyForce point), bf.in / bf.calc / bf.out = CPhysical::ApplyForce impl on the slot car (matrix, com, mass, flags, diff, cross, ms/ts before/after).
+bool BootLog174On(const CEntity* e);
+void BootLog174Hit(const CEntity* veh, const CColPoint& cp, float mult, float mass, float massRecip, float mn, float k, const CVector& force, const CVector& rel);
+void BootLog174In(const CPhysical& p, const CVector& force, const CVector& point, const CVector& ms, const CVector& ts, bool upd, bool isFriction);
+void BootLog174Calc(float turnMass, const CVector& com, const CVector& point, const CVector& turnForce, const CVector& diff, const CVector& cross, float inv);
+void BootLog174Out(const CVector& ms, const CVector& ts);
 struct Col29Scope {
     const char* tag; CEntity* a; CEntity* b; const CColPoint* cp; const float* f1; const float* f2; const CVector* v1; const CVector* v2; bool on;
     Col29Scope(const char* tag, CEntity* a, CEntity* b, const CColPoint* cp, const float* f1 = nullptr, const float* f2 = nullptr, const CVector* v1 = nullptr, const CVector* v2 = nullptr);

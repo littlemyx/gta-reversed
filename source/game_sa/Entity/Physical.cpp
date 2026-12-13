@@ -79,6 +79,9 @@ void PhysicalAddScaledByRecip(CVector& dst, const CVector& v, x87d r) {
 
 // Shared body of CPhysical::ApplyForce (0x542B50) and ApplyFrictionForce (0x543220): `moveSpeed`/`turnSpeed` are the accumulators (move/turn speed or their friction variants)
 void PhysicalApplyForceImpl(CPhysical& p, const CVector& force, CVector point, CVector& moveSpeed, CVector& turnSpeed, bool updateTurn) {
+#ifdef NOTSA_STATEHASH
+    const bool bf174 = notsa::rr::BootLog174On(&p); if (bf174) notsa::rr::BootLog174In(p, force, point, p.m_vecMoveSpeed, p.m_vecTurnSpeed, updateTurn, &moveSpeed != &p.m_vecMoveSpeed); // BOOTLOG174 (log only)
+#endif
     CVector moveForce = force;
     CVector turnForce = force;
     if (p.physicalFlags.bDisableZ) {
@@ -101,8 +104,14 @@ void PhysicalApplyForceImpl(CPhysical& p, const CVector& force, CVector point, C
         }
         const CVector diff{ point.x - com.x, point.y - com.y, point.z - com.z };
         const auto    cross = PhysicalCrossProductOriginal(diff, turnForce); // 0x59C730
+#ifdef NOTSA_STATEHASH
+        if (bf174) notsa::rr::BootLog174Calc(turnMass, com, point, turnForce, diff, cross, (float)((x87d)1.0 / (x87d)turnMass)); // BOOTLOG174 (log only)
+#endif
         PhysicalAddScaledByRecip(turnSpeed, cross, (x87d)1.0 / (x87d)turnMass);
     }
+#ifdef NOTSA_STATEHASH
+    if (bf174) notsa::rr::BootLog174Out(p.m_vecMoveSpeed, p.m_vecTurnSpeed); // BOOTLOG174 (log only)
+#endif
 }
 
 // Sector index calculation as done by `Add`/`RemoveAndAdd` (`floor(v * 0.02f + 60.0f)`, constants at 0x858B38 and 0x858B34)

@@ -4345,6 +4345,53 @@ void BootLog171Stage(const CEntity* e, const char* tag) { // stage row: car stat
     Phy31Ent(h, "A", e); Cc171Tail(h, e);
     std::fprintf(h, " safe=%d stuck=%d\n", (int)static_cast<const CPhysical*>(e)->m_bIsInSafePosition, (int)static_cast<const CPhysical*>(e)->m_bIsStuck); std::fflush(h);
 }
+// BOOTLOG174 BULLETFORCE (log only, pure reads). See statehash.h.
+static FILE* Bf174File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_BULLETFORCE", f, init); }
+static int Bf174Slot() { static const int s = [] { const char* e = std::getenv("NOTSA_BOOTLOG_BULLETFORCE_SLOT"); return e && *e ? std::atoi(e) : 11; }(); return s; }
+static bool Bf174Win() {
+    if (!g_recording || !Bf174File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_BULLETFORCE_REC", "8276-8276");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static bool Bf174Match(const CEntity* e) { return e && e->GetIsTypeVehicle() && (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(e))) == Bf174Slot(); }
+static int s_bf174Seq = 0, s_bf174SeqFr = -1;
+static FILE* Bf174Head(const char* tag) {
+    FILE* h = Bf174File(); const int r = LoadLogRecFrame(); if (r != s_bf174SeqFr) { s_bf174SeqFr = r; s_bf174Seq = 0; }
+    std::fprintf(h, "bf.%s rec=%d fc=%u seq=%d", tag, r, (unsigned)CTimer::GetFrameCounter(), s_bf174Seq++);
+    return h;
+}
+bool BootLog174On(const CEntity* e) { return Bf174Win() && Bf174Match(e); }
+void BootLog174Hit(const CEntity* veh, const CColPoint& cp, float mult, float mass, float massRecip, float mn, float k, const CVector& force, const CVector& rel) {
+    if (!BootLog174On(veh)) return;
+    FILE* h = Bf174Head("hit");
+    Boot30V(h, "cp.pt", cp.m_vecPoint); Boot30V(h, "cp.n", cp.m_vecNormal); Boot30F(h, "cp.depth", cp.m_fDepth);
+    Boot30V(h, "carPos", veh->GetPosition());
+    if (veh->m_matrix) { Boot30V(h, "m.pos", veh->m_matrix->GetPosition()); }
+    Boot30F(h, "mult", mult); Boot30F(h, "mass", mass); Boot30F(h, "massRecip1000", massRecip); Boot30F(h, "min1", mn); Boot30F(h, "k", k);
+    Boot30V(h, "force", force); Boot30V(h, "rel", rel);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog174In(const CPhysical& p, const CVector& force, const CVector& point, const CVector& ms, const CVector& ts, bool upd, bool isFriction) {
+    FILE* h = Bf174Head("in");
+    std::fprintf(h, " friction=%d upd=%d", (int)isFriction, (int)upd);
+    Boot30V(h, "force", force); Boot30V(h, "point", point);
+    if (p.m_matrix) { Boot30V(h, "right", p.m_matrix->GetRight()); Boot30V(h, "fwd", p.m_matrix->GetForward()); Boot30V(h, "up", p.m_matrix->GetUp()); Boot30V(h, "pos", p.m_matrix->GetPosition()); }
+    Boot30V(h, "comLocal", p.m_vecCentreOfMass); Boot30F(h, "mass", p.m_fMass); Boot30F(h, "turnMass", p.m_fTurnMass);
+    std::fprintf(h, " bInfiniteMass=%d bDisableMoveForce=%d bDisableTurnForce=%d bDisableZ=%d", (int)p.physicalFlags.bInfiniteMass, (int)p.physicalFlags.bDisableMoveForce, (int)p.physicalFlags.bDisableTurnForce, (int)p.physicalFlags.bDisableZ);
+    Boot30V(h, "msBefore", ms); Boot30V(h, "tsBefore", ts);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog174Calc(float turnMass, const CVector& com, const CVector& point, const CVector& turnForce, const CVector& diff, const CVector& cross, float inv) {
+    FILE* h = Bf174Head("calc");
+    Boot30F(h, "turnMassUsed", turnMass); Boot30V(h, "com", com); Boot30V(h, "pointUsed", point); Boot30V(h, "turnForce", turnForce);
+    Boot30V(h, "diff", diff); Boot30V(h, "cross", cross); Boot30F(h, "inv1overTurnMass", inv);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog174Out(const CVector& ms, const CVector& ts) {
+    FILE* h = Bf174Head("out");
+    Boot30V(h, "msAfter", ms); Boot30V(h, "tsAfter", ts);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 static void Phy31RowTo(FILE* h, const Phy31Scope& s, const char* io, const char* names, std::initializer_list<float> v, int seq) {
     std::fprintf(h, "Y rec=%d fc=%u seq=%d d=%d rand=%llu pass=%s %s.%s", LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), seq, s_phy31Depth, (unsigned long long)RandCount(), s_cc171Pass, s.tag, io);
     if (names) {

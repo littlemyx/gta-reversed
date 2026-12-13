@@ -55,6 +55,7 @@ private:
     static void InjectHooks();
 
     friend class IKChain_c;
+    friend struct Ak190Access; // BOOTLOG190 (log only)
 
 public:
     const auto& GetPosition() const { return *RwMatrixGetPos(&m_WorldMat); }

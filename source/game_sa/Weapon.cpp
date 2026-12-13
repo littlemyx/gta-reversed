@@ -1897,6 +1897,9 @@ bool CWeapon::FireInstantHit(CEntity* firingEntity, CVector* origin, CVector* mu
     constexpr auto MIN_AIM_DIR_MAG       = 0.01f;           // 0x858C58
 
     assert(firingEntity);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190Fire(firingEntity, "weapon.fireinstanthit.in", false); // BOOTLOG190 (log only)
+#endif
 
     const auto ped = firingEntity->GetIsTypePed()
         ? firingEntity->AsPed()
@@ -2728,6 +2731,7 @@ bool CWeapon::FireM16_1stPerson(CPed* owner) {
 // 0x742300
 bool CWeapon::Fire(CEntity* firedBy, CVector* startPosn, CVector* barrelPosn, CEntity* targetEnt, CVector* targetPosn, CVector* altPosn) {
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190Fire(firedBy, "weapon.fire.in", false); // BOOTLOG190 (log only)
     notsa::rr::BootLog114Row("fire.in", firedBy, targetEnt, "start,barrel,target,hasStart,hasBarrel,hasTarget,type,state,clip",
         { startPosn ? startPosn->x : 0.f, startPosn ? startPosn->y : 0.f, startPosn ? startPosn->z : 0.f, barrelPosn ? barrelPosn->x : 0.f, barrelPosn ? barrelPosn->y : 0.f, barrelPosn ? barrelPosn->z : 0.f,
           targetPosn ? targetPosn->x : 0.f, targetPosn ? targetPosn->y : 0.f, targetPosn ? targetPosn->z : 0.f, startPosn ? 1.f : 0.f, barrelPosn ? 1.f : 0.f, targetPosn ? 1.f : 0.f, (float)m_Type, (float)m_State, (float)m_AmmoInClip }, true);

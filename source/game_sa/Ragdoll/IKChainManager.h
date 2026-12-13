@@ -122,6 +122,7 @@ public:
 
 private: // notsa section
     friend void InjectHooksMain();
+    friend struct Ak190Access; // BOOTLOG190 (log only)
     static void InjectHooks();
 
 public:

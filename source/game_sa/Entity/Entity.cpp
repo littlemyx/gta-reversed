@@ -805,6 +805,9 @@ void CEntity::UpdateRwFrame() {
 // Updates the bone matrices for a skinned (animated) clump
 // 0x532B20
 void CEntity::UpdateRpHAnim() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190Row(this, "updrphanim.in", "dontUpdateHierarchy=%d (ltm rebuilt from the local keyframes: lh is the hash of ALL locals now)", (int)m_bDontUpdateHierarchy); // BOOTLOG190 (log only)
+#endif
     if (const auto atomic = GetFirstAtomic(GetRpClump())) {
         if (RpSkinGeometryGetSkin(RpAtomicGetGeometry(atomic)) && !m_bDontUpdateHierarchy) {
 #if defined(NOTSA_STATEHASH) && defined(NOTSA_PORTABLE) && !defined(_WIN32) // RR-3: F6 diagnostics (clang builtins), portable only (not PortableWin64: SH2)
@@ -824,6 +827,8 @@ void CEntity::UpdateRpHAnim() {
             RpHAnimHierarchyUpdateMatrices(GetAnimHierarchyFromSkinClump(GetRpClump()));
 #ifdef NOTSA_STATEHASH
             notsa::rr::BootLog38Mat(this, GetAnimHierarchyFromSkinClump(GetRpClump())); // BOOTLOG38 (log only)
+            notsa::rr::BootLog190Built(this); // BOOTLOG190 (log only): LTM now built from the current locals
+            notsa::rr::BootLog190Ltm(this, "updrphanim.out");
             if (GetIsTypePed() && notsa::rr::Ik96Want(AsPed())) { // BOOTLOG96 (log only)
                 const RwMatrix& h96 = RpHAnimHierarchyGetMatrixArray(GetAnimHierarchyFromSkinClump(GetRpClump()))[PED_NODE_HEAD];
                 notsa::rr::BootLog96(AsPed(), "U", "headAt=%08x,%08x,%08x", std::bit_cast<uint32_t>(h96.at.x), std::bit_cast<uint32_t>(h96.at.y), std::bit_cast<uint32_t>(h96.at.z));

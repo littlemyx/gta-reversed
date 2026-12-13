@@ -64,6 +64,7 @@ public:
 
 private:
     friend void InjectHooksMain();
+    friend struct Ak190Access; // BOOTLOG190 (log only)
     static void InjectHooks();
 
     void SetupBones(eBoneTag32 effectorBone, CVector effectorPos, eBoneTag32 pivotBone, AnimBlendFrameData* frames);

@@ -1,4 +1,4 @@
-#include "StdInc.h"
+﻿#include "StdInc.h"
 
 #include "IKChain.h"
 #include "BoneNodeManager.h"
@@ -20,6 +20,35 @@ static std::string Ik77M(const RwMatrix* m) {
     const float* f = reinterpret_cast<const float*>(m); // right, flags, up, pad, at, pad, pos, pad
     return Ik77F(f, 3) + "|" + Ik77F(f + 4, 3) + "|" + Ik77F(f + 8, 3) + "|" + Ik77F(f + 12, 3);
 }
+#include "IKChainManager.h"
+// BOOTLOG190 ARMIK (log only): the state of every active IK chain of a ped (private members read through the friend struct)
+struct Ak190Access {
+    static void Dump(const IKChain_c& c, const char* head, std::string& out) {
+        char b[1400];
+        const float eff = c.m_Blend, spd = c.m_Speed;
+        std::snprintf(b, sizeof b, "ak.ikc %s chain=%p slot=%d prio=%d links=%d flags(updTgt)=%d facing=%d blend=%s speed=%s effBone=%d effPos=%s pivot=%d offBone=%d offPos=%s offPosWS=%s targetEnt=%s\n",
+            head, (const void*)&c, (int)(eIKChainSlot)c.m_IKSlot, (int)c.m_Priority, (int)c.m_BonesCount, (int)c.m_UpdateTarget, c.m_BonesCount > 0 ? (int)c.IsFacingTarget() : -1, Ik77F(&eff, 1).c_str(), Ik77F(&spd, 1).c_str(),
+            (int)(eBoneTag)c.m_EffectorBone, Ik77V(c.m_EffectorPos).c_str(), (int)(eBoneTag)c.m_PivotBone, (int)c.m_OffsetBone.get_underlying(), Ik77V(c.m_OffsetPos).c_str(), Ik77V(c.m_OffsetPosWS).c_str(), notsa::rr::Pcm74Ent(c.m_TargetEntity.Get()));
+        out += b;
+        for (int i = 0; i < c.m_BonesCount; i++) {
+            const BoneNode_c* n = c.m_Bones[i];
+            CVector euler{}; BoneNode_c::QuatToEuler(n->m_Orientation, euler);
+            const float sp = n->m_Speed;
+            std::snprintf(b, sizeof b, "ak.ikc.link %s chain=%p i=%d bone=%d parent=%d limMin=%s limMax=%s curAngle(euler)=%s orient=%s kfq=%s speed=%s wldPos=%s\n",
+                head, (const void*)&c, i, (int)n->m_BoneTag.get_underlying(), n->m_Parent ? (int)n->m_Parent->m_BoneTag.get_underlying() : -1, Ik77V(n->m_LimitMin).c_str(), Ik77V(n->m_LimitMax).c_str(), Ik77V(euler).c_str(),
+                Ik77Q(n->m_Orientation).c_str(), n->m_InterpFrame ? Ik77Q(n->m_InterpFrame->q).c_str() : "-", Ik77F(&sp, 1).c_str(), Ik77F(&n->m_WorldMat.pos.x, 3).c_str());
+            out += b;
+        }
+    }
+    static void OfPed(const CPed* ped, const char* head, std::string& out) {
+        for (auto& c : g_ikChainMan.m_ActiveList) {
+            if (c.GetParentPed() == ped) {
+                Dump(c, head, out);
+            }
+        }
+    }
+};
+void Ak190ChainsOfPed(const CPed* ped, const char* head, std::string& out) { Ak190Access::OfPed(ped, head, out); }
 #endif
 
 void IKChain_c::InjectHooks() {
@@ -124,6 +153,10 @@ void IKChain_c::Exit() {
 // 0x6184B0
 void IKChain_c::Update(float deltaTime) {
     UNUSED(deltaTime);
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ak190Scope ak190(GetParentPed(), "ikchain.upd"); // BOOTLOG190 (log only)
+    notsa::rr::BootLog190Chains(GetParentPed(), "ikchain.upd.in");
+#endif
 
     m_PivotBoneMatrix = m_Ped->GetBoneMatrix(m_PivotBone);
     GetBones()[m_BonesCount - 1]->CalcWldMat(m_PivotBoneMatrix);
@@ -149,6 +182,9 @@ void IKChain_c::Update(float deltaTime) {
         }
 #endif
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190Chains(GetParentPed(), "ikchain.upd.out"); // BOOTLOG190 (log only)
+#endif
 }
 
 // 0x617F30

@@ -3695,6 +3695,7 @@ void CPed::PreRenderAfterTest()
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPed::PreRenderAfterTest", this); // BOOTLOG45 (log only)
     const notsa::rr::Pre115Scope pre115("A", this); // BOOTLOG115 (log only)
+    const notsa::rr::Ak190Scope ak190(this, "prerenderAfterTest"); // BOOTLOG190 (log only)
 #endif
     auto* const intel = GetIntelligence();
     if (const auto* swim = intel->GetTaskSwim()) {

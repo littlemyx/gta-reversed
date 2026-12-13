@@ -97,6 +97,7 @@ void CTaskSimpleUseGun::FireGun(CPed* ped, bool isLeftHand) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog114Task("firegun.in", ped); // BOOTLOG114 (log only)
     notsa::rr::BootLog114Row("firegun.in", ped, m_TargetEntity, "left,calledPreRender", { isLeftHand ? 1.f : 0.f, ped->bCalledPreRender ? 1.f : 0.f }, true);
+    notsa::rr::BootLog190Fire(ped, "firegun.in", true); // BOOTLOG190 (log only)
 #endif
     const auto DoFireGun = [&](CVector origin, CVector barrelPos) {
         ped->GetActiveWeapon().Fire(
@@ -291,6 +292,13 @@ void CTaskSimpleUseGun::AbortIK(CPed* ped) {
 
 // 0x61ED10
 void CTaskSimpleUseGun::AimGun(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ak190Scope ak190(ped, "aimgun"); // BOOTLOG190 (log only)
+#define AK190_BRANCH(name) notsa::rr::BootLog190Row(ped, "aimgun.branch", "branch=%s useArm=%d everythingUsed=%d targetEnt=%s targetPos=%08x,%08x,%08x animBlend=%08x armInUse=%d lookInUse=%d twinPistol=%d", name, (int)ped->m_pedIK.bUseArm, (int)ped->m_pedIK.bEverythingUsed, notsa::rr::Pcm74Ent(m_TargetEntity), \
+    std::bit_cast<uint32_t>(m_TargetPos.x), std::bit_cast<uint32_t>(m_TargetPos.y), std::bit_cast<uint32_t>(m_TargetPos.z), std::bit_cast<uint32_t>(m_Anim ? m_Anim->GetBlendAmount() : -1.f), (int)m_IsArmIKInUse, (int)m_IsLookIKInUse, (int)m_WeaponInfo->flags.bTwinPistol)
+#else
+#define AK190_BRANCH(name) do { } while (0)
+#endif
     const auto ikBlendTime = m_IsAimImmediate ? 0 : 250;
     const auto ikSpeed     = m_IsAimImmediate ? 1.f : 0.5f;
     m_IsAimImmediate       = false; // 0x61ED47: the immediate aim is a one-shot, the exe clears the flag after reading it
@@ -339,6 +347,7 @@ void CTaskSimpleUseGun::AimGun(CPed* ped) {
     };
 
     if (m_TargetEntity) { // If there's a target entity, aim at them
+        AK190_BRANCH("targetEntity (arm IK + RotateTorsoForArm if useArm, else PointGunAtPosition)");
         const auto [lookAtPos, lookAtBone] = GetAimLookAtInfo(ped); // 0x61EDB8
 
         if (!ped->IsPlayer()) {
@@ -364,6 +373,7 @@ void CTaskSimpleUseGun::AimGun(CPed* ped) {
             ped->m_pedIK.PointGunAtPosition(lookAtPos, m_Anim->GetBlendAmount());
         }
     } else if (ped->m_pedIK.bUseArm) { // 0x61EFB4 - Process player free-aiming
+        AK190_BRANCH("no target entity, useArm (free aim / point arm at targetPos)");
         const auto pd = ped->GetPlayerData();
         if (pd && pd->m_bFreeAiming && CVector2D{ m_TargetPos }.IsZero() && notsa::contains({ MODE_AIMWEAPON, MODE_AIMWEAPON_ATTACHED }, TheCamera.m_aCams[0].m_nMode)) { // Aim to in front of us
             CVector origin, target;
@@ -405,6 +415,7 @@ void CTaskSimpleUseGun::AimGun(CPed* ped) {
             }
         }
     } else if (m_TargetPos.x == 0.f || m_TargetPos.y == 0.f) { // 0x61F30E
+        AK190_BRANCH("no target entity, no useArm, targetPos zero -> PointGunInDirection");
         ped->m_pedIK.PointGunInDirection(
             ped->IsPlayer() ? ped->m_fCurrentRotation : ped->m_fLookDirection, // 0x61F317..0x61F34A: non-players use the look direction
             ped->IsPlayer() ? ped->GetPlayerData()->m_fLookPitch : 0.f,
@@ -412,6 +423,7 @@ void CTaskSimpleUseGun::AimGun(CPed* ped) {
             m_Anim->GetBlendAmount()
         );
     } else { // 0x61F305
+        AK190_BRANCH("no target entity, no useArm, targetPos -> PointGunAtPosition");
         ped->m_pedIK.PointGunAtPosition(m_TargetPos, m_Anim->GetBlendAmount());
     }
 
@@ -464,6 +476,7 @@ bool CTaskSimpleUseGun::MakeAbortable(CPed* ped, eAbortPriority priority, const 
 bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog184Anim(ped, this, "usegun.process.in"); // BOOTLOG184 (log only, pure reads)
+    const notsa::rr::Ak190Scope ak190(ped, "usegun.processped"); // BOOTLOG190 (log only)
 #endif
     // NOTSA: The original code kept most of the float math below on the x87 stack (extended precision), so `double` intermediates are used to match it.
     constexpr float PI     = std::numbers::pi_v<float>; // 0x858CB8

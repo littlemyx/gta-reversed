@@ -1165,6 +1165,9 @@ void RpAnimBlendClumpUpdateAnimations(RpClump* clump, float timeStep, bool isOnS
     notsa::rr::BootLogFallChkClump("upd.end", clump); // BOOTLOG156 (log only)
     notsa::rr::BootLogShotAssocList("upd.end", clump); // BOOTLOG157 (log only)
 #endif
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190AnimEnd(clump, isOnScreen); // BOOTLOG190 (log only): local keyframes after anim blending, before any IK of this frame
+#endif
     // 0x4D3764
     RwFrameUpdateObjects(RpClumpGetFrame(clump));
 }

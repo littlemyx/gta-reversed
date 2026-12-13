@@ -126,6 +126,7 @@ extern void (*g_fl188FrameHook)(int kind, void* frame, int phase); // BOOTLOG188
 extern void (*g_fl188SyncHook)(int phase);                 // BOOTLOG188: portable/render/camera_gl3.cpp
 extern void (*g_fq189VwHook)(const void* cam, float x, float y); // BOOTLOG189: standalone/rw/camera.cpp
 extern void Notsa189WinSize(int* w, int* h);                      // BOOTLOG189: portable/render/camera_gl3.cpp
+extern void Ak190ChainsOfPed(const CPed* ped, const char* head, std::string& out); // BOOTLOG190: game_sa/Ragdoll/IKChain.cpp
 namespace notsa::rr {
 uint32_t LoadLogFrameCounter() { return CTimer::GetFrameCounter(); }
 namespace {
@@ -8440,5 +8441,130 @@ static void Fq189ViewWindow(const void* cam, float x, float y) {
     static int s_n = 0; if (s_n++ > 3000) return;
     Fq189Head(h, "fq.viewwindow"); std::fprintf(h, " rwcam=%p scene=%d set=%08x,%08x/%.9g,%.9g", cam, (int)(cam == (const void*)Scene.m_pRwCamera), std::bit_cast<uint32_t>(x), std::bit_cast<uint32_t>(y), (double)x, (double)y); Fq189Env(h); Fl165Callers(h, 2, 3); std::fprintf(h, "\n"); std::fflush(h);
 }
-static const bool s_fq189Install = [] { if (std::getenv("NOTSA_BOOTLOG_FRUSTUM")) { g_fq189VwHook = &Fq189ViewWindow; } return true; }();} // namespace notsa::rr
+static const bool s_fq189Install = [] { if (std::getenv("NOTSA_BOOTLOG_FRUSTUM")) { g_fq189VwHook = &Fq189ViewWindow; } return true; }();
+// BOOTLOG190 ARMIK (log only, off by default, pure reads). NOTSA_BOOTLOG_ARMIK=<file>, _FC (default 9239-9242), _MODEL (default 291), _SLOT (pool slot, default 6, -1 any), _BN (fc of the 32-matrix dump, default 9241). See statehash.h.
+static FILE* Ak190File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ARMIK", f, init); }
+static bool Ak190Gate(const CEntity* e) {
+    if (!e || !g_recording || !Ak190File() || !e->GetIsTypePed()) return false;
+    static const auto fcR = Boot30Ranges("NOTSA_BOOTLOG_ARMIK_FC", "9239-9242");
+    static const int model = [] { const char* s = std::getenv("NOTSA_BOOTLOG_ARMIK_MODEL"); return s && *s ? std::atoi(s) : 291; }();
+    static const int slot = [] { const char* s = std::getenv("NOTSA_BOOTLOG_ARMIK_SLOT"); return s && *s ? std::atoi(s) : 6; }();
+    if (!Boot30In(fcR, (int)CTimer::GetFrameCounter())) return false;
+    if ((int)e->m_nModelIndex != model) return false;
+    return slot < 0 || Ch69Slot(static_cast<const CPed*>(e)) == slot;
+}
+bool BootLog190On(const CEntity* ped) { return Ak190Gate(ped); }
+static const int s_ak190Nodes[7] = { BONE_PELVIS, BONE_SPINE, BONE_SPINE1, BONE_R_CLAVICLE, BONE_R_UPPER_ARM, BONE_R_FORE_ARM, BONE_R_HAND };
+static const char* const s_ak190Names[7] = { "pelvis", "spine", "spine1", "rclav", "rupper", "rfore", "rhand" };
+static uint32_t s_ak190LtmLh = 0; static bool s_ak190LtmValid = false;
+static RpHAnimHierarchy* Ak190Hier(CPed* p) { return p->GetRpClump() ? GetAnimHierarchyFromClump(p->GetRpClump()) : nullptr; }
+static uint32_t Ak190LocalHash(CPed* p) { // FNV-1a over q + t of every local keyframe: LTM is stale iff this differs from the hash it was built from
+    auto* hier = Ak190Hier(p); if (!hier || !p->GetRwObject()) return 0;
+    auto& bd = p->GetAnimBlendData(); const auto* fr = bd.GetFrames();
+    const int n = std::min((int)hier->numNodes, (int)bd.m_NumFrameData);
+    uint32_t hs = 2166136261u;
+    for (int i = 0; i < n; i++) {
+        if (!fr[i].KeyFrame) continue;
+        const uint32_t* w = reinterpret_cast<const uint32_t*>(&fr[i].KeyFrame->q); // imag.x, y, z, pad?, real: hash the 4 quaternion floats by name below
+        (void)w;
+        const float v[7] = { fr[i].KeyFrame->q.imag.x, fr[i].KeyFrame->q.imag.y, fr[i].KeyFrame->q.imag.z, fr[i].KeyFrame->q.real, fr[i].KeyFrame->t.x, fr[i].KeyFrame->t.y, fr[i].KeyFrame->t.z };
+        for (const float f : v) { const uint32_t u = std::bit_cast<uint32_t>(f); for (int b = 0; b < 4; b++) { hs ^= (u >> (8 * b)) & 0xFF; hs *= 16777619u; } }
+    }
+    return hs;
+}
+static int s_ak190Seq = 0, s_ak190SeqFc = -1;
+static void Ak190Head(FILE* h, const char* what, const char* tag) {
+    const int fc = (int)CTimer::GetFrameCounter(); if (fc != s_ak190SeqFc) { s_ak190SeqFc = fc; s_ak190Seq = 0; }
+    std::fprintf(h, "%s %s fc=%d rec=%d seq=%d", what, tag, fc, LoadLogRecFrame(), s_ak190Seq++);
+}
+void BootLog190Row(const CEntity* e, const char* tag, const char* fmt, ...) {
+    if (!Ak190Gate(e)) return;
+    CPed* p = const_cast<CPed*>(static_cast<const CPed*>(e)); FILE* h = Ak190File();
+    Ak190Head(h, "ak.row", tag);
+    const uint32_t lh = Ak190LocalHash(p);
+    std::fprintf(h, " ped=%d:%d bCalledPreRender=%d updMat=%d pos=%08x,%08x,%08x rot=%08x torso=%08x,%08x ikFlags=%x bodyRoll=%08x slope=%08x,%08x lh=%08x ltmLh=%08x stale=%d", Ch69Slot(p), (int)p->m_nModelIndex, (int)p->bCalledPreRender, (int)p->bUpdateMatricesRequired,
+        std::bit_cast<uint32_t>(p->GetPosition().x), std::bit_cast<uint32_t>(p->GetPosition().y), std::bit_cast<uint32_t>(p->GetPosition().z), std::bit_cast<uint32_t>(p->m_fCurrentRotation),
+        std::bit_cast<uint32_t>(p->m_pedIK.m_TorsoOrient.m_fYaw), std::bit_cast<uint32_t>(p->m_pedIK.m_TorsoOrient.m_fPitch), (unsigned)p->m_pedIK.m_nFlags, std::bit_cast<uint32_t>(p->m_pedIK.m_fBodyRoll), std::bit_cast<uint32_t>(p->m_pedIK.m_fSlopePitch), std::bit_cast<uint32_t>(p->m_pedIK.m_fSlopeRoll),
+        lh, s_ak190LtmLh, (int)(!s_ak190LtmValid || lh != s_ak190LtmLh));
+    if (auto* hier = Ak190Hier(p); hier && p->GetRwObject()) {
+        auto& bd = p->GetAnimBlendData(); const auto* fr = bd.GetFrames();
+        for (int k = 0; k < 7; k++) {
+            const int idx = RpHAnimIDGetIndex(hier, s_ak190Nodes[k]);
+            if (idx < 0 || idx >= (int)bd.m_NumFrameData || !fr[idx].KeyFrame) { std::fprintf(h, " L.%s=-", s_ak190Names[k]); continue; }
+            const auto& kf = *fr[idx].KeyFrame;
+            std::fprintf(h, " L.%s[%d]=%08x,%08x,%08x,%08x|%08x,%08x,%08x", s_ak190Names[k], idx, std::bit_cast<uint32_t>(kf.q.imag.x), std::bit_cast<uint32_t>(kf.q.imag.y), std::bit_cast<uint32_t>(kf.q.imag.z), std::bit_cast<uint32_t>(kf.q.real),
+                std::bit_cast<uint32_t>(kf.t.x), std::bit_cast<uint32_t>(kf.t.y), std::bit_cast<uint32_t>(kf.t.z));
+        }
+    }
+    if (fmt && *fmt) { std::fputc(' ', h); va_list ap; va_start(ap, fmt); std::vfprintf(h, fmt, ap); va_end(ap); }
+    Fl165Callers(h, 2, 4); std::fputc('\n', h); std::fflush(h);
+}
+void BootLog190Ltm(const CEntity* e, const char* tag) {
+    if (!Ak190Gate(e)) return;
+    CPed* p = const_cast<CPed*>(static_cast<const CPed*>(e)); FILE* h = Ak190File(); auto* hier = Ak190Hier(p); if (!hier) return;
+    const RwMatrix* arr = RpHAnimHierarchyGetMatrixArray(hier);
+    for (int k = 0; k < 7; k++) {
+        const int idx = RpHAnimIDGetIndex(hier, s_ak190Nodes[k]); if (idx < 0 || idx >= (int)hier->numNodes) continue;
+        const RwMatrix& m = arr[idx];
+        Ak190Head(h, "ak.ltm", tag);
+        std::fprintf(h, " node=%s boneTag=%d idx=%d r=%08x,%08x,%08x u=%08x,%08x,%08x a=%08x,%08x,%08x p=%08x,%08x,%08x\n", s_ak190Names[k], s_ak190Nodes[k], idx,
+            std::bit_cast<uint32_t>(m.right.x), std::bit_cast<uint32_t>(m.right.y), std::bit_cast<uint32_t>(m.right.z), std::bit_cast<uint32_t>(m.up.x), std::bit_cast<uint32_t>(m.up.y), std::bit_cast<uint32_t>(m.up.z),
+            std::bit_cast<uint32_t>(m.at.x), std::bit_cast<uint32_t>(m.at.y), std::bit_cast<uint32_t>(m.at.z), std::bit_cast<uint32_t>(m.pos.x), std::bit_cast<uint32_t>(m.pos.y), std::bit_cast<uint32_t>(m.pos.z));
+    }
+    std::fflush(h);
+}
+void BootLog190Chains(const CEntity* e, const char* tag) {
+    if (!Ak190Gate(e)) return;
+    FILE* h = Ak190File(); char head[96]; const int fc = (int)CTimer::GetFrameCounter();
+    std::snprintf(head, sizeof head, "%s fc=%d rec=%d", tag, fc, LoadLogRecFrame());
+    std::string out; Ak190ChainsOfPed(static_cast<const CPed*>(e), head, out);
+    if (out.empty()) { std::fprintf(h, "ak.ikc %s none (no active IK chain of this ped)\n", head); } else { std::fputs(out.c_str(), h); }
+    std::fflush(h);
+}
+void BootLog190Built(const CEntity* e) {
+    if (!Ak190Gate(e)) return;
+    s_ak190LtmLh = Ak190LocalHash(const_cast<CPed*>(static_cast<const CPed*>(e))); s_ak190LtmValid = true;
+}
+void BootLog190Fire(const CEntity* e, const char* tag, bool full) {
+    if (!Ak190Gate(e)) return;
+    BootLog190Row(e, tag, "FireGun/Fire entry: LTM below = what the muzzle / ray start reads");
+    BootLog190Ltm(e, tag); BootLog190Chains(e, tag);
+    static const int bnFc = [] { const char* s = std::getenv("NOTSA_BOOTLOG_ARMIK_BN"); return s && *s ? std::atoi(s) : 9241; }();
+    if (!full || (int)CTimer::GetFrameCounter() != bnFc) return;
+    CPed* p = const_cast<CPed*>(static_cast<const CPed*>(e)); FILE* h = Ak190File(); auto* hier = Ak190Hier(p); if (!hier) return;
+    const RwMatrix* arr = RpHAnimHierarchyGetMatrixArray(hier); const int n = (int)hier->numNodes;
+    std::fprintf(h, "ak.bn.begin %s fc=%d rec=%d numNodes=%d ped=%d:%d (BN = r,u,p of RpHAnimHierarchyGetMatrixArray[i]; BT = node bone tag; BA = at)\n", tag, (int)CTimer::GetFrameCounter(), LoadLogRecFrame(), n, Ch69Slot(p), (int)p->m_nModelIndex);
+    for (int i = 0; i < n; i++) {
+        const RwMatrix& m = arr[i];
+        std::fprintf(h, "BN %d r=%08x,%08x,%08x u=%08x,%08x,%08x p=%08x,%08x,%08x\n", i, std::bit_cast<uint32_t>(m.right.x), std::bit_cast<uint32_t>(m.right.y), std::bit_cast<uint32_t>(m.right.z),
+            std::bit_cast<uint32_t>(m.up.x), std::bit_cast<uint32_t>(m.up.y), std::bit_cast<uint32_t>(m.up.z), std::bit_cast<uint32_t>(m.pos.x), std::bit_cast<uint32_t>(m.pos.y), std::bit_cast<uint32_t>(m.pos.z));
+    }
+    for (int i = 0; i < n; i++) std::fprintf(h, "BT %d tag=%d\n", i, (int)hier->nodeInfo[i].id);
+    for (int i = 0; i < n; i++) { const RwMatrix& m = arr[i]; std::fprintf(h, "BA %d a=%08x,%08x,%08x\n", i, std::bit_cast<uint32_t>(m.at.x), std::bit_cast<uint32_t>(m.at.y), std::bit_cast<uint32_t>(m.at.z)); }
+    std::fprintf(h, "ak.bn.end\n"); std::fflush(h);
+}
+static CPed* Ak190FindPed() {
+    static const int slot = [] { const char* s = std::getenv("NOTSA_BOOTLOG_ARMIK_SLOT"); return s && *s ? std::atoi(s) : 6; }();
+    auto* pool = GetPedPool(); if (!pool) return nullptr;
+    if (slot >= 0) return slot < (int)pool->GetSize() ? pool->GetAt(slot) : nullptr;
+    for (int i = 0; i < (int)pool->GetSize(); i++) if (CPed* p = pool->GetAt(i); p && Ak190Gate(p)) return p;
+    return nullptr;
+}
+void BootLog190AnimEnd(const void* clump, bool onScreen) {
+    if (!Ak190File() || !g_recording) return;
+    CPed* p = Ak190FindPed(); if (!p || p->GetRpClump() != clump) return;
+    BootLog190Row(p, "anim.end", "onScreen=%d (RpAnimBlendClumpUpdateAnimations: local keyframes after blending)", (int)onScreen);
+}
+void BootLog190Global(const char* tag) {
+    if (!Ak190File() || !g_recording) return;
+    if (CPed* p = Ak190FindPed()) BootLog190Row(p, tag, "");
+}
+Ak190Scope::Ak190Scope(const CEntity* ped, const char* name) : p(Ak190Gate(ped) ? ped : nullptr) {
+    std::snprintf(tag, sizeof tag, "%s", name);
+    if (p) { char b[64]; std::snprintf(b, sizeof b, "%s.in", tag); BootLog190Row(p, b, ""); }
+}
+Ak190Scope::~Ak190Scope() {
+    if (p) { char b[64]; std::snprintf(b, sizeof b, "%s.out", tag); BootLog190Row(p, b, ""); }
+}
+} // namespace notsa::rr
 #endif // NOTSA_STATEHASH

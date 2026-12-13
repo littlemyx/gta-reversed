@@ -602,6 +602,18 @@ void BootLog188Ev(const void* placeableOrEntity, const char* tag, float a, float
 //! BOOTLOG189 FRUSTUM (log only, off by default, pure reads): NOTSA_BOOTLOG_FRUSTUM=<file>, _REC (default 0-3,26290-26295). fq.frustum = first CCamera::CalculateFrustumPlanes per frame (RsGlobal size, CDraw aspect/FOV, RW camera view window/near/far/frame buffer, window size, widescreen flags, the 4 normals + effective aspect + RW frustum planes), fq.write = every write of RsGlobal.maximumWidth/Height / CDraw::ms_fAspectRatio from startup (3 callers), fq.viewwindow = every RwCameraSetViewWindow.
 void BootLog189Frustum(const void* camera, bool mirror);
 void BootLog189Write(const char* what, int a, int b, float f);
+//! BOOTLOG190 ARMIK (log only, off by default, pure reads): NOTSA_BOOTLOG_ARMIK=<file>, _FC (default 9239-9242), _MODEL (ped model, default 291), _SLOT (ped pool slot, default 6, -1 = any), _BN (fc of the 32-matrix dump, default 9241).
+//! ak.row = one row per IK / anim / pre-render step of that ped (local keyframe quaternion + translation of pelvis, spine, spine1, right clavicle / upper arm / forearm / hand, torso IK state, hash of ALL local keyframes vs the hash the LTM was built from = stale flag, callers last),
+//! ak.ltm = LTM (RpHAnim matrix array) of the same 7 nodes, ak.ikc / ak.ikc.link = IKChain state of the ped's active chains, BN / BT / BA = all hierarchy matrices at FireGun entry.
+bool BootLog190On(const CEntity* ped);
+void BootLog190Row(const CEntity* ped, const char* tag, const char* fmt, ...);
+void BootLog190Ltm(const CEntity* ped, const char* tag);
+void BootLog190Chains(const CEntity* ped, const char* tag);
+void BootLog190Fire(const CEntity* ped, const char* tag, bool full);
+void BootLog190Built(const CEntity* ped); //!< after RpHAnimHierarchyUpdateMatrices: records the local-keyframe hash the LTM was built from
+void BootLog190AnimEnd(const void* clump, bool onScreen);
+void BootLog190Global(const char* tag);
+struct Ak190Scope { const CEntity* p; char tag[40]; Ak190Scope(const CEntity* ped, const char* name); ~Ak190Scope(); Ak190Scope(const Ak190Scope&) = delete; Ak190Scope& operator=(const Ak190Scope&) = delete; };
 //! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
 bool BootLog175On(const CPed* p);
 void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);

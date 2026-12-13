@@ -49,6 +49,8 @@ void CPedIK::RotateTorso(AnimBlendFrameData* bone, LimbOrientation& orientation,
         notsa::rr::BootLog96(m_pPed, "R<", "node=%d yaw=%08x pitch=%08x changeRoll=%d", node, IK96_HEX(orientation.m_fYaw), IK96_HEX(orientation.m_fPitch), (int)changeRoll);
     }
     const notsa::rr::Ik96Scope ik96(m_pPed, "R>");
+    const notsa::rr::Ak190Scope ak190(m_pPed, "rotatetorso"); // BOOTLOG190 (log only)
+    notsa::rr::BootLog190Row(m_pPed, "rotatetorso.args", "yaw=%08x pitch=%08x changeRoll=%d", IK96_HEX(orientation.m_fYaw), IK96_HEX(orientation.m_fPitch), (int)changeRoll);
 #endif
     const auto q = &bone->KeyFrame->q;
     // exe 0x5FDDB0: the yaw rotation replaces the keyframe quaternion unless `changeRoll` (then PRECONCAT, 0x5FDDD0); the final flag is
@@ -63,6 +65,7 @@ void CPedIK::RotateTorsoForArm(const CVector& direction) {
 #ifdef NOTSA_STATEHASH
     if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "A<", "dir=%08x,%08x,%08x", IK96_HEX(direction.x), IK96_HEX(direction.y), IK96_HEX(direction.z)); // BOOTLOG96 (log only)
     const notsa::rr::Ik96Scope ik96(m_pPed, "A>");
+    const notsa::rr::Ak190Scope ak190(m_pPed, "rotatetorsoforarm"); // BOOTLOG190 (log only)
 #endif
     // exe 0x5FDFB4..0x5FE0CF: the angle is the unrounded fpatan result (only the +-pi / 2pi adjustments, the difference and the 45 / -60 offsets are rounded
     // to float); constants 0x858CB8 pi, 0x858CBC 2pi, 0x86C860 / 0x86C864 45deg, 0x86C868 -60deg, 0x86C86C -20deg (exe floats, not DegreesToRadians)
@@ -95,6 +98,10 @@ void CPedIK::RotateTorsoForArm(const CVector& direction) {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190Row(m_pPed, "rtfa.angles", "dir=%08x,%08x,%08x pos=%08x,%08x,%08x curRot=%08x dest=%08x diff=%08x result=%08x neck=%d (reads LTM: none; writes local q of neck+spine1 POSTCONCAT X)", IK96_HEX(direction.x), IK96_HEX(direction.y), IK96_HEX(direction.z),
+        IK96_HEX(pos.x), IK96_HEX(pos.y), IK96_HEX(pos.z), IK96_HEX(cur), IK96_HEX((float)dest), IK96_HEX((float)difAngle), IK96_HEX((float)resultAngle), (int)bRotateWithNeck); // BOOTLOG190 (log only)
+#endif
     if (resultAngle == 0.0f) { // 0x5FE05A: NaN is != 0 and rotates
         return;
     }
@@ -115,6 +122,8 @@ bool CPedIK::PointGunInDirection(float zAngle, float distance, bool flag, float 
 #ifdef NOTSA_STATEHASH
     if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "G<", "zAngle=%08x distance=%08x flag=%d normalize=%08x curRot=%08x", IK96_HEX(zAngle), IK96_HEX(distance), (int)flag, IK96_HEX(normalize), IK96_HEX(m_pPed->m_fCurrentRotation)); // BOOTLOG96 (log only)
     const notsa::rr::Ik96Scope ik96(m_pPed, "G>");
+    const notsa::rr::Ak190Scope ak190(m_pPed, "pointgunindir"); // BOOTLOG190 (log only)
+    notsa::rr::BootLog190Row(m_pPed, "pgd.args", "zAngle=%08x distance=%08x flag=%d normalize=%08x curRot=%08x", IK96_HEX(zAngle), IK96_HEX(distance), (int)flag, IK96_HEX(normalize), IK96_HEX(m_pPed->m_fCurrentRotation));
     if (notsa::rr::BootLog121SphWant(m_pPed)) notsa::rr::BootLog121Row(notsa::rr::BL121_SPH, "sph.ik", m_pPed, "zAngle,distance,flag,normalize,curRot,torsoYaw,torsoPitch", { zAngle, distance, (int)flag, normalize, m_pPed->m_fCurrentRotation, m_TorsoOrient.m_fYaw, m_TorsoOrient.m_fPitch }); // BOOTLOG121 SPH (log only)
 #endif
     bGunReachedTarget = false;
@@ -158,6 +167,9 @@ bool CPedIK::PointGunInDirection(float zAngle, float distance, bool flag, float 
 
 #ifdef NOTSA_STATEHASH
     if (notsa::rr::Ik96Want(m_pPed)) notsa::rr::BootLog96(m_pPed, "G=", "limb=%d canReach=%d headAt=%08x,%08x headAngle=%08x axis=%08x,%08x", (int)limbResult, (int)canReach, IK96_HEX(head->at.x), IK96_HEX(head->at.y), IK96_HEX(headAngle), IK96_HEX(axis.y), IK96_HEX(axis.z)); // BOOTLOG96 (log only)
+    notsa::rr::BootLog190Row(m_pPed, "pgd.limb", "angle=%08x limbResult=%d(0=cant,1=not,2=reached) torso yaw=%08x pitch=%08x limits(maxYaw,minYaw,yawD,maxPitch,minPitch,pitchD)=%08x,%08x,%08x,%08x,%08x,%08x readsLTM=HEAD node(stale per flag) head.right=%08x,%08x,%08x head.up=%08x,%08x,%08x head.at=%08x,%08x,%08x headAngle=%08x axis.yz=%08x,%08x writes local q spine1 (PedNode UPPER_TORSO) POSTCONCAT axis*pitch then X*yaw",
+        IK96_HEX(angle), (int)limbResult, IK96_HEX(m_TorsoOrient.m_fYaw), IK96_HEX(m_TorsoOrient.m_fPitch), IK96_HEX(ms_torsoInfo.maxYaw), IK96_HEX(ms_torsoInfo.minYaw), IK96_HEX(ms_torsoInfo.yawD), IK96_HEX(ms_torsoInfo.maxPitch), IK96_HEX(ms_torsoInfo.minPitch), IK96_HEX(ms_torsoInfo.pitchD),
+        IK96_HEX(head->right.x), IK96_HEX(head->right.y), IK96_HEX(head->right.z), IK96_HEX(head->up.x), IK96_HEX(head->up.y), IK96_HEX(head->up.z), IK96_HEX(head->at.x), IK96_HEX(head->at.y), IK96_HEX(head->at.z), IK96_HEX(headAngle), IK96_HEX(axis.y), IK96_HEX(axis.z)); // BOOTLOG190 (log only)
 #endif
     const auto torsoQ = &m_pPed->m_apBones[PED_NODE_UPPER_TORSO]->KeyFrame->q;
     RtQuatRotate(torsoQ, &axis, RadiansToDegrees(m_TorsoOrient.m_fPitch), rwCOMBINEPOSTCONCAT);
@@ -169,10 +181,16 @@ bool CPedIK::PointGunInDirection(float zAngle, float distance, bool flag, float 
 
 // 0x5FDE20
 void CPedIK::PointGunAtPosition(const CVector& aimAt, float normalize) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Ak190Scope ak190(m_pPed, "pointgunatpos"); // BOOTLOG190 (log only)
+#endif
     const auto& offset = CWeaponInfo::GetWeaponInfo(m_pPed)->GetAimingOffset();
     const auto aimFrom = m_pPed->GetPosition()
         + (m_pPed->bIsDucking ? offset.DuckX : offset.AimX) * m_pPed->GetRight()
         + (m_pPed->bIsDucking ? offset.DuckZ : offset.AimZ) * m_pPed->GetUp();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog190Row(m_pPed, "pgap.args", "aimAt=%08x,%08x,%08x aimFrom=%08x,%08x,%08x normalize=%08x ducking=%d", IK96_HEX(aimAt.x), IK96_HEX(aimAt.y), IK96_HEX(aimAt.z), IK96_HEX(aimFrom.x), IK96_HEX(aimFrom.y), IK96_HEX(aimFrom.z), IK96_HEX(normalize), (int)m_pPed->bIsDucking); // BOOTLOG190 (log only)
+#endif
     PointGunInDirection(
         CGeneral::GetRadianAngleBetweenPoints(aimAt.x, aimAt.y, aimFrom.x, aimFrom.y),
         CGeneral::GetRadianAngleBetweenPoints(
@@ -198,6 +216,8 @@ void CPedIK::PitchForSlope() {
             IK96_HEX(m_fBodyRoll), IK96_HEX(m_fSlopePitchLimitMult), (int)m_pPed->IsStateDying(), (int)m_pPed->bFallenDown, (int)m_pPed->m_nMoveState, IK96_HEX(sq.imag.x), IK96_HEX(sq.imag.y), IK96_HEX(sq.imag.z), IK96_HEX(sq.real));
     };
     if (want96) Log96("S<");
+    const notsa::rr::Ak190Scope ak190(m_pPed, "pitchforslope"); // BOOTLOG190 (log only)
+    notsa::rr::BootLog190Row(m_pPed, "pfs.args", "slopePitch=%08x slopeRoll=%08x bodyRoll=%08x limitMult=%08x dying=%d fallen=%d (reads LTM thigh/foot node: see stale flag)", IK96_HEX(m_fSlopePitch), IK96_HEX(m_fSlopeRoll), IK96_HEX(m_fBodyRoll), IK96_HEX(m_fSlopePitchLimitMult), (int)m_pPed->IsStateDying(), (int)m_pPed->bFallenDown);
 #endif
 
     if (std::abs(m_fBodyRoll) > 0.01f) {

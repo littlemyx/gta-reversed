@@ -65,6 +65,8 @@ static void Ik78Frame(); // BOOTLOG78 (log only)
 void IKChainManager_c::Update(float deltaTime) {
 #ifdef NOTSA_STATEHASH
     Ik78Frame(); // BOOTLOG78 (log only, pure reads)
+    notsa::rr::BootLog190Global("ikman.update.in"); // BOOTLOG190 (log only)
+    struct Ak190Out { ~Ak190Out() { notsa::rr::BootLog190Global("ikman.update.out"); } } ak190out;
 #endif
     for (auto s = 0u; s < (uint32)eIKChainSlot::COUNT; s++) {
         CWorld::AdvanceCurrentScanCode();
@@ -76,6 +78,9 @@ void IKChainManager_c::Update(float deltaTime) {
 
             // Update RpHAnim of ped (if any) - TODO: Maybe move this code into `IKChain_c::Update` as well..
             if (const auto p = chain.GetParentPed()) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog190Row(p, "ikman.chain", "slot=%d scanCodeCurrent=%d -> UpdateRpHAnim %s", (int)s, (int)p->IsScanCodeCurrent(), p->IsScanCodeCurrent() ? "skipped" : "called"); // BOOTLOG190 (log only)
+#endif
                 if (!p->IsScanCodeCurrent()) {
                     p->UpdateRpHAnim();
                     p->SetCurrentScanCode();
@@ -374,6 +379,9 @@ bool IKChainManager_c::IsFacingTarget(CPed* ped, eIKChainSlot slot) const {
 // 0x618B60
 void IKChainManager_c::PointArm(const char* purpose, eIKArm pedArmId, CPed* ped, CEntity* lookAtEntity, eBoneTag32 offsetBoneTag, CVector* offset, float speed, int32 blendTime, float cullDist) const {
     if (!CanAccept(ped, cullDist)) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog190Row(ped, "pointarm.rejected", "arm=%d", (int)pedArmId); // BOOTLOG190 (log only)
+#endif
         return;
     }
 
@@ -382,8 +390,14 @@ void IKChainManager_c::PointArm(const char* purpose, eIKArm pedArmId, CPed* ped,
 
     // Now, either createIfNotExists or update existing
     if (const auto pointArm = notsa::dyn_cast_if_present<CTaskSimpleIKPointArm>(tIKMgr->GetTaskAtSlot(IKArmToIKSlot(pedArmId)))) {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog190Row(ped, "pointarm.update", "arm=%d offBone=%d offset=%08x,%08x,%08x speed=%08x blendTime=%d ent=%s", (int)pedArmId, (int)offsetBoneTag.get_underlying(), std::bit_cast<uint32_t>(offsetPos.x), std::bit_cast<uint32_t>(offsetPos.y), std::bit_cast<uint32_t>(offsetPos.z), std::bit_cast<uint32_t>(speed), (int)blendTime, notsa::rr::Pcm74Ent(lookAtEntity)); // BOOTLOG190 (log only)
+#endif
         pointArm->UpdatePointArmInfo(purpose, lookAtEntity, offsetBoneTag, offsetPos, speed, blendTime);
     } else { // Create task
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog190Row(ped, "pointarm.create", "arm=%d offBone=%d offset=%08x,%08x,%08x speed=%08x blendTime=%d ent=%s", (int)pedArmId, (int)offsetBoneTag.get_underlying(), std::bit_cast<uint32_t>(offsetPos.x), std::bit_cast<uint32_t>(offsetPos.y), std::bit_cast<uint32_t>(offsetPos.z), std::bit_cast<uint32_t>(speed), (int)blendTime, notsa::rr::Pcm74Ent(lookAtEntity)); // BOOTLOG190 (log only)
+#endif
         tIKMgr->AddIKChainTask(new CTaskSimpleIKPointArm{purpose, pedArmId, lookAtEntity, offsetBoneTag, offsetPos, speed, blendTime}, IKArmToIKSlot(pedArmId));
     }
 }

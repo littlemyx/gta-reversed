@@ -599,6 +599,9 @@ void CTrailer::PreRender() {
 
 // 0x6CEEA0
 bool CTrailer::GetTowHitchPos(CVector& outPos, bool bCheckModelInfo, CVehicle* vehicle) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fr188TowScope fr188("CTrailer::GetTowHitchPos", this, vehicle, outPos); // BOOTLOG188 (log only)
+#endif
     auto mi = GetVehicleModelInfo();
     outPos = mi->GetModelDummyPosition(DUMMY_TRAILER_ATTACH);
 
@@ -622,6 +625,9 @@ bool CTrailer::GetTowHitchPos(CVector& outPos, bool bCheckModelInfo, CVehicle* v
 
 // 0x6CFD60
 bool CTrailer::GetTowBarPos(CVector& outPos, bool bCheckModelInfo, CVehicle* vehicle) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fr188TowScope fr188("CTrailer::GetTowBarPos", this, vehicle, outPos); // BOOTLOG188 (log only)
+#endif
     if (!bCheckModelInfo) {
         if (m_nModelIndex != MODEL_BAGBOXA && m_nModelIndex != MODEL_BAGBOXB) {
             return false;

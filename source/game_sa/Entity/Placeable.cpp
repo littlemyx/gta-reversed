@@ -87,6 +87,9 @@ CVector CPlaceable::GetUpVector() {
 
 void CPlaceable::SetPosn(float x, float y, float z) {
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(this, "CPlaceable::SetPosn", x, y, z); // BOOTLOG188 (log only)
+#endif
+#ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPlaceable::SetPosn", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
 #endif
 #ifdef NOTSA_STATEHASH
@@ -98,6 +101,9 @@ void CPlaceable::SetPosn(float x, float y, float z) {
 
 void CPlaceable::SetPosn(const CVector& posn) {
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(this, "CPlaceable::SetPosn(v)", posn.x, posn.y, posn.z); // BOOTLOG188 (log only)
+#endif
+#ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPlaceable::SetPosn(v)", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
 #endif
 #ifdef NOTSA_STATEHASH
@@ -108,6 +114,9 @@ void CPlaceable::SetPosn(const CVector& posn) {
 }
 
 void CPlaceable::SetOrientation(float x, float y, float z) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(this, "CPlaceable::SetOrientation", x, y, z); // BOOTLOG188 (log only)
+#endif
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPlaceable::SetOrientation", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
 #endif
@@ -122,6 +131,9 @@ void CPlaceable::SetOrientation(float x, float y, float z) {
 }
 
 void CPlaceable::SetHeading(float heading) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(this, "CPlaceable::SetHeading", heading, 0.0f, 0.0f); // BOOTLOG188 (log only)
+#endif
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Ped45Scope ped45("CPlaceable::SetHeading", static_cast<const CEntity*>(this)); // BOOTLOG45 (log only)
 #endif

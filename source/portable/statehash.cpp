@@ -122,6 +122,8 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 #include "Entity/Vehicle/Trailer.h"
 extern void (*g_nc68Hook)(const void* camera, float nearClip); // BOOTLOG68: standalone/rw/camera.cpp
 extern void (*g_fc21Hook)(const void* camera, float farClip);  // BOOTLOG21 C rows: standalone/rw/camera.cpp
+extern void (*g_fl188FrameHook)(int kind, void* frame, int phase); // BOOTLOG188: standalone/rw/frame.cpp
+extern void (*g_fl188SyncHook)(int phase);                 // BOOTLOG188: portable/render/camera_gl3.cpp
 namespace notsa::rr {
 uint32_t LoadLogFrameCounter() { return CTimer::GetFrameCounter(); }
 namespace {
@@ -8285,5 +8287,109 @@ static void Po185Frame1(const char* at) {
 }
 Po185Frame::Po185Frame() { Po185Frame1("entry"); }
 Po185Frame::~Po185Frame() { Po185Frame1("exit"); }
+// BOOTLOG188 FRAMELTM (log only, off by default, pure reads). NOTSA_BOOTLOG_FRAMELTM=<file>, _FC (default 8700-8730), _REC (default 0-110). See statehash.h.
+static FILE* Fr188File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FRAMELTM", f, init); }
+static bool Fr188Win() {
+    if (!g_recording || !Fr188File()) return false;
+    static const auto fcR = Boot30Ranges("NOTSA_BOOTLOG_FRAMELTM_FC", "8700-8730");
+    static const auto recR = Boot30Ranges("NOTSA_BOOTLOG_FRAMELTM_REC", "0-110");
+    return Boot30In(fcR, (int)CTimer::GetFrameCounter()) || Boot30In(recR, LoadLogRecFrame());
+}
+static bool Fr188IsVeh(const void* p) { auto* pool = GetVehiclePool(); return p && pool && pool->IsPtrFromPool(reinterpret_cast<const CVehicle*>(p)); }
+static const CAutomobile* Fr188Auto(const CVehicle* v) { return v && (v->m_nVehicleType == VEHICLE_TYPE_AUTOMOBILE || v->m_nVehicleType == VEHICLE_TYPE_TRAILER) ? static_cast<const CAutomobile*>(v) : nullptr; }
+static RwFrame* Fr188ClumpFrame(const CVehicle* v) { return v && v->GetRwObject() ? RpClumpGetFrame(v->GetRpClump()) : nullptr; }
+// owner vehicle of a frame (its hierarchy root is the vehicle's clump frame, or the frame is one of its car nodes); node: -2 clump root, -3 other frame of the clump, >= 0 car node index
+static const CVehicle* Fr188Owner(const RwFrame* f, int* node) {
+    auto* pool = GetVehiclePool(); if (!pool || !f) return nullptr;
+    for (size_t i = 0, sz = (size_t)pool->GetSize(); i < sz; i++) {
+        auto* v = pool->GetAt(i); if (!v) continue;
+        RwFrame* cf = Fr188ClumpFrame(v); if (!cf) continue;
+        if (const CAutomobile* a = Fr188Auto(v)) for (int n = 0; n < CAR_NUM_NODES; n++) if (a->m_aCarNodes[n] == f) { *node = n; return v; }
+        if (cf == f) { *node = -2; return v; }
+        if (f->root == cf) { *node = -3; return v; }
+    }
+    return nullptr;
+}
+static void Fr188Head(FILE* h, const char* tag) { std::fprintf(h, "%s fc=%u rec=%d", tag, (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame()); }
+static void Fr188Fr(FILE* h, const char* n, const RwFrame* f) {
+    if (!f) { std::fprintf(h, " %s=null", n); return; }
+    char b[32];
+    std::snprintf(b, sizeof b, "%s.mat", n); Boot30V(h, b, CVector(f->matrix.pos.x, f->matrix.pos.y, f->matrix.pos.z));
+    std::snprintf(b, sizeof b, "%s.ltm", n); Boot30V(h, b, CVector(f->ltm.pos.x, f->ltm.pos.y, f->ltm.pos.z)); // cached LTM field, read directly (no sync)
+    std::fprintf(h, " %s.flags=%02x %s.rootflags=%02x", n, (unsigned)f->object.privateFlags, n, f->root ? (unsigned)f->root->object.privateFlags : 0u);
+}
+static void Fr188Veh(FILE* h, const CVehicle* v) {
+    std::fprintf(h, " veh=%d:%d ref=%d", (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(v)), (int)v->m_nModelIndex, (int)GetVehiclePool()->GetRef(const_cast<CVehicle*>(v)));
+    if (v->m_matrix) Boot30V(h, "entpos", v->m_matrix->GetPosition());
+    Fr188Fr(h, "clump", Fr188ClumpFrame(v));
+    if (const CAutomobile* a = Fr188Auto(v)) Fr188Fr(h, "miscA", a->m_aCarNodes[CAR_MISC_A]);
+}
+static const char* Fr188NodeName(int node, char* b, size_t n) { if (node == -2) return "clumpRoot"; if (node == -3) return "clumpOther"; if (node == (int)CAR_MISC_A) return "MISC_A"; std::snprintf(b, n, "node%d", node); return b; }
+static struct Fr188PreT { bool on = false; const CVehicle* v = nullptr; int node = 0; uint8_t ff = 0, rf = 0; CVector ltm{}; } g_fr188Pre;
+static void Fr188FrameHook(int kind, void* vf, int phase) {
+    auto* f = static_cast<RwFrame*>(vf);
+    if (phase == 0) {
+        g_fr188Pre.on = false;
+        if (!f || !Fr188Win()) return;
+        int node = 0; const CVehicle* v = Fr188Owner(f, &node); if (!v) return;
+        g_fr188Pre.on = true; g_fr188Pre.v = v; g_fr188Pre.node = node; g_fr188Pre.ff = f->object.privateFlags; g_fr188Pre.rf = f->root ? f->root->object.privateFlags : 0;
+        g_fr188Pre.ltm = CVector(f->ltm.pos.x, f->ltm.pos.y, f->ltm.pos.z);
+        return;
+    }
+    if (!g_fr188Pre.on) return;
+    g_fr188Pre.on = false;
+    const auto& p = g_fr188Pre; char nb[16];
+    const bool miscA = p.node == (int)CAR_MISC_A;
+    if (kind == 1) {
+        const bool refreshed = (p.rf & rw::Frame::HIERARCHYSYNCLTM) != 0;
+        if (!miscA && !refreshed) return;
+        FILE* h = Fr188File(); Fr188Head(h, "fl.getltm"); std::fprintf(h, " node=%s refreshed=%d preFlags=%02x preRootFlags=%02x", Fr188NodeName(p.node, nb, sizeof nb), (int)refreshed, (unsigned)p.ff, (unsigned)p.rf);
+        Boot30V(h, "ltmPre", p.ltm); Fr188Veh(h, p.v); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+    } else {
+        const bool root = p.node == -2;
+        if (!miscA && !root && p.rf != 0) return;
+        FILE* h = Fr188File(); Fr188Head(h, "fl.updobj"); std::fprintf(h, " node=%s preFlags=%02x preRootFlags=%02x", Fr188NodeName(p.node, nb, sizeof nb), (unsigned)p.ff, (unsigned)p.rf);
+        Fr188Veh(h, p.v); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+    }
+}
+static std::vector<const CVehicle*> g_fr188Sync;
+static void Fr188SyncHook(int phase) {
+    if (phase == 0) {
+        g_fr188Sync.clear();
+        if (!Fr188Win()) return;
+        auto* pool = GetVehiclePool(); if (!pool) return;
+        for (size_t i = 0, sz = (size_t)pool->GetSize(); i < sz; i++) {
+            auto* v = pool->GetAt(i); if (!v) continue;
+            RwFrame* cf = Fr188ClumpFrame(v); if (!cf || !(cf->object.privateFlags & rw::Frame::HIERARCHYSYNC)) continue;
+            g_fr188Sync.push_back(v);
+            FILE* h = Fr188File(); Fr188Head(h, "fl.sync.pre"); Fr188Veh(h, v); Fl165Callers(h, 2, 6); std::fprintf(h, "\n"); std::fflush(h);
+        }
+        return;
+    }
+    for (const CVehicle* v : g_fr188Sync) { FILE* h = Fr188File(); Fr188Head(h, "fl.sync.post"); Fr188Veh(h, v); std::fprintf(h, "\n"); std::fflush(h); }
+    g_fr188Sync.clear();
+}
+static const bool s_fr188Install = [] { if (std::getenv("NOTSA_BOOTLOG_FRAMELTM")) { g_fl188FrameHook = &Fr188FrameHook; g_fl188SyncHook = &Fr188SyncHook; } return true; }();
+Fr188TowScope::Fr188TowScope(const char* f, const CEntity* ent, const CEntity* attachTo, const CVector& o) : on(Fr188Win() && Fr188IsVeh(ent)), fn(f), e(ent), out(&o) {
+    if (!on) return;
+    FILE* h = Fr188File(); Fr188Head(h, "fl.tow.in"); std::fprintf(h, " fn=%s attachTo=%s", f, Pcm74Ent(attachTo)); Fr188Veh(h, static_cast<const CVehicle*>(ent)); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+}
+Fr188TowScope::~Fr188TowScope() {
+    if (!on) return;
+    FILE* h = Fr188File(); Fr188Head(h, "fl.tow.out"); std::fprintf(h, " fn=%s", fn); Boot30V(h, "result", *out); Fr188Veh(h, static_cast<const CVehicle*>(e)); std::fprintf(h, "\n"); std::fflush(h);
+}
+Fr188EntScope::Fr188EntScope(const char* t, const CEntity* ent) : on(Fr188Win() && Fr188IsVeh(ent)), tag(t), e(ent) {
+    if (!on) return;
+    FILE* h = Fr188File(); Fr188Head(h, "fl.ent"); std::fprintf(h, " ev=%s.enter", t); Fr188Veh(h, static_cast<const CVehicle*>(ent)); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+}
+Fr188EntScope::~Fr188EntScope() {
+    if (!on) return;
+    FILE* h = Fr188File(); Fr188Head(h, "fl.ent"); std::fprintf(h, " ev=%s.exit", tag); Fr188Veh(h, static_cast<const CVehicle*>(e)); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog188Ev(const void* p, const char* tag, float a, float b, float c) {
+    if (!Fr188Win() || !Fr188IsVeh(p)) return;
+    FILE* h = Fr188File(); Fr188Head(h, "fl.ent"); std::fprintf(h, " ev=%s args=%08x,%08x,%08x/%.9g,%.9g,%.9g", tag, std::bit_cast<uint32_t>(a), std::bit_cast<uint32_t>(b), std::bit_cast<uint32_t>(c), (double)a, (double)b, (double)c);
+    Fr188Veh(h, reinterpret_cast<const CVehicle*>(p)); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+}
 } // namespace notsa::rr
 #endif // NOTSA_STATEHASH

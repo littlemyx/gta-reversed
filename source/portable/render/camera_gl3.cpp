@@ -30,6 +30,10 @@
 
 #include "camera_gl3.h"
 
+#ifdef NOTSA_STATEHASH
+void (*g_fl188SyncHook)(int phase) = nullptr; // BOOTLOG188 (log only, pure reads): installed by statehash.cpp; 0 before / 1 after the camera's dirty-frame sync (RwCameraBeginUpdate)
+#endif
+
 namespace {
 
 using rw::gl3::glGlobals;
@@ -176,7 +180,13 @@ RwCamera* RwCameraBeginUpdate(RwCamera* camera) {
         return nullptr;
     }
     RwEngineInstance->curCamera = camera;
+#ifdef NOTSA_STATEHASH
+    if (g_fl188SyncHook) g_fl188SyncHook(0); // BOOTLOG188 (log only, pure reads)
+#endif
     camera->beginUpdate();
+#ifdef NOTSA_STATEHASH
+    if (g_fl188SyncHook) g_fl188SyncHook(1);
+#endif
     return camera;
 }
 

@@ -595,6 +595,10 @@ struct So186Frame { So186Frame(); ~So186Frame(); };
 struct So187Scope { int id; int flags; bool on = false; int pos0 = -1; So187Scope(int id, int flags); ~So187Scope(); };
 void BootLog187Ctx(const void* entity, int sectorX, int sectorY, const char* list, int idx);
 void BootLog187Pos();
+//! BOOTLOG188 FRAMELTM (log only, off by default, pure reads): NOTSA_BOOTLOG_FRAMELTM=<file>, _FC (default 8700-8730), _REC (default 0-110); a row is written when the fc OR the rec is in a range. fl.tow.in/out = tow-point getters (CAutomobile/CTrailer GetTowBarPos/GetTowHitchPos) with the vehicle's frame state, fl.getltm = RwFrameGetLTM of a vehicle's CAR_MISC_A frame or one that refreshed the hierarchy LTM, fl.updobj = RwFrameUpdateObjects on a vehicle frame, fl.sync.* = camera BeginUpdate dirty-frame sync (vehicles with a dirty hierarchy), fl.ent = UpdateRwMatrix / UpdateRwFrame / SetPosn / SetOrientation / SetHeading / script opcode on a vehicle.
+struct Fr188TowScope { bool on = false; const char* fn = nullptr; const CEntity* e = nullptr; const CVector* out = nullptr; Fr188TowScope(const char* fn, const CEntity* e, const CEntity* attachTo, const CVector& out); ~Fr188TowScope(); };
+struct Fr188EntScope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; Fr188EntScope(const char* tag, const CEntity* e); ~Fr188EntScope(); };
+void BootLog188Ev(const void* placeableOrEntity, const char* tag, float a, float b, float c); //!< a vehicle event row (no-op unless the pointer is in the vehicle pool and the window is on)
 //! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
 bool BootLog175On(const CPed* p);
 void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);

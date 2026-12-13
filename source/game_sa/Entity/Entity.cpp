@@ -794,6 +794,9 @@ void CEntity::RemoveLighting(bool reset) {
 // Updates the matrices of the RenderWare object's frame hierarchy
 // 0x532B00
 void CEntity::UpdateRwFrame() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fr188EntScope fr188("CEntity::UpdateRwFrame", this); // BOOTLOG188 (log only)
+#endif
     if (GetRwObject()) {
         RwFrameUpdateObjects(static_cast<RwFrame*>(rwObjectGetParent(GetRwObject())));
     }
@@ -2593,6 +2596,9 @@ inline float CEntity::GetBoundRadius() const {
 // This synchronizes the game's coordinate system with RenderWare's
 // 0x446F90
 void CEntity::UpdateRwMatrix() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fr188EntScope fr188("CEntity::UpdateRwMatrix", this); // BOOTLOG188 (log only)
+#endif
     if (!GetRwObject()) {
         return;
     }

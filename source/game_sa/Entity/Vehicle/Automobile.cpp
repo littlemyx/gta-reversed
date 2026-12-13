@@ -3463,6 +3463,9 @@ void CAutomobile::VehicleDamage(float damageIntensity, eVehicleCollisionComponen
 
 //0x6AF1D0
 bool CAutomobile::GetTowHitchPos(CVector& outPos, bool bCheckModelInfo, CVehicle* attachTo) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fr188TowScope fr188("CAutomobile::GetTowHitchPos", this, attachTo, outPos); // BOOTLOG188 (log only)
+#endif
     if (!bCheckModelInfo) {
         return false;
     }
@@ -3475,6 +3478,9 @@ bool CAutomobile::GetTowHitchPos(CVector& outPos, bool bCheckModelInfo, CVehicle
 
 // 0x6AF250
 bool CAutomobile::GetTowBarPos(CVector& outPos, bool ignoreModelType, CVehicle* attachTo) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Fr188TowScope fr188("CAutomobile::GetTowBarPos", this, attachTo, outPos); // BOOTLOG188 (log only)
+#endif
     switch (m_nModelIndex) {
     case eModelID::MODEL_TOWTRUCK:
     case eModelID::MODEL_TRACTOR: {

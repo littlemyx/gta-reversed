@@ -93,7 +93,18 @@ RwFrame* RwFrameForAllObjects(RwFrame* frame, RwObjectCallBack callBack, void* d
 }
 
 // D: synchronises the hierarchy's LTMs first when dirty (root flag HIERARCHYSYNCLTM), then returns frame->ltm.
+#ifdef NOTSA_STATEHASH
+void (*g_fl188FrameHook)(int kind, void* frame, int phase) = nullptr; // BOOTLOG188 (log only, pure reads): installed by statehash.cpp; kind 1 = RwFrameGetLTM, 2 = RwFrameUpdateObjects; phase 0 before, 1 after
+#endif
 RwMatrix* RwFrameGetLTM(RwFrame* frame) {
+#ifdef NOTSA_STATEHASH
+    if (g_fl188FrameHook) {
+        g_fl188FrameHook(1, frame, 0);
+        RwMatrix* const r = frame ? frame->getLTM() : nullptr;
+        g_fl188FrameHook(1, frame, 1);
+        return r;
+    }
+#endif
     return frame ? frame->getLTM() : nullptr;
 }
 
@@ -154,6 +165,14 @@ RwFrame* RwFrameUpdateObjects(RwFrame* frame) {
     if (!frame) {
         return nullptr;
     }
+#ifdef NOTSA_STATEHASH
+    if (g_fl188FrameHook) {
+        g_fl188FrameHook(2, frame, 0);
+        frame->updateObjects();
+        g_fl188FrameHook(2, frame, 1);
+        return frame;
+    }
+#endif
     frame->updateObjects();
     return frame;
 }

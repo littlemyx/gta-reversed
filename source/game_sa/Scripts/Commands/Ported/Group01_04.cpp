@@ -5,6 +5,9 @@
 
 #include <cstdlib>
 
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#endif
 #include "World.h"
 #include "CarCtrl.h"
 #include "CarGenerator.h"
@@ -164,6 +167,9 @@ CVector GetCarCoordinates(CVehicle& veh) {
 
 //! 171 SET_CAR_COORDINATES (case @0x467DB5): car, x, y, z
 void SetCarCoordinates(CVehicle& veh, CVector pos) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(&veh, "op.SET_CAR_COORDINATES", pos.x, pos.y, pos.z); // BOOTLOG188 (log only)
+#endif
     CCarCtrl::SetCoordsOfScriptCar(&veh, pos.x, pos.y, pos.z, 0, 1);
 }
 
@@ -362,6 +368,9 @@ float GetCarHeading(CVehicle& veh) {
 
 //! 373 SET_CAR_HEADING (case @0x47CC64): car, heading (degrees)
 void SetCarHeading(CVehicle& veh, float headingDeg) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(&veh, "op.SET_CAR_HEADING", headingDeg, 0.0f, 0.0f); // BOOTLOG188 (log only)
+#endif
     constexpr float DEG_TO_RAD = 0.01745329238474369f; // 0x8595EC (float)
     x87d heading = headingDeg; // stays on the x87 stack until the single float spill into the call
     if (heading < 0.0) {

@@ -4749,6 +4749,9 @@ bool CCarCtrl::ScriptGenerateOneEmergencyServicesCar(uint32 modelId, CVector pos
 
 // 0x4342A0
 void CCarCtrl::SetCoordsOfScriptCar(CVehicle* vehicle, float x, float y, float z, uint8 resetRotation, uint8 placeOnGround) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog188Ev(vehicle, "CCarCtrl::SetCoordsOfScriptCar", x, y, z); // BOOTLOG188 (log only)
+#endif
     const auto vehicleRef = CPools::GetVehicleRef(vehicle);
 
     if (z <= -100.0f) { // 0x859014

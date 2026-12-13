@@ -617,6 +617,8 @@ struct Ak190Scope { const CEntity* p; char tag[40]; Ak190Scope(const CEntity* pe
 //! BOOTLOG192 TASKPOOL (log only, off by default, pure reads): NOTSA_BOOTLOG_TASKPOOL=<file>, _REC (default 10155-10159), _MODEL (default 291), _SLOT (default 6, -1 any).
 //! tp.new / tp.del = every CTask pool alloc / free in the window (idx, type, firstFree before->after, callers), tp.mon = CTaskComplexBeInGroup::MonitorMainGroupTask pointer identity of the group main task vs m_MainTask, tp.mon.abort = m_pSubTask->MakeAbortable result, tp.alloc.* = CTaskAllocatorKillThreatsBasic::AllocateTasks steps.
 int  BootLog192FF();
+//! BOOTLOG193 POOLDUMP: NOTSA_BOOTLOG_POOLDUMP=<file>, _REC=<list/ranges>; one POOLDUMP line per listed rec before the first CTask new/delete.
+void BootLog193Dump();
 void BootLog192New(const void* task, size_t size, int ffBefore);
 void BootLog192Del(const void* task);
 void BootLog192Mon(const CPed* ped, const void* self, int groupId, const void* groupMain, const void* stored, int storedId); //!< groupMain / stored are CTask*

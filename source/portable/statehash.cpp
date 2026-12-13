@@ -8650,5 +8650,24 @@ Tk192Scope::~Tk192Scope() {
     if (!on) return;
     FILE* h = Tk192File(); Tk192Head(h, "tp.alloc.end"); std::fprintf(h, " firstFree=%d\n", BootLog192FF()); std::fflush(h); s_tk192InAlloc--;
 }
-} // namespace notsa::rr
+// BOOTLOG193 POOLDUMP (log only, off by default, pure reads). NOTSA_BOOTLOG_POOLDUMP=<file>, _REC (comma list / ranges, default "1000,2500,5000,7000,8000,9000,10155"). One line per listed rec, taken right before the first CTask new/delete of that rec.
+void BootLog193Dump() {
+    static FILE* f = nullptr; static bool init = false; FILE* h = Boot8File("NOTSA_BOOTLOG_POOLDUMP", f, init);
+    if (!h || !g_recording) return;
+    static const auto recR = [] { std::vector<std::pair<int, int>> r; const char* e = std::getenv("NOTSA_BOOTLOG_POOLDUMP_REC"); if (!e || !*e) e = "1000,2500,5000,7000,8000,9000,10155"; for (const char* q = e; *q;) { int lo = 0, hi = 0; const int k = std::sscanf(q, "%d-%d", &lo, &hi); if (k == 1) r.emplace_back(lo, lo); else if (k == 2) r.emplace_back(lo, hi); while (*q && *q != ',') q++; if (*q) q++; } return r; }(); // single recs and a-b ranges
+    static int lastRec = -1;
+    const int rec = LoadLogRecFrame();
+    if (rec == lastRec || !Boot30In(recR, rec)) return;
+    lastRec = rec;
+    auto pool = GetTaskPool(); const int n = (int)pool->GetSize();
+    std::string body; int live = 0;
+    for (int i = 0; i < n; i++) {
+        CTask* t = pool->GetAt(i);
+        if (!t) continue;
+        live++;
+        char b[32]; std::snprintf(b, sizeof b, " %d:%d", i, Tk192TypeOf(t)); body += b;
+    }
+    std::fprintf(h, "POOLDUMP rec=%d ff=%d cur=%d live=%d%s\n", rec, (int)pool->DbgLastFree(), (int)pool->DbgLastFree(), live, body.c_str());
+    std::fflush(h);
+}} // namespace notsa::rr
 #endif // NOTSA_STATEHASH

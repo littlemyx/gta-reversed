@@ -487,6 +487,7 @@ bool CStreaming::ConvertBufferToObject(uint8* fileBuffer, int32 modelId) {
     if (modelId < 11339) notsa::rr::BootLogLs2('V', modelId, 0);
     notsa::rr::BootLogMod('V', modelId, 0);
     notsa::rr::BootLogStmemModel("ConvertBufferToObject", modelId, 0, 0); // BOOTLOG160
+    const notsa::rr::So186Scope so186{ "ConvertBufferToObject", modelId, 0 }; // BOOTLOG186 (log only)
     notsa::rr::BootLog11Conv(modelId, "ConvertBufferToObject"); // BOOTLOG13
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "V", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
@@ -1573,6 +1574,7 @@ void CStreaming::RequestModel(int32 modelId, int32 streamingFlags) {
     if (modelId < 11339) notsa::rr::BootLogLs2('Q', modelId, streamingFlags);
     notsa::rr::BootLogMod('Q', modelId, streamingFlags);
     notsa::rr::BootLogStmemModel("RequestModel", modelId, streamingFlags, 0); // BOOTLOG160
+    const notsa::rr::So186Scope so186{ "RequestModel", modelId, streamingFlags }; // BOOTLOG186 (log only)
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "Q", "flags=%d state=%d", streamingFlags, (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
     CStreamingInfo& info = GetInfo(modelId);
@@ -1690,6 +1692,7 @@ int32 CStreaming::FindMIPedSlotForInterior(int32 randFactor) {
 void CStreaming::FinishLoadingLargeFile(uint8* pFileBuffer, int32 modelId) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogStmemModel("FinishLoadingLargeFile", modelId, 0, 0); // BOOTLOG160
+    const notsa::rr::So186Scope so186{ "FinishLoadingLargeFile", modelId, 0 }; // BOOTLOG186 (log only)
 #endif
     if (SH12_ON()) { char nm[96]; notsa::rr::Sh12Name(modelId, nm, sizeof nm); SH12_ROW("F id=%d %s part2", modelId, nm); }
     CBaseModelInfo* baseModelInfo = CModelInfo::GetModelInfo(modelId);
@@ -2643,6 +2646,7 @@ void CStreaming::RemoveModel(int32 modelId) {
     notsa::rr::BootLogModrw("RemoveModel", nullptr, modelId); // BOOTLOG151 (log only, pure reads; ref = before the removal)
     notsa::rr::BootLogStmemModel("RemoveModel", modelId, 0, 0); // BOOTLOG160
     const notsa::rr::Sr176Scope sr176{ "RemoveModel", modelId, 0, modelId }; // BOOTLOG176 (log only)
+    const notsa::rr::So186Scope so186{ "RemoveModel", modelId, 0 }; // BOOTLOG186 (log only)
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
     if (streamingInfo.m_LoadState == LOADSTATE_NOT_LOADED)
@@ -2761,6 +2765,7 @@ void CStreaming::RemoveTxdModel(int32 modelId) {
 void CStreaming::MakeSpaceFor(size_t memoryToCleanInBytes) {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Sr176Scope sr176{ "MakeSpaceFor", (long long)memoryToCleanInBytes, (long long)ms_memoryAvailable }; // BOOTLOG176 (log only)
+    const notsa::rr::So186Scope so186{ "MakeSpaceFor", (int)memoryToCleanInBytes, (int)ms_memoryAvailable }; // BOOTLOG186 (log only; id = bytes, flags = avail)
 #endif
     while (ms_memoryUsedBytes >= ms_memoryAvailable - memoryToCleanInBytes) {
         if (!RemoveLeastUsedModel(STREAMING_LOADING_SCENE)) {
@@ -4077,6 +4082,7 @@ void CStreaming::Update() {
     notsa::rr::BootLogStmemPoll("update_begin"); // BOOTLOG160
     notsa::rr::BootLog121LlDump();
     notsa::rr::BootLog176List(); // BOOTLOG176 (log only)
+    const notsa::rr::So186Frame so186f{}; // BOOTLOG186 (log only): frame-end row
 #endif
     ZoneScoped;
     LD99("Update");

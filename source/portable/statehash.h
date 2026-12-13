@@ -587,6 +587,10 @@ bool BootLog176On();
 void BootLog176Row(const char* tag, int skip, const char* fmt, ...);
 void BootLog176List();
 struct Sr176Scope { const char* tag; bool on = false; unsigned mem0 = 0; Sr176Scope(const char* tag, long long a, long long b, int victim = -1); ~Sr176Scope(); };
+//! BOOTLOG186 STREAMOPS (log only, off by default, pure reads): NOTSA_BOOTLOG_STREAMOPS=<file>, _REC (default 29120-29130). so.<fn> in/out = RequestModel / RemoveModel / ConvertBufferToObject / FinishLoadingLargeFile / MakeSpaceFor (id, flags, load state before/after, mem before/after, 4 callers), so.frameEnd = ms_memoryUsedBytes + ms_numModelsRequested at the end of CStreaming::Update.
+bool BootLog186On();
+struct So186Scope { const char* tag; int id; bool on = false; unsigned mem0 = 0; int ls0 = 0; So186Scope(const char* tag, int id, int flags); ~So186Scope(); };
+struct So186Frame { So186Frame(); ~So186Frame(); };
 //! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
 bool BootLog175On(const CPed* p);
 void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);

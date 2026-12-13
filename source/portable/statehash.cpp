@@ -7670,6 +7670,43 @@ Sr176Scope::Sr176Scope(const char* t, long long a_, long long b_, int victim) : 
 Sr176Scope::~Sr176Scope() {
     if (!on) return;
     FILE* h = Sr176Head(tag); std::fprintf(h, " out memBefore=%u memAfter=%u delta=%lld\n", (unsigned)mem0, (unsigned)CStreaming::ms_memoryUsedBytes, (long long)CStreaming::ms_memoryUsedBytes - (long long)mem0); std::fflush(h);
+}
+// BOOTLOG186 STREAMOPS (log only, off by default, pure reads). NOTSA_BOOTLOG_STREAMOPS=<file>, _REC (default 29120-29130). See statehash.h.
+static FILE* So186File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_STREAMOPS", f, init); }
+bool BootLog186On() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STREAMOPS") != nullptr;
+    if (!any || !g_recording || !So186File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_STREAMOPS_REC", "29120-29130");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int s_so186Seq = 0, s_so186SeqFr = -1;
+static FILE* So186Head(const char* tag) {
+    FILE* h = So186File(); const int r = LoadLogRecFrame(); if (r != s_so186SeqFr) { s_so186SeqFr = r; s_so186Seq = 0; }
+    std::fprintf(h, "so.%s rec=%d fc=%u seq=%d rand=%llu mem=%u", tag, r, (unsigned)CTimer::GetFrameCounter(), s_so186Seq++, (unsigned long long)RandCountNow(), (unsigned)CStreaming::ms_memoryUsedBytes);
+    return h;
+}
+So186Scope::So186Scope(const char* t, int id_, int flags_) : tag(t), id(id_) {
+    if (!BootLog186On()) return;
+    on = true; mem0 = CStreaming::ms_memoryUsedBytes;
+    const bool hasId = id_ >= 0 && id_ < RESOURCE_ID_LOADED_LIST_START;
+    if (hasId) ls0 = (int)CStreaming::GetInfo(id_).m_LoadState;
+    FILE* h = So186Head(t); std::fprintf(h, " in");
+    if (hasId) Sr176Victim(h, id_); else std::fprintf(h, " id=%d", id_);
+    std::fprintf(h, " reqflags=%02x numReq=%d", (unsigned)flags_, (int)CStreaming::ms_numModelsRequested);
+    Fl165Callers(h, 3, 4); std::fprintf(h, "\n"); std::fflush(h);
+}
+So186Scope::~So186Scope() {
+    if (!on) return;
+    const bool hasId = id >= 0 && id < RESOURCE_ID_LOADED_LIST_START;
+    FILE* h = So186Head(tag); std::fprintf(h, " out");
+    if (hasId) std::fprintf(h, " id=%d loadState %d->%d flags=%02x", id, ls0, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).GetFlags());
+    std::fprintf(h, " memBefore=%u memAfter=%u delta=%lld numReq=%d\n", (unsigned)mem0, (unsigned)CStreaming::ms_memoryUsedBytes, (long long)CStreaming::ms_memoryUsedBytes - (long long)mem0, (int)CStreaming::ms_numModelsRequested);
+    std::fflush(h);
+}
+So186Frame::So186Frame() {}
+So186Frame::~So186Frame() {
+    if (!BootLog186On()) return;
+    FILE* h = So186Head("frameEnd"); std::fprintf(h, " memUsed=%u numModelsRequested=%d\n", (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested); std::fflush(h);
 }// BOOTLOG177 ENEXSEED (log only, off by default, pure reads). NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). See statehash.h.
 static FILE* Ex177File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ENEX", f, init); }
 bool BootLog177On() {

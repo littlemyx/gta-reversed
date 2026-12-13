@@ -124,6 +124,8 @@ extern void (*g_nc68Hook)(const void* camera, float nearClip); // BOOTLOG68: sta
 extern void (*g_fc21Hook)(const void* camera, float farClip);  // BOOTLOG21 C rows: standalone/rw/camera.cpp
 extern void (*g_fl188FrameHook)(int kind, void* frame, int phase); // BOOTLOG188: standalone/rw/frame.cpp
 extern void (*g_fl188SyncHook)(int phase);                 // BOOTLOG188: portable/render/camera_gl3.cpp
+extern void (*g_fq189VwHook)(const void* cam, float x, float y); // BOOTLOG189: standalone/rw/camera.cpp
+extern void Notsa189WinSize(int* w, int* h);                      // BOOTLOG189: portable/render/camera_gl3.cpp
 namespace notsa::rr {
 uint32_t LoadLogFrameCounter() { return CTimer::GetFrameCounter(); }
 namespace {
@@ -5736,8 +5738,10 @@ void AdvanceClock() {
       // NOTSA_RR_SCREEN=WxH (default 1280x720); the native window / the Wine desktop would otherwise decide (FLOOP3: 2560x1440 vs 1512x982 removed a car one frame apart).
         static const std::pair<int, int> scr = [] { int w = 1280, h = 720; if (const char* e = std::getenv("NOTSA_RR_SCREEN")) { std::sscanf(e, "%dx%d", &w, &h); } return std::pair<int, int>{ w, h }; }();
         if (!FrontEndMenuManager.m_bMenuActive && CTimer::GetFrameCounter() > 0) { // not in the menus: the front end hit-tests the pointer against the real size
+            const int pw = (int)RsGlobal.maximumWidth, ph = (int)RsGlobal.maximumHeight; // BOOTLOG189 (log only)
             RsGlobal.maximumWidth  = scr.first;
             RsGlobal.maximumHeight = scr.second;
+            if (pw != scr.first || ph != scr.second) BootLog189Write("AdvanceClock(NOTSA_RR_SCREEN) changed", scr.first, scr.second, 0.f);
         }
     }
     g_vns.fetch_add((uint64_t)Cfg().stepMs * 1'000'000ull, std::memory_order_relaxed);
@@ -8391,5 +8395,50 @@ void BootLog188Ev(const void* p, const char* tag, float a, float b, float c) {
     FILE* h = Fr188File(); Fr188Head(h, "fl.ent"); std::fprintf(h, " ev=%s args=%08x,%08x,%08x/%.9g,%.9g,%.9g", tag, std::bit_cast<uint32_t>(a), std::bit_cast<uint32_t>(b), std::bit_cast<uint32_t>(c), (double)a, (double)b, (double)c);
     Fr188Veh(h, reinterpret_cast<const CVehicle*>(p)); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
 }
-} // namespace notsa::rr
+// BOOTLOG189 FRUSTUM (log only, off by default, pure reads): NOTSA_BOOTLOG_FRUSTUM=<file>, _REC (default 0-3,26290-26295). See statehash.h.
+static FILE* Fq189File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_FRUSTUM", f, init); }
+static bool Fq189Win() {
+    if (!Fq189File()) return false;
+    static const auto recR = Boot30Ranges("NOTSA_BOOTLOG_FRUSTUM_REC", "0-3,26290-26295");
+    return g_recording && Boot30In(recR, LoadLogRecFrame());
+}
+static void Fq189Head(FILE* h, const char* tag) { std::fprintf(h, "%s fc=%u rec=%d", tag, (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame()); }
+static void Fq189Env(FILE* h) {
+    std::fprintf(h, " maxW=%d maxH=%d aspect=%08x/%.9g fov=%08x/%.9g wsFront=%d wsCam=%d", (int)RsGlobal.maximumWidth, (int)RsGlobal.maximumHeight, std::bit_cast<uint32_t>(CDraw::GetAspectRatio()), (double)CDraw::GetAspectRatio(),
+        std::bit_cast<uint32_t>(CDraw::GetFOV()), (double)CDraw::GetFOV(), (int)FrontEndMenuManager.m_bWidescreenOn, (int)TheCamera.m_bWideScreenOn);
+    if (RwCamera* rc = Scene.m_pRwCamera) {
+        const float vx = rc->viewWindow.x, vy = rc->viewWindow.y;
+        std::fprintf(h, " vw=%08x,%08x/%.9g,%.9g near=%08x/%.9g far=%08x/%.9g proj=%d", std::bit_cast<uint32_t>(vx), std::bit_cast<uint32_t>(vy), (double)vx, (double)vy,
+            std::bit_cast<uint32_t>(rc->nearPlane), (double)rc->nearPlane, std::bit_cast<uint32_t>(rc->farPlane), (double)rc->farPlane, (int)rc->projection);
+        std::fprintf(h, " fb=%dx%d zb=%dx%d", rc->frameBuffer ? (int)rc->frameBuffer->width : -1, rc->frameBuffer ? (int)rc->frameBuffer->height : -1, rc->zBuffer ? (int)rc->zBuffer->width : -1, rc->zBuffer ? (int)rc->zBuffer->height : -1);
+    }
+    int ww = -1, wh = -1; Notsa189WinSize(&ww, &wh);
+    std::fprintf(h, " window=%dx%d", ww, wh);
+}
+void BootLog189Frustum(const void* camp, bool mirror) {
+    if (!Fq189Win()) return;
+    static unsigned lastFc[2] = { ~0u, ~0u }; static int lastRec[2] = { -9, -9 };
+    const int m = mirror ? 1 : 0; const unsigned fc = CTimer::GetFrameCounter();
+    if (lastFc[m] == fc && lastRec[m] == LoadLogRecFrame()) return; // first call per frame per camera
+    lastFc[m] = fc; lastRec[m] = LoadLogRecFrame();
+    const auto& c = *static_cast<const CCamera*>(camp);
+    FILE* h = Fq189File(); Fq189Head(h, "fq.frustum"); std::fprintf(h, " cam=%p mirror=%d", camp, (int)mirror); Fq189Env(h);
+    for (int i = 0; i < 4; i++) { char b[16]; std::snprintf(b, sizeof b, "n%d", i); Boot30V(h, b, c.m_avecFrustumNormals[i]); }
+    const auto& n = c.m_avecFrustumNormals; // n0 = (c,-s,0), n2 = (0,-a*s,-a*c): aspect = n2.y/n0.y = -n2.z/n0.x
+    const float effY = n[0].y != 0.f ? n[2].y / n[0].y : 0.f, effZ = n[0].x != 0.f ? -n[2].z / n[0].x : 0.f;
+    std::fprintf(h, " effAspect.y=%08x/%.9g effAspect.z=%08x/%.9g", std::bit_cast<uint32_t>(effY), (double)effY, std::bit_cast<uint32_t>(effZ), (double)effZ);
+    if (RwCamera* rc = Scene.m_pRwCamera) for (int i = 0; i < 6; i++) { const auto& p = rc->frustumPlanes[i].plane; std::fprintf(h, " rwpl%d=%08x,%08x,%08x,%08x/%.9g,%.9g,%.9g,%.9g", i, std::bit_cast<uint32_t>(p.normal.x), std::bit_cast<uint32_t>(p.normal.y), std::bit_cast<uint32_t>(p.normal.z), std::bit_cast<uint32_t>(p.distance), (double)p.normal.x, (double)p.normal.y, (double)p.normal.z, (double)p.distance); }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog189Write(const char* what, int a, int b, float f) { // every write of RsGlobal.maximumWidth/Height (a,b) and CDraw::ms_fAspectRatio (f), from startup (no window); later AdvanceClock writes only when the value changes
+    FILE* h = Fq189File(); if (!h) return;
+    static int s_n = 0; if (s_n++ > 3000) return;
+    Fq189Head(h, "fq.write"); std::fprintf(h, " what=%s a=%d b=%d f=%08x/%.9g", what, a, b, std::bit_cast<uint32_t>(f), (double)f); Fq189Env(h); Fl165Callers(h, 2, 3); std::fprintf(h, "\n"); std::fflush(h);
+}
+static void Fq189ViewWindow(const void* cam, float x, float y) {
+    FILE* h = Fq189File(); if (!h) return;
+    static int s_n = 0; if (s_n++ > 3000) return;
+    Fq189Head(h, "fq.viewwindow"); std::fprintf(h, " rwcam=%p scene=%d set=%08x,%08x/%.9g,%.9g", cam, (int)(cam == (const void*)Scene.m_pRwCamera), std::bit_cast<uint32_t>(x), std::bit_cast<uint32_t>(y), (double)x, (double)y); Fq189Env(h); Fl165Callers(h, 2, 3); std::fprintf(h, "\n"); std::fflush(h);
+}
+static const bool s_fq189Install = [] { if (std::getenv("NOTSA_BOOTLOG_FRUSTUM")) { g_fq189VwHook = &Fq189ViewWindow; } return true; }();} // namespace notsa::rr
 #endif // NOTSA_STATEHASH

@@ -6,6 +6,9 @@
 #ifdef NOTSA_PORTABLE
 #include <SDL3/SDL.h>
 #include "portable/app_window.h"
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog189Write(const char* what, int a, int b, float f); } // BOOTLOG189 (log only)
+#endif
 #endif
 
 // todo: "2014/12/07 [nick7]: is it related to streaming memory (45M default?)?"
@@ -115,6 +118,9 @@ void SetVideoMode(int32 mode) {
     CPostEffects::SetupBackBufferVertex();
     RsGlobal.maximumWidth  = RwRasterGetWidth(RwCameraGetRaster(Scene.m_pRwCamera));
     RsGlobal.maximumHeight = RwRasterGetHeight(RwCameraGetRaster(Scene.m_pRwCamera));
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Write("VideoMode", (int)RsGlobal.maximumWidth, (int)RsGlobal.maximumHeight, 0.f); // BOOTLOG189 (log only)
+#endif
 }
 
 // 0x745CA0

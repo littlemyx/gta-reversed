@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "Draw.h"
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog189Write(const char* what, int a, int b, float f); } // BOOTLOG189 (log only)
+#endif
 
 NOTSA_GLOBAL(FadeTimer, 0xC16EE0, (uint32), {});
 NOTSA_GLOBAL(FadeOutTime, 0x8D2BD4, (uint32), { 1750 });
@@ -26,6 +29,9 @@ void CDraw::CalculateAspectRatio() {
         ms_fAspectRatio = 5.f / 4.f;
     else
         ms_fAspectRatio = 4.f / 3.f;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Write("CDraw::CalculateAspectRatio", -1, -1, ms_fAspectRatio); // BOOTLOG189 (log only)
+#endif
 }
 
 // 0x53E600

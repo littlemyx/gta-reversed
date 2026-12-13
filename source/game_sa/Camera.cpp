@@ -3261,6 +3261,9 @@ void CCamera::CalculateFrustumPlanes(bool bForMirror) {
             m_fFrustumPlaneOffsets_Mirror[i] = Dot(m_avecFrustumWorldNormals_Mirror[i], GetPosition());
         }
     }
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Frustum(this, bForMirror); // BOOTLOG189 (log only)
+#endif
 }
 
 // 0x5150E0

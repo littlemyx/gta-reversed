@@ -599,6 +599,9 @@ void BootLog187Pos();
 struct Fr188TowScope { bool on = false; const char* fn = nullptr; const CEntity* e = nullptr; const CVector* out = nullptr; Fr188TowScope(const char* fn, const CEntity* e, const CEntity* attachTo, const CVector& out); ~Fr188TowScope(); };
 struct Fr188EntScope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; Fr188EntScope(const char* tag, const CEntity* e); ~Fr188EntScope(); };
 void BootLog188Ev(const void* placeableOrEntity, const char* tag, float a, float b, float c); //!< a vehicle event row (no-op unless the pointer is in the vehicle pool and the window is on)
+//! BOOTLOG189 FRUSTUM (log only, off by default, pure reads): NOTSA_BOOTLOG_FRUSTUM=<file>, _REC (default 0-3,26290-26295). fq.frustum = first CCamera::CalculateFrustumPlanes per frame (RsGlobal size, CDraw aspect/FOV, RW camera view window/near/far/frame buffer, window size, widescreen flags, the 4 normals + effective aspect + RW frustum planes), fq.write = every write of RsGlobal.maximumWidth/Height / CDraw::ms_fAspectRatio from startup (3 callers), fq.viewwindow = every RwCameraSetViewWindow.
+void BootLog189Frustum(const void* camera, bool mirror);
+void BootLog189Write(const char* what, int a, int b, float f);
 //! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
 bool BootLog175On(const CPed* p);
 void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);

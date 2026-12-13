@@ -5,6 +5,9 @@
 #include "app/app.h"
 #ifdef NOTSA_STANDALONE_RUN
 #include <standalone/Fixups.h>
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog189Write(const char* what, int a, int b, float f); } // BOOTLOG189 (log only)
+#endif
 #endif
 
 void RsInjectHooks() {
@@ -222,6 +225,9 @@ bool RsInitialize() {
     RsGlobal.appName        = "GTA: San Andreas";
     RsGlobal.maximumWidth   = DEFAULT_SCREEN_WIDTH;
     RsGlobal.maximumHeight  = 480; // 0x619616: mov [0xC17048], 0x1E0 (DEFAULT_SCREEN_HEIGHT is 448)
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Write("platform.cpp:init", (int)RsGlobal.maximumWidth, (int)RsGlobal.maximumHeight, 0.f); // BOOTLOG189 (log only)
+#endif
     RsGlobal.frameLimit     = APP_MAX_FPS;
     RsGlobal.quit           = false;
 

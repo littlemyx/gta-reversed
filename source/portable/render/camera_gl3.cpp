@@ -144,6 +144,12 @@ void RequestMarkScreenshot(const char* name) {
     }
 }
 
+#ifdef NOTSA_STATEHASH
+void Notsa189WinSize(int* w, int* h) { // BOOTLOG189 (log only, pure read): the SDL window size in pixels the build really renders into
+    if (rw::gl3::glGlobals.window) SDL_GetWindowSizeInPixels(rw::gl3::glGlobals.window, w, h);
+}
+#endif
+
 bool NotsaRwReadBackBuffer(std::vector<std::uint8_t>& rgb, int& width, int& height) {
     if (!DeviceLive() || !glGlobals.window) {
         return false;

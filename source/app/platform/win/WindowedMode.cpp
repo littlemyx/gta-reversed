@@ -9,6 +9,9 @@
 #include <bindings/imgui_impl_dx9.h>
 
 #include <reversiblehooks/HooksUtility.hpp>
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog189Write(const char* what, int a, int b, float f); } // BOOTLOG189 (log only)
+#endif
 
 #define MINZBUFFERVALUE 0.0f
 #define MAXZBUFFERVALUE 1.0f
@@ -279,6 +282,9 @@ void AdjustPresentParams(D3DPRESENT_PARAMETERS* pp) {
 
     RsGlobal.maximumWidth  = pp->BackBufferWidth;
     RsGlobal.maximumHeight = pp->BackBufferHeight;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Write("WindowedMode", (int)RsGlobal.maximumWidth, (int)RsGlobal.maximumHeight, 0.f); // BOOTLOG189 (log only)
+#endif
 
     RECT rcClient = { 0, 0, (LONG)pp->BackBufferWidth, (LONG)pp->BackBufferHeight };
     AdjustWindowRectEx(&rcClient, GetWindowLong(WindowHandle, GWL_STYLE), FALSE, GetWindowLong(WindowHandle, GWL_EXSTYLE));

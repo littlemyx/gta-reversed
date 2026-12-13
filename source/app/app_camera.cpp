@@ -1,6 +1,9 @@
 #include "StdInc.h"
 
 #include "app.h"
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog189Write(const char* what, int a, int b, float f); } // BOOTLOG189 (log only)
+#endif
 
 // 0x5BA490
 RwCamera* CameraCreate(RwInt32 width, RwInt32 height, RwBool zBuffer) {
@@ -117,5 +120,8 @@ void CameraSize(RwCamera* camera, RwRect* rect, RwReal viewWindow, RwReal aspect
 
         RsGlobal.maximumWidth  = rect->w;
         RsGlobal.maximumHeight = rect->h;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Write("CameraSize", rect->w, rect->h, 0.f); // BOOTLOG189 (log only)
+#endif
     }
 }

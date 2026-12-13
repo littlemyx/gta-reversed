@@ -25,6 +25,9 @@
 #else
 #include "portable/app_platform.h"
 #include "portable/app_window.h"
+#ifdef NOTSA_STATEHASH
+namespace notsa::rr { void BootLog189Write(const char* what, int a, int b, float f); } // BOOTLOG189 (log only)
+#endif
 #endif
 
 //! Disable "This function was depracated"
@@ -754,6 +757,9 @@ bool psSelectDevice() {
 
         RsGlobal.maximumHeight = vmi.height;
         RsGlobal.maximumWidth  = vmi.width;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog189Write("WinPs", (int)RsGlobal.maximumWidth, (int)RsGlobal.maximumHeight, 0.f); // BOOTLOG189 (log only)
+#endif
         PSGLOBAL(fullScreen)   = true;
     }
 

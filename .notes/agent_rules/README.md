@@ -16,3 +16,4 @@
 | v9 | 2026-12-13 | every lock carries an owner file written with the lock; hook.prio build priority for TS hook builds; stale locks reported, not removed |
 | v10 | 2026-12-13 | one build-lock protocol: mkdir buildslot.2 + owner.txt + trap, then build_locked.sh with the default SCRATCH; never SCRATCH=buildslot.2 |
 | v11 | 2026-12-13 | buildslot.2 retired: build.lock via build_locked.sh (default SCRATCH) is the only build mutex; hook.prio wait before it |
+| v12 | 2026-12-13 | RD_NO_DOCS_SIG forbidden: the Documents signature check is never skipped; a denied run is reported, never re-routed |

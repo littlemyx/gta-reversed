@@ -424,6 +424,7 @@ void CAutomobile::ProcessControl()
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Mov158Scope mov158("CAutomobile::ProcessControl", this); // BOOTLOG158 (log only)
     const notsa::rr::Vs168Scope vs168(this); // BOOTLOG168 (log only)
+    const notsa::rr::Tp179Scope tp179("auto.ctl", this); // BOOTLOG179 (log only): entry + end rows
 #endif
     PHY31("a.ctl");
 #ifdef NOTSA_STATEHASH
@@ -486,6 +487,7 @@ void CAutomobile::ProcessControl()
     if (ProcessAI(extraHandlingFlags)) {
 #ifdef NOTSA_STATEHASH
         notsa::rr::BootLogMovRow("ctl.processAI.return", this, "", {}); // BOOTLOG158 (log only)
+        notsa::rr::BootLog179Branch(this, "processAI.return"); // BOOTLOG179 (log only)
 #endif
         return;
     }
@@ -581,6 +583,7 @@ void CAutomobile::ProcessControl()
                 SetWasPostponed(true);
 #ifdef NOTSA_STATEHASH
                 notsa::rr::BootLogMovRow("ctl.postponed.return", this, "", {}); // BOOTLOG158 (log only)
+                notsa::rr::BootLog179Branch(this, "postponed.return"); // BOOTLOG179 (log only)
 #endif
                 return;
             }
@@ -639,6 +642,9 @@ void CAutomobile::ProcessControl()
 
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogMovRow("ctl.branch", this, "skipPhysics,fakePhysics,restingOnPhysical,status", { (int)skipPhysics, (int)m_nFakePhysics, (int)vehicleFlags.bRestingOnPhysical, (int)GetStatus() }, false); // BOOTLOG158 (log only)
+#endif
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog179Branch(this, skipPhysics ? "skipPhysics (line ~643: SkipPhysics())" : "fullPhysics (else of line ~643: CPhysical::ProcessControl path)"); // BOOTLOG179 (log only)
 #endif
     if (skipPhysics) {
 #ifdef NOTSA_STATEHASH
@@ -3495,6 +3501,10 @@ bool CAutomobile::GetTowBarPos(CVector& outPos, bool ignoreModelType, CVehicle* 
 
 // 0x6B4410
 bool CAutomobile::SetTowLink(CVehicle* tractor, bool placeMeOnRoadProperly) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Tw179Scope tw179("CAutomobile::SetTowLink", this, tractor, (int)placeMeOnRoadProperly); // BOOTLOG179 (log only)
+    return tw179.Ret([&]() -> bool {
+#endif
     if (!tractor) {
         return false;
     }
@@ -3550,10 +3560,17 @@ bool CAutomobile::SetTowLink(CVehicle* tractor, bool placeMeOnRoadProperly) {
         return true;
     }
     return false;
+#ifdef NOTSA_STATEHASH
+    }()); // BOOTLOG179 (log only)
+#endif
 }
 
 // 0x6A4400
 bool CAutomobile::BreakTowLink() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Tw179Scope tw179("CAutomobile::BreakTowLink", this, nullptr, 0); // BOOTLOG179 (log only)
+    return tw179.Ret([&]() -> bool {
+#endif
     if (m_pTowingVehicle) {
         CEntity::ClearReference(m_pTowingVehicle->m_pVehicleBeingTowed);
         CEntity::ClearReference(m_pTowingVehicle);
@@ -3579,6 +3596,9 @@ bool CAutomobile::BreakTowLink() {
     }
     }
     return false;
+#ifdef NOTSA_STATEHASH
+    }()); // BOOTLOG179 (log only)
+#endif
 }
 
 // 0x6A6090

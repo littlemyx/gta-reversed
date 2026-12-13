@@ -157,6 +157,10 @@ void CTrailer::SetupSuspensionLines() {
 
 // 0x6CFDF0
 bool CTrailer::SetTowLink(CVehicle* vehicle, bool setMyPosToTowBar) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Tw179Scope tw179("CTrailer::SetTowLink", this, vehicle, (int)setMyPosToTowBar); // BOOTLOG179 (log only)
+    return tw179.Ret([&]() -> bool {
+#endif
     if (!vehicle) {
         return false;
     }
@@ -206,6 +210,9 @@ bool CTrailer::SetTowLink(CVehicle* vehicle, bool setMyPosToTowBar) {
 
     vehicle->m_vehicleAudio.AddAudioEvent(AE_TRAILER_ATTACH, 0.0f);
     return true;
+#ifdef NOTSA_STATEHASH
+    }()); // BOOTLOG179 (log only)
+#endif
 }
 
 // 0x6CF030
@@ -448,8 +455,14 @@ int32 CTrailer::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoints)
 
 // 0x6CED20
 void CTrailer::ProcessControl() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Tp179Scope tp179("trailer.ctl", this); // BOOTLOG179 (log only): entry + end rows
+#endif
     PHY31("t.ctl");
     CAutomobile::ProcessControl();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog179State(this, "trailer.afterAuto"); // BOOTLOG179 (log only)
+#endif
     if ((m_nFlags & 0x40) == 0 && m_fTrailerTowedRatio != BAGGAGE_TRAILER_TOWED_RATIO) {
         const float timeStep = CTimer::GetTimeStep();
         float& currentExtension = m_fTrailerTowedRatio;
@@ -605,6 +618,10 @@ bool CTrailer::GetTowBarPos(CVector& outPos, bool bCheckModelInfo, CVehicle* veh
 
 // 0x6CEFB0
 bool CTrailer::BreakTowLink() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::Tw179Scope tw179("CTrailer::BreakTowLink", this, nullptr, 0); // BOOTLOG179 (log only)
+    return tw179.Ret([&]() -> bool {
+#endif
     if (m_pTowingVehicle) {
         m_pTowingVehicle->m_vehicleAudio.AddAudioEvent(AE_TRAILER_DETACH, 0.0f);
     }
@@ -621,4 +638,7 @@ bool CTrailer::BreakTowLink() {
 
     SetStatus(STATUS_ABANDONED);
     return true;
+#ifdef NOTSA_STATEHASH
+    }()); // BOOTLOG179 (log only)
+#endif
 }

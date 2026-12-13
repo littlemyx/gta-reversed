@@ -7782,7 +7782,61 @@ void BootLog178Exit(const CEntity* veh) {
     FILE* h = Pr178Head("exit", veh);
     if (veh->m_matrix) { Boot30V(h, "right", veh->m_matrix->GetRight()); Boot30V(h, "fwd", veh->m_matrix->GetForward()); Boot30V(h, "up", veh->m_matrix->GetUp()); Boot30V(h, "pos", veh->m_matrix->GetPosition()); }
     std::fprintf(h, "\n"); std::fflush(h);
-}// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
+}// BOOTLOG179 TRAILERPHYS (log only, off by default, pure reads). NOTSA_BOOTLOG_TRAILERPHYS=<file>, _REC (default 7764-7767), _TOWREC (default 7755-7767), _MODEL (default 584). See statehash.h.
+static FILE* Tp179File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TRAILERPHYS", f, init); }
+static bool Tp179Gate(const CEntity* veh, const char* recEnv, const char* recDef) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_TRAILERPHYS") != nullptr;
+    if (!any || !veh || !g_recording || !Tp179File()) return false;
+    static const int model = [] { const char* e = std::getenv("NOTSA_BOOTLOG_TRAILERPHYS_MODEL"); return e && *e ? std::atoi(e) : 584; }();
+    if ((int)veh->m_nModelIndex != model) return false;
+    static const auto ctl = Boot30Ranges("NOTSA_BOOTLOG_TRAILERPHYS_REC", "7764-7767");
+    static const auto tow = Boot30Ranges("NOTSA_BOOTLOG_TRAILERPHYS_TOWREC", "7755-7767");
+    return Boot30In(recEnv[0] == 'T' ? tow : ctl, LoadLogRecFrame());
+}
+bool BootLog179On(const CEntity* veh) { return Tp179Gate(veh, "REC", ""); }
+static bool Tp179TowOn(const CEntity* veh) { return Tp179Gate(veh, "TOWREC", ""); }
+static int s_tp179Seq = 0, s_tp179SeqFr = -1;
+static FILE* Tp179Head(const char* tag, const CEntity* veh) {
+    FILE* h = Tp179File(); const int r = LoadLogRecFrame(); if (r != s_tp179SeqFr) { s_tp179SeqFr = r; s_tp179Seq = 0; }
+    std::fprintf(h, "tp.%s rec=%d fc=%u seq=%d rand=%llu veh=%s", tag, r, (unsigned)CTimer::GetFrameCounter(), s_tp179Seq++, (unsigned long long)RandCountNow(), Pcm74Ent(veh));
+    return h;
+}
+static void Tp179State(FILE* h, const CEntity* e) {
+    const auto* v = static_cast<const CAutomobile*>(e);
+    std::fprintf(h, " status=%d towing=%s towed=%s fake=%d colProc=%d", (int)v->GetStatus(), Pcm74Ent(v->m_pTowingVehicle), Pcm74Ent(v->m_pVehicleBeingTowed), (int)v->m_nFakePhysics, (int)v->vehicleFlags.bVehicleColProcessed);
+    std::fprintf(h, " isStatic=%d staticWaitCol=%d usesCol=%d colProcessedE=%d dMoveF=%d dTurnF=%d infMass=%d disZ=%d grav=%d dColF=%d collidable=%d dontApplySpd=%d",
+        (int)v->m_bIsStatic, (int)v->m_bIsStaticWaitingForCollision, (int)v->m_bUsesCollision, (int)v->m_bCollisionProcessed, (int)v->physicalFlags.bDisableMoveForce, (int)v->physicalFlags.bDisableTurnForce,
+        (int)v->physicalFlags.bInfiniteMass, (int)v->physicalFlags.bDisableZ, (int)v->physicalFlags.bApplyGravity, (int)v->physicalFlags.bDisableCollisionForce, (int)v->physicalFlags.bCollidable, (int)v->physicalFlags.bDontApplySpeed);
+    for (int i = 0; i < 4; i++) { char n[8]; std::snprintf(n, sizeof n, "comp%d", i); Boot30F(h, n, v->m_fWheelsSuspensionCompression[i]); }
+    for (int i = 0; i < 4; i++) { char n[8]; std::snprintf(n, sizeof n, "prev%d", i); Boot30F(h, n, v->m_fWheelsSuspensionCompressionPrev[i]); }
+    Boot30V(h, "mv", v->m_vecMoveSpeed); Boot30V(h, "tv", v->m_vecTurnSpeed);
+    if (v->m_matrix) { Boot30F(h, "posz", v->m_matrix->GetPosition().z); Boot30F(h, "fwdz", v->m_matrix->GetForward().z); Boot30V(h, "pos", v->m_matrix->GetPosition()); }
+}
+void BootLog179State(const CEntity* veh, const char* tag) {
+    if (!BootLog179On(veh)) return;
+    FILE* h = Tp179Head(tag, veh); Tp179State(h, veh); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog179Branch(const CEntity* veh, const char* branch) {
+    if (!BootLog179On(veh)) return;
+    FILE* h = Tp179Head("branch", veh); std::fprintf(h, " branch=%s", branch); Tp179State(h, veh); std::fprintf(h, "\n"); std::fflush(h);
+}
+Tp179Scope::Tp179Scope(const char* t, const CEntity* v) : on(BootLog179On(v)), tag(t), e(v) { if (on) BootLog179State(v, t); }
+Tp179Scope::~Tp179Scope() { if (on) { char b[48]; std::snprintf(b, sizeof b, "%s.end", tag); BootLog179State(e, b); } }
+Tw179Scope::Tw179Scope(const char* t, const CEntity* v, const CEntity* other, int arg) : on(Tp179TowOn(v)), tag(t), e(v) {
+    if (!on) return;
+    st0 = (int)v->GetStatus();
+    FILE* h = Tp179Head("tow.in", v); std::fprintf(h, " fn=%s tractor=%s arg=%d status=%d", t, Pcm74Ent(other), arg, st0);
+    std::fprintf(h, " towing=%s towed=%s", Pcm74Ent(static_cast<const CAutomobile*>(v)->m_pTowingVehicle), Pcm74Ent(static_cast<const CAutomobile*>(v)->m_pVehicleBeingTowed));
+    Fl165Callers(h, 2, 7); std::fprintf(h, "\n"); std::fflush(h);
+}
+bool Tw179Scope::Ret(bool r) {
+    if (on) {
+        FILE* h = Tp179Head("tow.out", e); std::fprintf(h, " fn=%s ret=%d statusBefore=%d statusAfter=%d", tag, (int)r, st0, (int)e->GetStatus());
+        std::fprintf(h, " towing=%s towed=%s\n", Pcm74Ent(static_cast<const CAutomobile*>(e)->m_pTowingVehicle), Pcm74Ent(static_cast<const CAutomobile*>(e)->m_pVehicleBeingTowed)); std::fflush(h);
+    }
+    return r;
+}
+// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {
     static const bool any = std::getenv("NOTSA_BOOTLOG_MOVLIST2") != nullptr;

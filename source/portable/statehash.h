@@ -543,6 +543,12 @@ void BootLog178Entry(const CEntity* veh, float fStartY, float fEndY, const CVect
 void BootLog178Pvl(const CEntity* veh, const char* tag, const CVector& org, float endZ, int ret, const CColPoint& cp, const CEntity* ent);
 void BootLog178Z(const CEntity* veh, const char* tag, float frontZ, float rearZ, float hFront, float hRear);
 void BootLog178Exit(const CEntity* veh);
+//! BOOTLOG179 TRAILERPHYS (log only, off by default, pure reads): NOTSA_BOOTLOG_TRAILERPHYS=<file>, _REC (default 7764-7767), _TOWREC (default 7755-7767), _MODEL (default 584). tp.<tag> state rows (Tp179Scope entry/end), tp.branch rows (ProcessControl branch), tp.tow.in / tp.tow.out rows of SetTowLink / BreakTowLink.
+bool BootLog179On(const CEntity* veh);
+void BootLog179State(const CEntity* veh, const char* tag);
+void BootLog179Branch(const CEntity* veh, const char* branch);
+struct Tp179Scope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; Tp179Scope(const char* tag, const CEntity* e); ~Tp179Scope(); };
+struct Tw179Scope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; int st0 = 0; Tw179Scope(const char* tag, const CEntity* e, const CEntity* other, int arg); bool Ret(bool r); };
 //! BOOTLOG177 ENEXSEED (log only, off by default, pure reads): NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). ex.srand = timed-enex srand in CEntity::CreateEffects (seed, entity pool + slot, model, days/hours), ex.first = first rand output after it, ex.pools = building / dummy pool counts + first free slot once per rec, ex.bld.create / ex.bld.delete = CBuilding operator new / delete (slot, model, callers), ex.bld.model = model of a created slot.
 bool BootLog177On();
 void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours);

@@ -7606,6 +7606,69 @@ void BootLog175Queue(const char* tag, const CPed* ped, const CEvent* cur, const 
     if (!n) std::fprintf(h, "-");
     Fl165TreeRow(h, ped);
     std::fprintf(h, "\n"); std::fflush(h);
+}// BOOTLOG176 STREMOVE (log only, off by default, pure reads). NOTSA_BOOTLOG_STREMOVE=<file>, _REC (default 16375-16375). See statehash.h.
+static FILE* Sr176File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_STREMOVE", f, init); }
+bool BootLog176On() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_STREMOVE") != nullptr;
+    if (!any || !g_recording || !Sr176File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_STREMOVE_REC", "16375-16375");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int s_sr176Seq = 0, s_sr176SeqFr = -1;
+static FILE* Sr176Head(const char* tag) {
+    FILE* h = Sr176File(); const int r = LoadLogRecFrame(); if (r != s_sr176SeqFr) { s_sr176SeqFr = r; s_sr176Seq = 0; }
+    std::fprintf(h, "sr.%s rec=%d fc=%u seq=%d rand=%llu mem=%u", tag, r, (unsigned)CTimer::GetFrameCounter(), s_sr176Seq++, (unsigned long long)RandCountNow(), (unsigned)CStreaming::ms_memoryUsedBytes);
+    return h;
+}
+static const char* Sr176TypeName(int id) {
+    if (id >= RESOURCE_ID_DFF && id < RESOURCE_ID_TXD) return "dff";
+    if (id >= RESOURCE_ID_TXD && id < RESOURCE_ID_COL) return "txd";
+    if (id >= RESOURCE_ID_COL && id < RESOURCE_ID_IPL) return "col";
+    if (id >= RESOURCE_ID_IPL && id < RESOURCE_ID_DAT) return "ipl";
+    if (id >= RESOURCE_ID_DAT && id < RESOURCE_ID_IFP) return "dat";
+    if (id >= RESOURCE_ID_IFP && id < RESOURCE_ID_RRR) return "ifp";
+    if (id >= RESOURCE_ID_RRR && id < RESOURCE_ID_SCM) return "rrr";
+    if (id >= RESOURCE_ID_SCM && id < RESOURCE_ID_LOADED_LIST_START) return "scm";
+    return "?";
+}
+static int Sr176Refs(int id) {
+    if (id >= RESOURCE_ID_DFF && id < RESOURCE_ID_TXD) { auto* mi = CModelInfo::GetModelInfo(id); return mi ? (int)mi->m_nRefCount : -2; }
+    if (id >= RESOURCE_ID_TXD && id < RESOURCE_ID_COL) return (int)CTxdStore::GetNumRefs(ModelIdToTXD(id));
+    if (id >= RESOURCE_ID_IFP && id < RESOURCE_ID_RRR) return (int)CAnimManager::GetNumRefsToAnimBlock(ModelIdToIFP(id));
+    return -1;
+}
+static void Sr176Victim(FILE* h, int id) {
+    const auto& si = CStreaming::GetInfo(id);
+    std::fprintf(h, " id=%d type=%s refs=%d state=%d flags=%02x cdSize=%d", id, Sr176TypeName(id), Sr176Refs(id), (int)si.m_LoadState, (unsigned)si.GetFlags(), (int)si.GetCdSize());
+}
+void BootLog176Row(const char* tag, int skip, const char* fmt, ...) {
+    if (!BootLog176On()) return;
+    FILE* h = Sr176Head(tag);
+    va_list ap; va_start(ap, fmt); std::vfprintf(h, fmt, ap); va_end(ap);
+    Fl165Callers(h, skip, 6);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog176List() {
+    if (!BootLog176On()) return;
+    int n = 0; for (auto* si = CStreaming::ms_pEndLoadedList->GetPrev(); si != CStreaming::ms_startLoadedList && n < 100000; si = si->GetPrev()) n++;
+    FILE* h = Sr176Head("list"); std::fprintf(h, " n=%d memAvail=%u\n", n, (unsigned)CStreaming::ms_memoryAvailable);
+    int i = 0;
+    for (auto* si = CStreaming::ms_pEndLoadedList->GetPrev(); si != CStreaming::ms_startLoadedList && i < 40; si = si->GetPrev(), i++) {
+        const int id = (int)(si - ::CStreamingInfo::ms_pArrayBase);
+        std::fprintf(h, "sr.list.e i=%d", i); Sr176Victim(h, id); std::fprintf(h, "\n");
+    }
+    std::fflush(h);
+}
+Sr176Scope::Sr176Scope(const char* t, long long a_, long long b_, int victim) : tag(t) {
+    if (!BootLog176On()) return;
+    on = true; mem0 = CStreaming::ms_memoryUsedBytes;
+    FILE* h = Sr176Head(t); std::fprintf(h, " in a=%lld b=%lld", a_, b_);
+    if (victim >= 0) Sr176Victim(h, victim);
+    Fl165Callers(h, 3, 7); std::fprintf(h, "\n"); std::fflush(h);
+}
+Sr176Scope::~Sr176Scope() {
+    if (!on) return;
+    FILE* h = Sr176Head(tag); std::fprintf(h, " out memBefore=%u memAfter=%u delta=%lld\n", (unsigned)mem0, (unsigned)CStreaming::ms_memoryUsedBytes, (long long)CStreaming::ms_memoryUsedBytes - (long long)mem0); std::fflush(h);
 }// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {

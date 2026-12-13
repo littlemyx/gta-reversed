@@ -760,6 +760,9 @@ void CStreaming::DeleteAllRwObjects() {
 // 0x409760
 // Function name is a little misleading, as it deletes the first entity it can.
 bool CStreaming::DeleteLeastUsedEntityRwObject(bool bNotOnScreen, int32 streamingFlags) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "DeleteLeastUsedEntityRwObject", streamingFlags, bNotOnScreen ? 1 : 0 }; // BOOTLOG176 (log only)
+#endif
     const float fCameraFarPlane = RwCameraGetFarClipPlane(TheCamera.m_pRwCamera);
     CPlayerPed* player = FindPlayerPed();
 #ifdef NOTSA_STATEHASH
@@ -2327,6 +2330,9 @@ void CStreaming::ReclassifyLoadedCars() {
 // 0x40CF80
 // Remove majority of loaded models
 void CStreaming::RemoveAllUnusedModels() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "RemoveAllUnusedModels", 0, 0 }; // BOOTLOG176 (log only)
+#endif
     // Remove all possibly removable vehicles
     for (int32 i = 0; i < MAX_VEHICLES_LOADED; i++) {
         RemoveLoadedVehicle();
@@ -2490,6 +2496,7 @@ void CStreaming::RemoveInappropriatePedModels() {
 // The name is misleading: It just removes the first model with no references.
 bool CStreaming::RemoveLeastUsedModel(int32 streamingFlags) {
 #ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "RemoveLeastUsedModel", streamingFlags, 0 }; // BOOTLOG176 (log only)
     // BOOTLOG79 L row (log only, pure reads): every visited element from the end of the loaded list; written when the call returns
     struct Mr79RluRow { bool on; std::string s; ~Mr79RluRow() { if (on) notsa::rr::BootLog79(-1, "L", "%s", s.c_str()); } } mr79{ notsa::rr::Mr79Rlu(), {} };
     if (mr79.on) { char b[48]; std::snprintf(b, sizeof(b), "arg=%d list=", streamingFlags); mr79.s = b; }
@@ -2575,6 +2582,9 @@ bool CStreaming::CarIsCandidateForRemoval(int32 modelId) {
 // 0x40C020
 // Remove most of loaded vehicle models (the ones with neither `GAME/MISSION_REQUIRED` flags set and no references)
 bool CStreaming::RemoveLoadedVehicle() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "RemoveLoadedVehicle", 0, 0 }; // BOOTLOG176 (log only)
+#endif
     const auto ProcessGroup = [](const CLoadedCarGroup& group) {
         for (auto modelId : group.GetAllModels()) {
             if (CarIsCandidateForRemoval(modelId)) {
@@ -2607,6 +2617,9 @@ bool CStreaming::RemoveLoadedVehicle() {
 
 // 0x40B340
 bool CStreaming::RemoveLoadedZoneModel() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "RemoveLoadedZoneModel", 0, 0 }; // BOOTLOG176 (log only)
+#endif
     if (ms_currentZoneType == -1 || CCheat::IsZoneStreamingAllowed())
         return false;
 
@@ -2627,6 +2640,7 @@ void CStreaming::RemoveModel(int32 modelId) {
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "X", "state=%d", (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
     notsa::rr::BootLogModrw("RemoveModel", nullptr, modelId); // BOOTLOG151 (log only, pure reads; ref = before the removal)
     notsa::rr::BootLogStmemModel("RemoveModel", modelId, 0, 0); // BOOTLOG160
+    const notsa::rr::Sr176Scope sr176{ "RemoveModel", modelId, 0, modelId }; // BOOTLOG176 (log only)
 #endif
     CStreamingInfo& streamingInfo = GetInfo(modelId);
     if (streamingInfo.m_LoadState == LOADSTATE_NOT_LOADED)
@@ -2730,6 +2744,9 @@ void CStreaming::RemoveModel(int32 modelId) {
 
 // 0x407AC0
 void CStreaming::RemoveUnusedModelsInLoadedList() {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "RemoveUnusedModelsInLoadedList", 0, 0 }; // BOOTLOG176 (log only)
+#endif
     // NOP
 }
 
@@ -2740,6 +2757,9 @@ void CStreaming::RemoveTxdModel(int32 modelId) {
 
 // 0x40E120
 void CStreaming::MakeSpaceFor(size_t memoryToCleanInBytes) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Sr176Scope sr176{ "MakeSpaceFor", (long long)memoryToCleanInBytes, (long long)ms_memoryAvailable }; // BOOTLOG176 (log only)
+#endif
     while (ms_memoryUsedBytes >= ms_memoryAvailable - memoryToCleanInBytes) {
         if (!RemoveLeastUsedModel(STREAMING_LOADING_SCENE)) {
             DeleteRwObjectsBehindCamera(ms_memoryAvailable - memoryToCleanInBytes);
@@ -4054,6 +4074,7 @@ void CStreaming::Update() {
     notsa::rr::BootLog121Mem("frame", -1, 0);
     notsa::rr::BootLogStmemPoll("update_begin"); // BOOTLOG160
     notsa::rr::BootLog121LlDump();
+    notsa::rr::BootLog176List(); // BOOTLOG176 (log only)
 #endif
     ZoneScoped;
     LD99("Update");

@@ -367,6 +367,9 @@ int32 CAnimManager::RegisterAnimBlock(const char* name) {
 
 // 0x4D3ED0
 void CAnimManager::RemoveLastAnimFile() {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog176Row("anim.RemoveLastAnimFile", 2, " numBlocks=%d", (int)ms_numAnimBlocks); // BOOTLOG176 (log only)
+#endif
     const auto ab = &GetAnimBlocks()[--ms_numAnimBlocks];
     ms_numAnimations = ab->FirstAnimIdx;
     for (auto i = 0u; i < ab->NumAnims; i++) { // Remove related animations too
@@ -377,6 +380,9 @@ void CAnimManager::RemoveLastAnimFile() {
 
 // 0x4D3F40
 void CAnimManager::RemoveAnimBlock(int32 index) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog176Row("anim.RemoveAnimBlock", 2, " index=%d refCnt=%d loaded=%d", (int)index, (int)GetAnimBlocks()[index].RefCnt, (int)GetAnimBlocks()[index].IsLoaded); // BOOTLOG176 (log only)
+#endif
     const auto ab = &GetAnimBlocks()[index];
 
     for (auto& g : GetAssocGroups()) {
@@ -417,6 +423,7 @@ void CAnimManager::RemoveAnimBlockRef(int32 index) {
 #line 379
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog12Anim("remove", index, GetAnimBlocks()[index].RefCnt, GetAnimBlocks()[index].RefCnt - 1);
+    notsa::rr::BootLog176Row("anim.RemoveAnimBlockRef", 2, " index=%d refCnt=%d->%d", (int)index, (int)GetAnimBlocks()[index].RefCnt, (int)GetAnimBlocks()[index].RefCnt - 1); // BOOTLOG176 (log only)
 #endif
     GetAnimBlocks()[index].RefCnt--;
     /* see RemoveAnimBlockRefWithoutDelete, logically here should be called RemoveModel or something
@@ -434,6 +441,7 @@ void CAnimManager::RemoveAnimBlockRefWithoutDelete(int32 index) {
 #line 389
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog12Anim("removeWithoutDelete", index, ms_aAnimBlocks[index].RefCnt, ms_aAnimBlocks[index].RefCnt - 1);
+    notsa::rr::BootLog176Row("anim.RemoveAnimBlockRefWithoutDelete", 2, " index=%d refCnt=%d->%d", (int)index, (int)ms_aAnimBlocks[index].RefCnt, (int)ms_aAnimBlocks[index].RefCnt - 1); // BOOTLOG176 (log only)
 #endif
     ms_aAnimBlocks[index].RefCnt--;
 }

@@ -537,6 +537,11 @@ void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int
 //! BOOTLOG171 CARCOL (log only, off by default, pure reads): NOTSA_BOOTLOG_CARCOL=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8275-8275). Same Y/P rows as PEDCOL for the car (plus pass=<CWorld::Process pass>, WATCH.right), S rows = car state after a World::Process stage.
 void BootLog171Pass(const char* name);
 void BootLog171Stage(const CEntity* e, const char* tag);
+//! BOOTLOG176 STREMOVE (log only, off by default, pure reads): NOTSA_BOOTLOG_STREMOVE=<file>, _REC (default 16375-16375). sr.list = first 40 entries of the loaded list from the removal end (at CStreaming::Update entry), sr.<fn> in/out = RemoveLeastUsedModel / MakeSpaceFor / RemoveModel (victim id, type, refs, state, flags) / RemoveAllUnusedModels / RemoveUnusedModelsInLoadedList / DeleteLeastUsedEntityRwObject / RemoveLoadedVehicle / RemoveLoadedZoneModel with mem before/after and callers, sr.anim.* = CAnimManager RemoveAnimBlock / RemoveAnimBlockRef / RemoveAnimBlockRefWithoutDelete / RemoveLastAnimFile.
+bool BootLog176On();
+void BootLog176Row(const char* tag, int skip, const char* fmt, ...);
+void BootLog176List();
+struct Sr176Scope { const char* tag; bool on = false; unsigned mem0 = 0; Sr176Scope(const char* tag, long long a, long long b, int victim = -1); ~Sr176Scope(); };
 //! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
 bool BootLog175On(const CPed* p);
 void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);

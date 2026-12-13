@@ -1595,12 +1595,15 @@ CEntity* CPed::GetEntityThatThisPedIsHolding()
 */
 void CPed::DropEntityThatThisPedIsHolding(bool bDeleteHeldEntity) {
     if (const auto task = GetHoldingTask()) {
+        // exe 0x5E0390: the held entity (task+8) is read BEFORE DropEntity (0x6930F0), which clears it
+        const auto heldEntity = task->m_pEntityToHold;
+
         // Drop the entity
         task->DropEntity(this, true);
 
         // Delete held entity (If any)
         if (bDeleteHeldEntity) {
-            if (const auto heldEntity = task->m_pEntityToHold) {
+            if (heldEntity) {
                 if (!heldEntity->GetIsTypeObject() || !heldEntity->AsObject()->IsMissionObject()) {
                     heldEntity->DeleteRwObject(); // TODO; Are these 3 lines inlined?
                     CWorld::Remove(heldEntity);

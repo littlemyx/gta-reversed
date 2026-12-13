@@ -1200,7 +1200,7 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
 
                     ap->m_LastUpdateTimeMs = CTimer::GetTimeInMS();
 
-                    if (ap->m_nCarMission != MISSION_CRUISE || veh->IsCreatedBy(MISSION_VEHICLE) || (veh->vehicleFlags.bUsedForReplay)) { // 0x41FC4E
+                    if (ap->m_nCarMission != MISSION_CRUISE || veh->IsCreatedBy(MISSION_VEHICLE) || (veh->vehicleFlags.bMadDriver)) { // 0x41FC4E: test byte [veh+0x42E], 8 = flags bit 51 = bMadDriver (the port tested bUsedForReplay, bit 59)
                         switch (ap->m_ucTempActionMode) {
                         case 0:  ap->SetTempAction(TEMPACT_REVERSE, 1'500);       break;
                         case 1:  ap->SetTempAction(TEMPACT_REVERSE, 4'000);       break;

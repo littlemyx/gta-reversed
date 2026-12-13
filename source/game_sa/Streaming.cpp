@@ -2961,7 +2961,7 @@ void CStreaming::Init2() {
     ms_pStreamingBuffer[1] = &ms_pStreamingBuffer[0][STREAMING_SECTOR_SIZE * ms_streamingBufferSize];
     ms_memoryAvailable = 50 * 1024 * 1024; // 50 MB
     desiredNumVehiclesLoaded = 22;
-    ms_rwObjectInstances.Init(12000);
+    ms_rwObjectInstances.Init(1000); // exe 0x5B8E54: `push 0x2EE0` = 12000 BYTES for the link array (operator new 0x821195) = 1000 CLinks of 12 bytes; the port allocated 12000 links, so AddEntity (0x409650) never ran out of links and never recycled the oldest RwObject
     ms_bIsInitialised = true;
 }
 

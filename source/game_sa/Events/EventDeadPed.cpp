@@ -42,13 +42,22 @@ bool CEventDeadPed::AffectsPed(CPed* ped) {
     if (m_ped->physicalFlags.bSubmergedInWater)
         return false;
 
-    const CVector distance = m_ped->GetPosition() - ped->GetPosition();
-    if (m_ped->bKilledByStealth) {
-        const float squaredMagnitude = distance.SquaredMagnitude();
-        if (DotProduct(distance, ped->GetForward()) >= 0.0f && squaredMagnitude <= sq(8.0f))
-            return sq(20.0f) > squaredMagnitude;
+    // exe 0x4B488E..0x4B4939: the deltas stay unrounded on the x87 stack; the squared length is summed (dz^2 + dy^2) + dx^2 and stored as a float (0x4B48D3)
+    const auto& a = m_ped->GetPosition();
+    const auto& b = ped->GetPosition();
+    const x87d  dx = (x87d)a.x - (x87d)b.x, dy = (x87d)a.y - (x87d)b.y, dz = (x87d)a.z - (x87d)b.z;
+    const float sqDist = (float)((dz * dz + dy * dy) + dx * dx);
+    if (m_ped->bKilledByStealth) { // test [m_ped+0x474], 0x100 (0x4B48BD): ONLY a set flag runs the facing / 8 m checks; a clear flag jumps to the 20 m test (0x4B4915)
+        const auto& fwd = ped->GetForward();
+        const x87d  dot = (dy * fwd.y + dz * fwd.z) + dx * fwd.x; // 0x4B48D9..0x4B48E8: z first, then y added, then x
+        if (dot < 0.0) { // 0x4B48EA: `fcomp 0; test ah,5; jnp` leaves for dot < 0 only (NaN continues)
+            return false;
+        }
+        if (sqDist >= sq(8.0f)) { // 0x4B4903: `fcomp; test ah,5; jp` continues for 64 > d^2 and NaN
+            return false;
+        }
     }
-    return false;
+    return sq(20.0f) > sqDist; // 0x4B491B: `fcomp; test ah,0x41; jne` => false for <=, equal, NaN
 }
 
 // 0x4B6E70

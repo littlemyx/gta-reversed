@@ -120,6 +120,11 @@ void CTaskSimpleUseGun::FireGun(CPed* ped, bool isLeftHand) {
         if (ped->m_pedIK.bUseArm) {
             ped->m_pedIK.bGunReachedTarget = g_ikChainMan.IsFacingTarget(ped, isLeftHand ? eIKChainSlot::LEFT_ARM : eIKChainSlot::RIGHT_ARM);
         }
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::BootLog184On(ped)) { // BOOTLOG184 (log only, pure reads)
+            notsa::rr::BootLog184Fire(ped, this, isLeftHand, origin, barrelPos, (int)g_ikChainMan.IsFacingTarget(ped, eIKChainSlot::LEFT_ARM), (int)g_ikChainMan.IsFacingTarget(ped, eIKChainSlot::RIGHT_ARM), true);
+        }
+#endif
         DoFireGun(origin, barrelPos);
     } else { // Otherwise ped is probably not on screen anyways, so just do something good enough
         CVector origin = ped->GetPosition();
@@ -128,6 +133,11 @@ void CTaskSimpleUseGun::FireGun(CPed* ped, bool isLeftHand) {
         if (ped->m_pedIK.bUseArm) {
             ped->m_pedIK.bGunReachedTarget = true;
         }
+#ifdef NOTSA_STATEHASH
+        if (notsa::rr::BootLog184On(ped)) { // BOOTLOG184 (log only, pure reads)
+            notsa::rr::BootLog184Fire(ped, this, isLeftHand, origin, origin, 0, 0, false);
+        }
+#endif
         DoFireGun(origin, origin);
     }
 
@@ -452,6 +462,9 @@ bool CTaskSimpleUseGun::MakeAbortable(CPed* ped, eAbortPriority priority, const 
 
 // 0x62A380
 bool CTaskSimpleUseGun::ProcessPed(CPed* ped) {
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog184Anim(ped, this, "usegun.process.in"); // BOOTLOG184 (log only, pure reads)
+#endif
     // NOTSA: The original code kept most of the float math below on the x87 stack (extended precision), so `double` intermediates are used to match it.
     constexpr float PI     = std::numbers::pi_v<float>; // 0x858CB8
     constexpr float TWO_PI = 2.f * PI;                  // 0x858CBC

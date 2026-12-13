@@ -21,7 +21,7 @@
 #include <string>
 
 class CBike; class CObject; // BOOTLOG13
-class CReference; class CEntity; class CColPoint; class CVector; class CPed; class CPedGroup; class CDecisionMaker; class CEvent; class CInformGroupEvent;
+class CColLine; class CMatrix; class CReference; class CEntity; class CColPoint; class CVector; class CPed; class CPedGroup; class CDecisionMaker; class CEvent; class CInformGroupEvent;
 class CWanted; // BOOTLOG95
 namespace notsa::rr {
 //! NOTSA_RR=1 (virtual clock, sync streaming, fixed seed)
@@ -550,7 +550,6 @@ void BootLog179Branch(const CEntity* veh, const char* branch);
 struct Tp179Scope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; Tp179Scope(const char* tag, const CEntity* e); ~Tp179Scope(); };
 struct Tw179Scope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; int st0 = 0; Tw179Scope(const char* tag, const CEntity* e, const CEntity* other, int arg); bool Ret(bool r); };
 //! BOOTLOG180 BULLETLOS (log only, off by default, pure reads): NOTSA_BOOTLOG_BULLETLOS=<file>, _REC (default 8276-8276), car slot = NOTSA_BOOTLOG_BULLETFORCE_SLOT. bl.entry (first DoBulletImpact of the rec), bl.line / bl.prim / bl.final (CCollision::ProcessLineOfSight on the slot car's main col model).
-class CColLine; class CMatrix;
 extern const CEntity* g_Bl180Ent; //!< the watched car whose main col model CWorld is line-testing right now (null otherwise)
 bool BootLog180Match(const CEntity* e);
 void BootLog180Entry(const CVector& s, const CVector& e, const CEntity* firedBy, const CEntity* victim);

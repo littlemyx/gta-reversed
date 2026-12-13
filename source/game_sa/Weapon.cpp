@@ -503,6 +503,7 @@ float CWeapon::TargetWeaponRangeMultiplier(CEntity* target, CEntity* weaponOwner
 // 0x73B550
 void CWeapon::DoBulletImpact(CEntity* firedBy, CEntity* victim, const CVector& startPoint, const CVector& endPoint, const CColPoint& hitCP, int32 incrementalHit) {
 #ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog180Entry(startPoint, endPoint, firedBy, victim); // BOOTLOG180 (log only)
     notsa::rr::BootLog34Impact(firedBy, victim, startPoint, endPoint, hitCP, incrementalHit, _ReturnAddress());
     // BOOTLOG121 NOTSA_BOOTLOG_TRACE (log only, pure reads): the hit (victim entity = e)
     notsa::rr::BootLog121Row(notsa::rr::BL121_TRACE, "tr.impact", victim, "firedByType,firedByModel,sx,sy,sz,ex,ey,ez,hitx,hity,hitz,incr,victimTestShotInVeh", { firedBy ? (int)firedBy->GetType() : -1, firedBy ? (int)firedBy->m_nModelIndex : -1,

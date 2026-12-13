@@ -1534,6 +1534,10 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
         notsa::rr::BootLogShotLine(&lnws, &transform, &line_OS, (int)TestLineBox_DW(line_OS, colModel.GetBoundingBox()), colData->m_nNumSpheres, maxTouchDistance);
     }
 #endif
+#ifdef NOTSA_STATEHASH // BOOTLOG180 (log only, pure reads)
+    const bool bl180 = notsa::rr::g_Bl180Ent != nullptr;
+    if (bl180) notsa::rr::BootLog180Line(lnws, transform, invTransform, line_OS, maxTouchDistance);
+#endif
     if (!TestLineBox_DW(line_OS, colModel.GetBoundingBox())) {
         return false;
     }
@@ -1550,6 +1554,9 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
     for (auto i = 0; i < colData->m_nNumSpheres; i++) {
         const auto& sphere = colData->m_pSpheres[i];
         if (!ShouldSkip(sphere.m_Surface.m_nMaterial)) {
+#ifdef NOTSA_STATEHASH
+            struct Bl180Post { bool on; const char* k; int i; float b; float& t; const CColPoint& cp; ~Bl180Post() { if (on) notsa::rr::BootLog180Prim(k, i, b, t, cp); } } bl180p{ bl180, "sphere", i, localMinTouchDist, localMinTouchDist, colPoint }; // BOOTLOG180 (log only)
+#endif
 #ifdef NOTSA_STATEHASH // BOOTLOG157 (log only, pure reads)
             if (notsa::rr::g_Shot157Ent) {
                 const float before157 = localMinTouchDist;
@@ -1564,6 +1571,9 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
     for (auto i = 0; i < colData->m_nNumBoxes; i++) {
         const auto& box = colData->m_pBoxes[i];
         if (!ShouldSkip(box.m_Surface.m_nMaterial)) {
+#ifdef NOTSA_STATEHASH
+            struct Bl180Post { bool on; const char* k; int i; float b; float& t; const CColPoint& cp; ~Bl180Post() { if (on) notsa::rr::BootLog180Prim(k, i, b, t, cp); } } bl180p{ bl180, "box", i, localMinTouchDist, localMinTouchDist, colPoint }; // BOOTLOG180 (log only)
+#endif
             ProcessLineBox(line_OS, box, colPoint, localMinTouchDist);
         }
     }
@@ -1573,6 +1583,9 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
     for (auto i = 0; i < colData->m_nNumTriangles; i++) {
         const auto& tri = colData->m_pTriangles[i];
         if (!ShouldSkip(tri.m_nMaterial)) {
+#ifdef NOTSA_STATEHASH
+            struct Bl180Post { bool on; const char* k; int i; float b; float& t; const CColPoint& cp; ~Bl180Post() { if (on) notsa::rr::BootLog180Prim(k, i, b, t, cp); } } bl180p{ bl180, "tri", i, localMinTouchDist, localMinTouchDist, colPoint }; // BOOTLOG180 (log only)
+#endif
             if (ProcessLineTriangle(line_OS, colData->m_pVertices, tri, colData->m_pTrianglePlanes[i], colPoint, localMinTouchDist, nullptr)) {
                 ms_iProcessLineNumCrossings++;
 #ifdef NOTSA_STATEHASH
@@ -1582,12 +1595,21 @@ bool CCollision::ProcessLineOfSight(const CColLine& lnws, const CMatrix& transfo
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    const CColPoint cpOS180 = colPoint; // BOOTLOG180 (log only): colPoint in car space before the transform
+#endif
     if (!(localMinTouchDist < maxTouchDistance)) { // NaN => false
+#ifdef NOTSA_STATEHASH
+        if (bl180) notsa::rr::BootLog180Final(false, localMinTouchDist, maxTouchDistance, cpOS180, colPoint);
+#endif
         return false;
     }
 
     colPoint.m_vecPoint  = TransformPointOG(transform, colPoint.m_vecPoint);
     colPoint.m_vecNormal = TransformVectorOG(transform, colPoint.m_vecNormal);
+#ifdef NOTSA_STATEHASH
+    if (bl180) notsa::rr::BootLog180Final(true, localMinTouchDist, maxTouchDistance, cpOS180, colPoint); // BOOTLOG180
+#endif
     maxTouchDistance = localMinTouchDist;
     return true;
 }

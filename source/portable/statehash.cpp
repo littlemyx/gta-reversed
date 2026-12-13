@@ -7836,6 +7836,52 @@ bool Tw179Scope::Ret(bool r) {
     }
     return r;
 }
+// BOOTLOG180 BULLETLOS (log only, off by default, pure reads). NOTSA_BOOTLOG_BULLETLOS=<file>, _REC (default 8276-8276), car slot = NOTSA_BOOTLOG_BULLETFORCE_SLOT (default 11). See statehash.h.
+const CEntity* g_Bl180Ent = nullptr;
+static FILE* Bl180File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_BULLETLOS", f, init); }
+static bool Bl180Win() {
+    if (!g_recording || !Bl180File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_BULLETLOS_REC", "8276-8276");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+bool BootLog180Match(const CEntity* e) { return Bl180Win() && Bf174Match(e); }
+static int s_bl180Seq = 0, s_bl180SeqFr = -1, s_bl180EntryFr = -1;
+static FILE* Bl180Head(const char* tag) {
+    FILE* h = Bl180File(); const int r = LoadLogRecFrame(); if (r != s_bl180SeqFr) { s_bl180SeqFr = r; s_bl180Seq = 0; }
+    std::fprintf(h, "bl.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_bl180Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+void BootLog180Entry(const CVector& s, const CVector& e, const CEntity* firedBy, const CEntity* victim) {
+    if (!Bl180Win()) return;
+    if (s_bl180EntryFr == LoadLogRecFrame()) return; // first DoBulletImpact of the rec only
+    s_bl180EntryFr = LoadLogRecFrame();
+    FILE* h = Bl180Head("entry"); Boot30V(h, "start", s); Boot30V(h, "end", e);
+    std::fprintf(h, " firedBy=%s victim=%s", Pcm74Ent(firedBy), Pcm74Ent(victim)); Fl165Callers(h, 2, 6); std::fprintf(h, "\n"); std::fflush(h);
+}
+static void Bl180M(FILE* h, const char* n, const CMatrix& m) {
+    char b[16]; std::snprintf(b, sizeof b, "%s.right", n); Boot30V(h, b, m.GetRight());
+    std::snprintf(b, sizeof b, "%s.fwd", n); Boot30V(h, b, m.GetForward());
+    std::snprintf(b, sizeof b, "%s.up", n); Boot30V(h, b, m.GetUp());
+    std::snprintf(b, sizeof b, "%s.pos", n); Boot30V(h, b, m.GetPosition());
+}
+void BootLog180Line(const CColLine& ws, const CMatrix& transform, const CMatrix& inv, const CColLine& os, float maxTouch) {
+    if (!g_Bl180Ent) return;
+    FILE* h = Bl180Head("line"); std::fprintf(h, " veh=%s", Pcm74Ent(g_Bl180Ent)); Boot30V(h, "ws.s", ws.m_vecStart); Boot30V(h, "ws.e", ws.m_vecEnd);
+    Bl180M(h, "T", transform); Bl180M(h, "inv", inv); Boot30V(h, "os.s", os.m_vecStart); Boot30V(h, "os.e", os.m_vecEnd); Boot30F(h, "maxTouch", maxTouch);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog180Prim(const char* kind, int idx, float before, float after, const CColPoint& cpOS) {
+    if (!g_Bl180Ent || std::bit_cast<uint32_t>(before) == std::bit_cast<uint32_t>(after)) return;
+    FILE* h = Bl180Head("prim"); std::fprintf(h, " kind=%s idx=%d", kind, idx); Boot30F(h, "tBefore", before); Boot30F(h, "tAfter(runningMin)", after);
+    Boot30V(h, "cpOS.pt", cpOS.m_vecPoint); Boot30V(h, "cpOS.n", cpOS.m_vecNormal);
+    std::fprintf(h, " surfB=%d pieceB=%d\n", (int)cpOS.m_nSurfaceTypeB, (int)cpOS.m_nPieceTypeB); std::fflush(h);
+}
+void BootLog180Final(bool hit, float minT, float maxT, const CColPoint& cpOS, const CColPoint& cpWS) {
+    if (!g_Bl180Ent) return;
+    FILE* h = Bl180Head("final"); std::fprintf(h, " hit=%d", (int)hit); Boot30F(h, "localMinT", minT); Boot30F(h, "maxTouchIn", maxT);
+    Boot30V(h, "cpOS.pt", cpOS.m_vecPoint); Boot30V(h, "cpWS.pt", cpWS.m_vecPoint); Boot30V(h, "cpOS.n", cpOS.m_vecNormal); Boot30V(h, "cpWS.n", cpWS.m_vecNormal);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
 // BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {

@@ -1893,7 +1893,13 @@ bool CWorld::ProcessLineOfSightSectorList(PtrListType& ptrList, const CColLine& 
 
             // Processing the main col model
             if (veh->GetUsesCollision()) {
+#ifdef NOTSA_STATEHASH
+                if (notsa::rr::BootLog180Match(veh)) notsa::rr::g_Bl180Ent = veh; // BOOTLOG180 (log only)
+#endif
                 ProcessColModel(veh->GetColModel());
+#ifdef NOTSA_STATEHASH
+                notsa::rr::g_Bl180Ent = nullptr; // BOOTLOG180
+#endif
             }
 
             // Wheel processing

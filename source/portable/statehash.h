@@ -549,6 +549,14 @@ void BootLog179State(const CEntity* veh, const char* tag);
 void BootLog179Branch(const CEntity* veh, const char* branch);
 struct Tp179Scope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; Tp179Scope(const char* tag, const CEntity* e); ~Tp179Scope(); };
 struct Tw179Scope { bool on = false; const char* tag = nullptr; const CEntity* e = nullptr; int st0 = 0; Tw179Scope(const char* tag, const CEntity* e, const CEntity* other, int arg); bool Ret(bool r); };
+//! BOOTLOG180 BULLETLOS (log only, off by default, pure reads): NOTSA_BOOTLOG_BULLETLOS=<file>, _REC (default 8276-8276), car slot = NOTSA_BOOTLOG_BULLETFORCE_SLOT. bl.entry (first DoBulletImpact of the rec), bl.line / bl.prim / bl.final (CCollision::ProcessLineOfSight on the slot car's main col model).
+class CColLine; class CMatrix;
+extern const CEntity* g_Bl180Ent; //!< the watched car whose main col model CWorld is line-testing right now (null otherwise)
+bool BootLog180Match(const CEntity* e);
+void BootLog180Entry(const CVector& s, const CVector& e, const CEntity* firedBy, const CEntity* victim);
+void BootLog180Line(const CColLine& ws, const CMatrix& transform, const CMatrix& inv, const CColLine& os, float maxTouch);
+void BootLog180Prim(const char* kind, int idx, float before, float after, const CColPoint& cpOS);
+void BootLog180Final(bool hit, float minT, float maxT, const CColPoint& cpOS, const CColPoint& cpWS);
 //! BOOTLOG177 ENEXSEED (log only, off by default, pure reads): NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). ex.srand = timed-enex srand in CEntity::CreateEffects (seed, entity pool + slot, model, days/hours), ex.first = first rand output after it, ex.pools = building / dummy pool counts + first free slot once per rec, ex.bld.create / ex.bld.delete = CBuilding operator new / delete (slot, model, callers), ex.bld.model = model of a created slot.
 bool BootLog177On();
 void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours);

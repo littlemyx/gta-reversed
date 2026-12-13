@@ -6395,8 +6395,11 @@ void CAutomobile::PlaceOnRoadProperly()
     CColPoint colPoint{};
     CEntity* colEntity;
     float fColZ;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog178Entry(this, fStartY, fEndY, vecPos, GetForward(), vecFrontCheck, vecRearCheck); // BOOTLOG178 (log only)
+#endif
 #ifdef NOTSA_STATEHASH // BOOTLOG62 (log only, pure reads; the entity only when the line hit)
-#define PVL62(tag, org, endZ, ret) notsa::rr::BootLog62Pvl(this, tag, org, endZ, (ret) ? 1 : 0, colPoint.m_vecPoint, colPoint.m_vecNormal, *(const uint8*)&colPoint.m_nLightingB, (int)colPoint.m_nSurfaceTypeB, (ret) ? colEntity : nullptr)
+#define PVL62(tag, org, endZ, ret) (notsa::rr::BootLog62Pvl(this, tag, org, endZ, (ret) ? 1 : 0, colPoint.m_vecPoint, colPoint.m_vecNormal, *(const uint8*)&colPoint.m_nLightingB, (int)colPoint.m_nSurfaceTypeB, (ret) ? colEntity : nullptr), notsa::rr::BootLog178Pvl(this, tag, org, endZ, (ret) ? 1 : 0, colPoint, (ret) ? colEntity : nullptr)) // BOOTLOG178 piggybacks
 #else
 #define PVL62(tag, org, endZ, ret) ((void)0)
 #endif
@@ -6454,8 +6457,14 @@ void CAutomobile::PlaceOnRoadProperly()
     }
 
     auto fHeightAboveRoad = GetHeightAboveRoad();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog178Z(this, "zProbes", vecFrontCheck.z, vecRearCheck.z, fHeightAboveRoad, m_fRearHeightAboveRoad); // BOOTLOG178 (log only)
+#endif
     vecFrontCheck.z += fHeightAboveRoad;
     vecRearCheck.z += m_fRearHeightAboveRoad;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog178Z(this, "zOffset", vecFrontCheck.z, vecRearCheck.z, fHeightAboveRoad, m_fRearHeightAboveRoad); // BOOTLOG178 (log only)
+#endif
 
     auto fLength = fEndY + fStartY;
     GetRight().Set((vecFrontCheck.y - vecRearCheck.y) / fLength, -((vecFrontCheck.x - vecRearCheck.x) / fLength), 0.0F);
@@ -6475,6 +6484,9 @@ void CAutomobile::PlaceOnRoadProperly()
         (vecFrontCheck.z * fEndY + vecRearCheck.z * fStartY) * fInvLength,
     };
     SetPosn(vecNewPos);
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog178Exit(this); // BOOTLOG178 (log only)
+#endif
 
     if (IsSubPlane())
         AsPlane()->m_planeCreationHeading = CGeneral::GetATanOfXY(GetForward().x, GetForward().y);

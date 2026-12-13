@@ -7724,6 +7724,64 @@ void BootLog177Bld(bool create, int slot, int model) {
     Fl165Callers(h, 2, 5);
     std::fprintf(h, "\n"); std::fflush(h);
     if (create) { s_ex177Pending.push_back(slot); s_ex177PendFr = LoadLogRecFrame(); }
+}// BOOTLOG178 PLACEROAD (log only, off by default, pure reads). NOTSA_BOOTLOG_PLACEROAD=<file>, _REC (default 7765-7765), _MODEL (default 584). See statehash.h.
+static FILE* Pr178File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_PLACEROAD", f, init); }
+bool BootLog178On(const CEntity* veh) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_PLACEROAD") != nullptr;
+    if (!any || !veh || !g_recording || !Pr178File()) return false;
+    static const int model = [] { const char* e = std::getenv("NOTSA_BOOTLOG_PLACEROAD_MODEL"); return e && *e ? std::atoi(e) : 584; }();
+    if ((int)veh->m_nModelIndex != model) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_PLACEROAD_REC", "7765-7765");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int s_pr178Seq = 0, s_pr178SeqFr = -1;
+static FILE* Pr178Head(const char* tag, const CEntity* veh) {
+    FILE* h = Pr178File(); const int r = LoadLogRecFrame(); if (r != s_pr178SeqFr) { s_pr178SeqFr = r; s_pr178Seq = 0; }
+    std::fprintf(h, "pr.%s rec=%d fc=%u seq=%d rand=%llu veh=%s", tag, r, (unsigned)CTimer::GetFrameCounter(), s_pr178Seq++, (unsigned long long)RandCountNow(), Pcm74Ent(veh));
+    return h;
+}
+void BootLog178Entry(const CEntity* veh, float fStartY, float fEndY, const CVector& pos, const CVector& fwd, const CVector& front, const CVector& rear) {
+    if (!BootLog178On(veh)) return;
+    FILE* h = Pr178Head("entry", veh);
+    Boot30F(h, "fStartY", fStartY); Boot30F(h, "fEndY", fEndY); Boot30V(h, "pos", pos); Boot30V(h, "fwd", fwd); Boot30V(h, "frontCheck", front); Boot30V(h, "rearCheck", rear);
+    if (veh->m_matrix) { Boot30V(h, "right", veh->m_matrix->GetRight()); Boot30V(h, "up", veh->m_matrix->GetUp()); }
+    Fl165Callers(h, 2, 6); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog178Pvl(const CEntity* veh, const char* tag, const CVector& org, float endZ, int ret, const CColPoint& cp, const CEntity* ent) {
+    if (!BootLog178On(veh)) return;
+    FILE* h = Pr178Head("probe", veh);
+    std::fprintf(h, " which=%s", tag); Boot30V(h, "start", org); Boot30F(h, "endZ", endZ); std::fprintf(h, " found=%d", ret);
+    if (ret) {
+        Boot30F(h, "colZ", cp.m_vecPoint.z); Boot30V(h, "point", cp.m_vecPoint); Boot30V(h, "normal", cp.m_vecNormal);
+        std::fprintf(h, " surfaceA=%d surfaceB=%d pieceA=%d pieceB=%d lightingB=0x%02x", (int)cp.m_nSurfaceTypeA, (int)cp.m_nSurfaceTypeB, (int)cp.m_nPieceTypeA, (int)cp.m_nPieceTypeB, (unsigned)*(const uint8*)&cp.m_nLightingB);
+        if (ent) {
+            auto* bp = GetBuildingPool(); auto* dp = GetDummyPool(); auto* op = GetObjectPool(); auto* vp = GetVehiclePool(); auto* pp = GetPedPool();
+            const char* pool = "none"; int slot = -1;
+            switch (ent->GetType()) {
+            case ENTITY_TYPE_BUILDING: pool = "building"; slot = bp->IsPtrFromPool(static_cast<const CBuilding*>(ent)) ? (int)bp->GetIndex(static_cast<const CBuilding*>(ent)) : -1; break;
+            case ENTITY_TYPE_DUMMY: pool = "dummy"; slot = dp->IsPtrFromPool(static_cast<const CDummy*>(ent)) ? (int)dp->GetIndex(static_cast<const CDummy*>(ent)) : -1; break;
+            case ENTITY_TYPE_OBJECT: pool = "object"; slot = op->IsPtrFromPool(static_cast<const CObject*>(ent)) ? (int)op->GetIndex(static_cast<const CObject*>(ent)) : -1; break;
+            case ENTITY_TYPE_VEHICLE: pool = "vehicle"; slot = (int)vp->GetIndex(static_cast<CVehicle*>(const_cast<CEntity*>(ent))); break;
+            case ENTITY_TYPE_PED: pool = "ped"; slot = (int)pp->GetIndex(static_cast<CPed*>(const_cast<CEntity*>(ent))); break;
+            default: break;
+            }
+            std::fprintf(h, " entType=%d entModel=%d entPool=%s entSlot=%d entPtrId=%08x entPos=", (int)ent->GetType(), (int)ent->m_nModelIndex, pool, slot, (unsigned)StableId(ent));
+            const CVector ep = ent->GetPosition(); std::fprintf(h, "%.9g,%.9g,%.9g", (double)ep.x, (double)ep.y, (double)ep.z);
+        }
+    }
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog178Z(const CEntity* veh, const char* tag, float frontZ, float rearZ, float hFront, float hRear) {
+    if (!BootLog178On(veh)) return;
+    FILE* h = Pr178Head(tag, veh);
+    Boot30F(h, "frontZ", frontZ); Boot30F(h, "rearZ", rearZ); Boot30F(h, "heightAboveRoad", hFront); Boot30F(h, "rearHeightAboveRoad", hRear);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog178Exit(const CEntity* veh) {
+    if (!BootLog178On(veh)) return;
+    FILE* h = Pr178Head("exit", veh);
+    if (veh->m_matrix) { Boot30V(h, "right", veh->m_matrix->GetRight()); Boot30V(h, "fwd", veh->m_matrix->GetForward()); Boot30V(h, "up", veh->m_matrix->GetUp()); Boot30V(h, "pos", veh->m_matrix->GetPosition()); }
+    std::fprintf(h, "\n"); std::fflush(h);
 }// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {

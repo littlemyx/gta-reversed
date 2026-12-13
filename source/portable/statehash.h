@@ -537,6 +537,12 @@ void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int
 //! BOOTLOG171 CARCOL (log only, off by default, pure reads): NOTSA_BOOTLOG_CARCOL=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8275-8275). Same Y/P rows as PEDCOL for the car (plus pass=<CWorld::Process pass>, WATCH.right), S rows = car state after a World::Process stage.
 void BootLog171Pass(const char* name);
 void BootLog171Stage(const CEntity* e, const char* tag);
+//! BOOTLOG178 PLACEROAD (log only, off by default, pure reads): NOTSA_BOOTLOG_PLACEROAD=<file>, _REC (default 7765-7765), _MODEL (default 584). pr.entry / pr.probe (each ProcessVerticalLine) / pr.zProbes / pr.zOffset / pr.exit rows of CAutomobile::PlaceOnRoadProperly.
+bool BootLog178On(const CEntity* veh);
+void BootLog178Entry(const CEntity* veh, float fStartY, float fEndY, const CVector& pos, const CVector& fwd, const CVector& front, const CVector& rear);
+void BootLog178Pvl(const CEntity* veh, const char* tag, const CVector& org, float endZ, int ret, const CColPoint& cp, const CEntity* ent);
+void BootLog178Z(const CEntity* veh, const char* tag, float frontZ, float rearZ, float hFront, float hRear);
+void BootLog178Exit(const CEntity* veh);
 //! BOOTLOG177 ENEXSEED (log only, off by default, pure reads): NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). ex.srand = timed-enex srand in CEntity::CreateEffects (seed, entity pool + slot, model, days/hours), ex.first = first rand output after it, ex.pools = building / dummy pool counts + first free slot once per rec, ex.bld.create / ex.bld.delete = CBuilding operator new / delete (slot, model, callers), ex.bld.model = model of a created slot.
 bool BootLog177On();
 void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours);

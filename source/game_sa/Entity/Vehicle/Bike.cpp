@@ -492,6 +492,9 @@ inline void CBike::ProcessPedInVehicleBuoyancy(CPed* ped, bool bIsDriver) {
 // 0x6BC930
 bool CBike::ProcessAI(uint32& extraHandlingFlags) {
     const auto mi = GetVehicleModelInfo();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog194Msg(this, "CBike::ProcessAI status=%d", (int)GetStatus()); // BOOTLOG194 (log only)
+#endif
 
     m_autoPilot.carCtrlFlags.bHonkAtCar = false;
     m_autoPilot.carCtrlFlags.bHonkAtPed = false;
@@ -561,6 +564,9 @@ bool CBike::ProcessAI(uint32& extraHandlingFlags) {
         return true;
     }
     case STATUS_SIMPLE: {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog194Msg(this, "call UpdateCarAI from CBike::ProcessAI status=%d", (int)GetStatus()); // BOOTLOG194 (log only)
+#endif
         CCarAI::UpdateCarAI(this);
         CPhysical::ProcessControl();
         CCarCtrl::UpdateCarOnRails(this);
@@ -592,6 +598,9 @@ bool CBike::ProcessAI(uint32& extraHandlingFlags) {
     }
     case STATUS_PHYSICS:
     case STATUS_GHOST: {
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog194Msg(this, "call UpdateCarAI from CBike::ProcessAI status=%d", (int)GetStatus()); // BOOTLOG194 (log only)
+#endif
         CCarAI::UpdateCarAI(this);
         CCarCtrl::SteerAICarWithPhysics(this);
         PlayHornIfNecessary();

@@ -21,6 +21,7 @@
 #include "TaskSimpleGangDriveBy.h"
 #include "TaskSimpleCarSetPedOut.h"
 #include "Timer.h"
+#include "portable/statehash.h"
 #include "eWeaponType.h"
 
 namespace {
@@ -634,6 +635,10 @@ void CCarAI::TellOccupantsToLeaveCar(CVehicle* vehicle) {
 // 0x41DA30
 void CCarAI::UpdateCarAI(CVehicle* veh) {
     const auto ap = &veh->m_autoPilot;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog194Entry(veh, "entry"); // BOOTLOG194 (log only)
+    notsa::rr::BootLog194Msg(veh, "UpdateCarAI.rec recId=%d useCarAI=%d subHeli=%d", (int)ap->m_vehicleRecordingId, ap->m_vehicleRecordingId >= 0 ? (int)CVehicleRecording::bUseCarAI[ap->m_vehicleRecordingId] : -1, (int)veh->IsSubHeli());
+#endif
 
     if (ap->m_vehicleRecordingId >= 0 && (!CVehicleRecording::bUseCarAI[ap->m_vehicleRecordingId] || veh->IsSubHeli())) {
         return;
@@ -666,6 +671,9 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
     const auto  plyr      = FindPlayerPed();
     const auto  plyrCoors = FindPlayerCoors();
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog194Msg(veh, "UpdateCarAI.statusSwitch status=%d mission=%d law=%d plyrVeh=%p plyrCoors=%s,%s,%s vehPos=%s,%s,%s", (int)veh->GetStatus(), (int)ap->m_nCarMission, (int)veh->vehicleFlags.bIsLawEnforcer, (void*)plyrVeh, notsa::rr::BootLog194Fl(plyrCoors.x), notsa::rr::BootLog194Fl(plyrCoors.y), notsa::rr::BootLog194Fl(plyrCoors.z), notsa::rr::BootLog194Fl(vehPos.x), notsa::rr::BootLog194Fl(vehPos.y), notsa::rr::BootLog194Fl(vehPos.z)); // BOOTLOG194 (log only)
+#endif
     switch (veh->GetStatus()) {
     case STATUS_SIMPLE:
     case STATUS_PHYSICS:
@@ -946,6 +954,9 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
             break;
         }
         case MISSION_APPROACHPLAYER_FARAWAY: { // 0x41F033
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog194Msg(veh, "branch APPROACHPLAYER_FARAWAY d=%s close=%s", notsa::rr::BootLog194Fl((FindPlayerCoors() - veh->GetPosition()).Magnitude2D()), notsa::rr::BootLog194Fl(FindSwitchDistanceClose(veh))); // BOOTLOG194 (log only)
+#endif
             if ((FindPlayerCoors() - veh->GetPosition()).Magnitude2D() < FindSwitchDistanceClose(veh)) {
                 ap->SetCarMission(MISSION_APPROACHPLAYER_CLOSE);
                 if (veh->UsesSiren()) {
@@ -957,6 +968,10 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
         }
         case MISSION_APPROACHPLAYER_CLOSE: { // 0x41F12D
             const auto vehToPlyrDist2D = (FindPlayerCoors() - veh->GetPosition()).Magnitude2D();
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog194Msg(veh, "branch APPROACHPLAYER_CLOSE d=%s d_dec=%.9g far=%s near=%d plyrVeh=%p plyrVehSpd=%s upsideDown=%d timerBefore=%d timeStepMS=%u thr=%d law=%d dLt10=%d", notsa::rr::BootLog194Fl(vehToPlyrDist2D), (double)vehToPlyrDist2D, notsa::rr::BootLog194Fl(FindSwitchDistanceFar(veh)), (int)!(FindSwitchDistanceFar(veh) < vehToPlyrDist2D), (void*)plyrVeh, plyrVeh ? notsa::rr::BootLog194Fl(plyrVeh->GetMoveSpeed().Magnitude()) : "-", plyrVeh ? (int)plyrVeh->IsUpsideDown() : -1, (int)veh->m_nCopsInCarTimer, (unsigned)NOTSA_FTOL(uint32, CTimer::GetTimeStepInMS()), veh->GetModelId() == MODEL_COPBIKE ? 2500 : 20000, (int)veh->vehicleFlags.bIsLawEnforcer, (int)(vehToPlyrDist2D < 10.f)); // BOOTLOG194 (log only)
+            notsa::rr::BootLog194Task(veh, "close.pre");
+#endif
 
             if (!(FindSwitchDistanceFar(veh) < vehToPlyrDist2D)) { // 0x41F1EF: jp => near branch (also for NaN)
                 if (plyrVeh && plyrVeh->GetMoveSpeed().Magnitude() < 0.05f) {
@@ -966,6 +981,9 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
                 }
 
                 if ((!plyrVeh || plyrVeh->IsUpsideDown() || veh->m_nCopsInCarTimer > (veh->GetModelId() == MODEL_COPBIKE ? 2500 : 20'000)) && veh->vehicleFlags.bIsLawEnforcer && vehToPlyrDist2D < 10.f) { // 0x41F2EB: timer > thr, dist < 10 (both strict)
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog194Msg(veh, "close.taken LEAVE (timerAfter=%d)", (int)veh->m_nCopsInCarTimer); // BOOTLOG194 (log only)
+#endif
                     TellOccupantsToLeaveCar(veh);
                     ap->ClearCarMission();
                     ap->SetCruiseSpeed(0);
@@ -974,6 +992,9 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
                     }
                 } else if (veh->GetModelId() == MODEL_COPBIKE && veh->m_pDriver) {
                     const auto tUseSeq = notsa::dyn_cast_if_present<CTaskComplexSequence>(veh->m_pDriver->GetTaskManager().GetTaskPrimary(TASK_PRIMARY_PRIMARY));
+#ifdef NOTSA_STATEHASH
+                    notsa::rr::BootLog194Msg(veh, "close.taken COPBIKE-SEQ-BRANCH (timerAfter=%d) tUseSeq=%p willCreate=%d", (int)veh->m_nCopsInCarTimer, (void*)tUseSeq, (int)(!tUseSeq || (!tUseSeq->Contains(TASK_COMPLEX_ENTER_CAR_AS_DRIVER)) && !tUseSeq->Contains(TASK_SIMPLE_GANG_DRIVEBY))); // BOOTLOG194 (log only)
+#endif
                     if (!tUseSeq || (!tUseSeq->Contains(TASK_COMPLEX_ENTER_CAR_AS_DRIVER)) && !tUseSeq->Contains(TASK_SIMPLE_GANG_DRIVEBY)) { 
                         veh->m_pDriver->GetEventGroup().Add(
                             CEventScriptCommand{
@@ -988,10 +1009,17 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
                     }
                 }
             } else if (!CCarCtrl::JoinCarWithRoadSystemGotoCoors(veh, FindPlayerCoors())) {
+#ifdef NOTSA_STATEHASH
+                notsa::rr::BootLog194Msg(veh, "close.taken FAR->FARAWAY"); // BOOTLOG194 (log only)
+#endif
                 veh->vehicleFlags.bSirenOrAlarm = false;
                 veh->m_HornCounter              = 0;
                 ap->SetCarMission(MISSION_APPROACHPLAYER_FARAWAY);
             }
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog194Msg(veh, "close.end timer=%d mission=%d", (int)veh->m_nCopsInCarTimer, (int)ap->m_nCarMission); // BOOTLOG194 (log only)
+            notsa::rr::BootLog194Task(veh, "close.post");
+#endif
 
             if (veh->vehicleFlags.bIsLawEnforcer) {
                 MellowOutChaseSpeed(veh);
@@ -1102,6 +1130,9 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
             break;
         }
         default: {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog194Msg(veh, "branch DEFAULT mission=%d law=%d wanted=%d noPolice=%d", (int)ap->m_nCarMission, (int)veh->vehicleFlags.bIsLawEnforcer, (int)FindPlayerWanted()->GetWantedLevel(), (int)CCullZones::NoPolice()); // BOOTLOG194 (log only)
+#endif
             if (!veh->vehicleFlags.bIsLawEnforcer) {
                 break;
             }
@@ -1152,6 +1183,9 @@ void CCarAI::UpdateCarAI(CVehicle* veh) {
     }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog194Msg(veh, "afterSwitch mission=%d status=%d", (int)ap->m_nCarMission, (int)veh->GetStatus()); // BOOTLOG194 (log only)
+#endif
     // 0x41E2A5 [It's actually here, not inside the switch]
     if (veh->vehicleFlags.bIsLawEnforcer) {
         if (FindPlayerWanted()->GetWantedLevel() >= eWantedLevel::WANTED_LEVEL_1) {

@@ -11,6 +11,7 @@
 #include "Audio/AudioEngine.h"
 #include "Tasks/TaskTypes/TaskSimpleUseGun.h"
 #include "Tasks/TaskTypes/TaskComplexWander.h"
+#include "Tasks/TaskComplexSequence.h"
 #include "Tasks/TaskTypes/TaskSimpleGoToPoint.h"
 #include "Tasks/TaskTypes/TaskComplexGoToPointAndStandStill.h"
 #include "CutsceneMgr.h"
@@ -8669,5 +8670,41 @@ void BootLog193Dump() {
     }
     std::fprintf(h, "POOLDUMP rec=%d ff=%d cur=%d live=%d%s\n", rec, (int)pool->DbgLastFree(), (int)pool->DbgLastFree(), live, body.c_str());
     std::fflush(h);
-}} // namespace notsa::rr
+}
+// BOOTLOG194 COPBIKE (log only, off by default, pure reads). NOTSA_BOOTLOG_COPBIKE=<file>, _REC (default 7368-7374): rows for MODEL_COPBIKE vehicles that have a driver, from CCarAI::UpdateCarAI and CBike/CAutomobile::ProcessAI.
+bool BootLog194On(const CVehicle* v) {
+    static FILE* f = nullptr; static bool init = false; FILE* h = Boot8File("NOTSA_BOOTLOG_COPBIKE", f, init);
+    if (!h || !g_recording || !v || v->m_nModelIndex != MODEL_COPBIKE || !v->m_pDriver) return false;
+    static const auto recR = [] { std::vector<std::pair<int, int>> r; const char* e = std::getenv("NOTSA_BOOTLOG_COPBIKE_REC"); if (!e || !*e) e = "7368-7374"; for (const char* q = e; *q;) { int lo = 0, hi = 0; const int k = std::sscanf(q, "%d-%d", &lo, &hi); if (k == 1) r.emplace_back(lo, lo); else if (k == 2) r.emplace_back(lo, hi); while (*q && *q != ',') q++; if (*q) q++; } return r; }();
+    return Boot30In(recR, LoadLogRecFrame());
+}
+const char* BootLog194Fl(float x) {
+    static char buf[8][40]; static int i = 0; char* b = buf[i++ & 7]; uint32_t u; std::memcpy(&u, &x, 4);
+    std::snprintf(b, 40, "0x%08x(%.9g)", u, (double)x); return b;
+}
+void BootLog194Msg(const CVehicle* v, const char* fmt, ...) {
+    if (!BootLog194On(v)) return;
+    static FILE* f = nullptr; static bool init = false; FILE* h = Boot8File("NOTSA_BOOTLOG_COPBIKE", f, init);
+    std::fprintf(h, "CB rec=%d fc=%u veh=%d drv=%d ", LoadLogRecFrame(), CTimer::GetFrameCounter(), (int)GetVehiclePool()->GetIndex(const_cast<CVehicle*>(v)), (int)GetPedPool()->GetIndex(v->m_pDriver));
+    va_list ap; va_start(ap, fmt); std::vfprintf(h, fmt, ap); va_end(ap);
+    std::fputc('\n', h); std::fflush(h);
+}
+void BootLog194Task(const CVehicle* v, const char* tag) {
+    if (!BootLog194On(v)) return;
+    CTask* prim = v->m_pDriver->GetTaskManager().GetTaskPrimary(TASK_PRIMARY_PRIMARY);
+    std::string seq; bool enter = false, gang = false;
+    if (prim && Tk192TypeOf(prim) == TASK_COMPLEX_SEQUENCE) {
+        auto* s = static_cast<CTaskComplexSequence*>(prim);
+        enter = s->Contains(TASK_COMPLEX_ENTER_CAR_AS_DRIVER); gang = s->Contains(TASK_SIMPLE_GANG_DRIVEBY);
+        char b[48]; std::snprintf(b, sizeof b, " seqIdx=%d seqTasks=", (int)s->m_CurrTaskIdx); seq = b;
+        for (auto* t : s->m_Tasks) { std::snprintf(b, sizeof b, "%d,", t ? Tk192TypeOf(t) : -1); seq += b; }
+    }
+    BootLog194Msg(v, "task %s prim=%d(%p) isSeq=%d ContainsEnterCarAsDriver=%d ContainsGangDriveBy=%d%s", tag, prim ? Tk192TypeOf(prim) : -1, (void*)prim, prim && Tk192TypeOf(prim) == TASK_COMPLEX_SEQUENCE, enter, gang, seq.c_str());
+}
+void BootLog194Entry(const CVehicle* v, const char* site) {
+    if (!BootLog194On(v)) return;
+    BootLog194Msg(v, "UpdateCarAI.entry site=%s model=%d status=%d mission=%d cruise=%d copsTimer=%d law=%d", site, (int)v->m_nModelIndex, (int)v->GetStatus(), (int)v->m_autoPilot.m_nCarMission, (int)v->m_autoPilot.m_nCruiseSpeed, (int)v->m_nCopsInCarTimer, (int)v->vehicleFlags.bIsLawEnforcer);
+    BootLog194Task(v, "entry");
+}
+} // namespace notsa::rr
 #endif // NOTSA_STATEHASH

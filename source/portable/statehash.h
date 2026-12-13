@@ -619,6 +619,12 @@ struct Ak190Scope { const CEntity* p; char tag[40]; Ak190Scope(const CEntity* pe
 int  BootLog192FF();
 //! BOOTLOG193 POOLDUMP: NOTSA_BOOTLOG_POOLDUMP=<file>, _REC=<list/ranges>; one POOLDUMP line per listed rec before the first CTask new/delete.
 void BootLog193Dump();
+//! BOOTLOG194 COPBIKE: NOTSA_BOOTLOG_COPBIKE=<file>, _REC (default 7368-7374); rows only for MODEL_COPBIKE vehicles with a driver.
+bool BootLog194On(const CVehicle* v);
+const char* BootLog194Fl(float x);
+void BootLog194Msg(const CVehicle* v, const char* fmt, ...);
+void BootLog194Task(const CVehicle* v, const char* tag);
+void BootLog194Entry(const CVehicle* v, const char* site);
 void BootLog192New(const void* task, size_t size, int ffBefore);
 void BootLog192Del(const void* task);
 void BootLog192Mon(const CPed* ped, const void* self, int groupId, const void* groupMain, const void* stored, int storedId); //!< groupMain / stored are CTask*

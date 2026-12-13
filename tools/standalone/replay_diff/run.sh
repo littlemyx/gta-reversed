@@ -1,7 +1,7 @@
 #!/bin/bash
 # REPLAY-DIFF runner (slice 1, .notes/REPLAY_DIFF_PLAN.md section 8): runs both legs of one scenario N times each and prints the frames-equal table
 #   orig-orig / port-port (A-A: every mismatch is a harness bug) and orig-port (A-B: every mismatch is a port finding), via rd_diff.py.
-# usage: run.sh [intro] [--reps 3] [--pin 31] [--frames 3000] [--port-exe <gta_reversed.exe>] [--out <dir>] [--secs-orig 45] [--secs-port 45] [--legs o,p] [--build-proxy] [--rlog N]
+# usage: run.sh [intro] [--input <file.rdin>]  (RD-INPUT: frame-indexed pad replay into both legs, see RD_INPUT.md)  [intro] [--reps 3] [--pin 31] [--frames 3000] [--port-exe <gta_reversed.exe>] [--out <dir>] [--secs-orig 45] [--secs-port 45] [--legs o,p] [--build-proxy] [--rlog N]
 #   scenario "intro" = menu -> new game by real-time input (same route as gameplay_regress/orig/cheats.scn up to gstate=9), then NO input; the trace starts at the arm point (first frame with a player ped).
 #   --pin     NOTSA_LOCKSTEP_PIN / RD_PIN bits: 1 time-derived srand seeds, 2 CTimer clock, 4 psTimer, 8 RNG re-seed at the arm point, 16 frame counter jump at the arm point (default 31 = all)
 #            32 R log, 64 D probe, 128 audio RNG partition, 256 CdStream tick barrier, 512 audio off (= RR harness NOTSA_RR_NOAUDIO; rd_orig.c patches CAudioEngine::Service to ret); all = 1023
@@ -19,7 +19,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SCN=intro; REPS=3; PIN=31; FRAMES=3000; EXE="$(cd "$HERE/../../.." && pwd)/build/StandaloneRelease/bin/gta_reversed.exe"; OUT=C:/gta-scratch/rdp94/out-run; SO=45; SP=45; LEGS=o,p; BP=0; RLOG=0
 while [ $# -gt 0 ]; do case "$1" in
   --reps) REPS="$2"; shift;; --pin) PIN="$2"; shift;; --frames) FRAMES="$2"; shift;; --port-exe) EXE="$2"; shift;; --out) OUT="$2"; shift;;
-  --secs-orig) SO="$2"; shift;; --secs-port) SP="$2"; shift;; --legs) LEGS="$2"; shift;; --rlog) RLOG="$2"; shift;; --build-proxy) BP=1;;
+  --secs-orig) SO="$2"; shift;; --secs-port) SP="$2"; shift;; --legs) LEGS="$2"; shift;; --input) export RD_INPUT="$(hp "$2")" NOTSA_LOCKSTEP_INPUT="$(hp "$2")"; shift;; --rlog) RLOG="$2"; shift;; --build-proxy) BP=1;;
   intro) SCN=intro;; *) echo "unknown argument $1"; sed -n 2,4p "$0"; exit 2;; esac; shift; done
 OUT="$(hp "$OUT")"; EXE="$(hp "$EXE")"; mkdir -p "$OUT"
 RDX="$(hp "${RD_PX:-C:/gta-scratch/rdp94/px}")"
@@ -31,7 +31,7 @@ if [ "$((PIN & 128))" != 0 ] && [ -z "${NOTSA_LOCKSTEP_AUDIO_RVA:-}" ] && case "
   if [ -f "${EXE%.exe}.map" ]; then "$PY" -I "$HERE/audio_rva.py" "$(cd "$HERE/../../.." && pwd)" "${EXE%.exe}.map" "$EXE" >/dev/null || { echo "run.sh: ${EXE%.exe}.map is not the map of $EXE"; exit 2; }
   elif [ ! -f "${EXE%.exe}.audio_rva" ] && [ "${RD_NO_AUDIO_RVA_OK:-0}" != 1 ]; then echo "run.sh: pin 128 needs ${EXE%.exe}.map (or .audio_rva) next to the port exe - copy the .map together with the exe"; exit 2; fi
 fi
-docs_sig() { ( cd "$DOCS_USERFILES" 2>/dev/null && { find . -type f -printf '%p %s %TY%Tm%Td%TH%TM%TS\n' | sort; find . -type f -exec md5sum {} + | sort -k2; } | md5sum ) ; }
+docs_sig() { [ "${RD_NO_DOCS_SIG:-0}" = 1 ] && { echo skipped; return; }; ( cd "$DOCS_USERFILES" 2>/dev/null && { find . -type f -printf '%p %s %TY%Tm%Td%TH%TM%TS\n' | sort; find . -type f -exec md5sum {} + | sort -k2; } | md5sum ) ; }
 SIG0="$(docs_sig)"; echo "docs signature before: $SIG0"
 export RD_MAXF="$FRAMES" NOTSA_LOCKSTEP_MAXF="$FRAMES" RD_RLOG="$RLOG" NOTSA_LOCKSTEP_RLOG="$RLOG"
 nfr() { local n; n="$(grep -c '^F ' "$OUT/$1.trace" 2>/dev/null)"; echo "${n:-0}"; }

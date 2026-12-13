@@ -1,0 +1,21 @@
+# RD-INPUT acceptance scenario "drive" (pad only). Frame = lockstep tick index, frame 0 = arm frame. Written against the New Game intro of the original exe (pin 1023, 16 ms step).
+# Phase 1 (0-100): the intro cutscene has not started yet - CJ is controllable for ~100 frames: stand, walk (half stick), turn right (stick right + half forward)
+10-49: pad LeftStickY=-64
+50-89: pad LeftStickX=128 LeftStickY=-64
+# Phase 2: the intro cutscene starts ~frame 100 and freezes CJ; Cross skips it (CJ is placed at Jefferson 2239,-1262 about 5 frames later), control returns ~frame 330
+150: press Cross 1
+# Phase 3: step left around the parked bike, sprint (full stick + Cross) east along the street to the southbound traffic queue, side-step to the nearest car
+330-379: walk left
+380-559: pad LeftStickY=-128 ButtonCross=255
+560-609: walk left
+# Phase 4: Triangle = enter the nearest car (car-jack of the queued Majestic, driver side), CJ is behind the wheel ~frame 820
+615: press Triangle 5
+# Phase 5: drive ~20 s: accelerate (Cross), brake (Square) before the road end, reverse with steering, forward turning, straight with steering wiggles
+700-1349: pad ButtonCross=255
+1350-1399: pad ButtonSquare=255
+1400-1549: pad ButtonSquare=255 LeftStickX=-128
+1550-1749: pad ButtonCross=255 LeftStickX=128
+1750-2049: pad ButtonCross=255
+1850-1879: pad LeftStickX=50
+1950-1979: pad LeftStickX=-50
+2050-2099: pad ButtonSquare=255

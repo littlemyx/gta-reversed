@@ -19,6 +19,7 @@ static volatile u32 g_seed = 1, g_calls; static int g_started; static u64 g_anch
 #define U32(a) (*(volatile u32*)(size_t)(a))
 static u64 realq(void){ LARGE_INTEGER q; QueryPerformanceCounter(&q); return (u64)q.QuadPart; }
 #include "rd_audio_tab.h"
+#include "rd_input.h"   /* RD-INPUT */
 static u32 g_aseed = 0x5EED5EED, g_acalls; /* pin bit 128: separate RNG stream for rand() calls made from audio code (plan row 6); Lockstep.cpp does the same for the port */
 static int in_audio(u32 ra){ int i, in = 0; for(i = 0; i < g_audio_tab_n; i++){ if(ra >= g_audio_tab[i]) in = !in; else break; } return in; }
 static u32 g_rs_lo, g_rs_hi; /* RD_RSTACK=<lo>-<hi> (hex): with pin bit 32, a rand() call whose return address is in [lo,hi) also logs "T fc ra: <call-site candidates found on the stack>" (who called the caller: A-B noise hunting) */
@@ -48,6 +49,7 @@ static void tick(void){
       if(!busy || GetTickCount() - t0 > 10000) break; Sleep(0); }
   }
   g_nf = ++nf;
+  rd_input_apply(nf - 1);   /* RD-INPUT (rd_input.h): frame-indexed pad replay, inert without RD_INPUT */
   u32 fc = U32(0xB7CB4C), tms = U32(0xB7CB84), ped = 0, hp = 0, np = 0, nv = 0, sh = 2166136261u; float pos[3] = {0, 0, 0};
   __try {
     ped = U32(0xB7CD98);
@@ -267,6 +269,7 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r){
     if((e = getenv("RD_RSTACK"))) sscanf(e, "%x-%x", &g_rs_lo, &g_rs_hi);
     if((e = getenv("RD_RFROM"))) g_rfrom = atoi(e);
     if((e = getenv("RD_OUT"))) g_f = fopen(e, "w");
+    if((e = getenv("RD_INPUT")) && *e) rd_input_load(e);   /* RD-INPUT */
     if(GetModuleHandleA(0) != (HMODULE)0x400000) return TRUE; /* not the original image */
     { const char* ud = getenv("RD_USERDIR"); char gp[600]; /* RDP94: no RD_USERDIR = no original exe (it would read/write Documents\GTA San Andreas User Files) */
       if(!ud || !*ud || !strchr(ud, ':') || !_strnicmp(ud, "C:\\Users\\littl\\Documents", 24) || strstr(ud, "San Andreas User Files")){ if(g_f){ fprintf(g_f, "FATAL RD_USERDIR missing or unsafe\n"); fflush(g_f); } TerminateProcess(GetCurrentProcess(), 3); return TRUE; }

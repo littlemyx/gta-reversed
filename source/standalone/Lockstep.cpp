@@ -1,6 +1,7 @@
 #include "StdInc.h"
 #if defined(NOTSA_STANDALONE_RUN) && !defined(NOTSA_PORTABLE)
 #include "Lockstep.h"
+#include "LockstepInput.h"
 #include "GameRand.h"
 #include "Timer.h"
 #include "World.h"
@@ -135,6 +136,7 @@ void Tick() {
         while (!CdStreamAllIdle() && GetTickCount64() - t0 < 10000) { Sleep(0); }
     }
     nf++;
+    InputApply(c.f, nf - 1); // RD-INPUT: frame-indexed pad replay (inert without NOTSA_LOCKSTEP_INPUT), LockstepInput.cpp
     float pos[3]{}; uint32_t hp = 0, np = 0, nv = 0;
     if (auto* ped = CWorld::Players[0].m_pPed) {
         const auto p = ped->GetPosition();

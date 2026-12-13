@@ -34,7 +34,7 @@ trap cleanup EXIT
 "$HERE/../gpu_locked.sh" --acquire "REPLAY-DIFF orig $TAG" $$
 HELD=1
 kill_ours
-case "$UDIR" in C:/gta-scratch/rdp94/?*) ;; *) echo "rd_orig_run: RD_USERDIR must be under C:/gta-scratch/rdp94/ (got $UDIR)"; exit 2;; esac
+case "$UDIR" in C:/gta-scratch/rdp94/?*|C:/gta-scratch/rdin96/?*) ;; *) echo "rd_orig_run: RD_USERDIR must be under C:/gta-scratch/rdp94/ or rdin96/ (got $UDIR)"; exit 2;; esac
 rm -rf "$UDIR"; mkdir -p "$UDIR"
 "$PY" -I - "$UDIR/gta_sa.set" "$GRD/orig/gta_sa.set.good" <<'EOPY'
 import sys

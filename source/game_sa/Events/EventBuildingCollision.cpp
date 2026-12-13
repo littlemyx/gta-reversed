@@ -56,16 +56,22 @@ bool CEventBuildingCollision::AffectsPed(CPed* ped)
     {
         CVector direction(m_impactNormal.x, m_impactNormal.y, 0.0f);
         direction.Normalise();
-        float dotProduct = DotProduct(direction, ped->GetForward());
-        if (dotProduct <= -0.422f) {
-            if (ped->GetEventHandler().GetCurrentEventType() == EVENT_BUILDING_COLLISION) {
-                auto buildingColEvent = static_cast<CEventBuildingCollision*>(ped->GetEventHandlerHistory().GetCurrentEvent());
-                if (buildingColEvent->m_building == m_building && dotProduct > -0.5f) 
-                    return false;
+        // 0x4AD0F0..0x4AD10E: forward.y * dir.y + forward.z * 0 + forward.x * dir.x, kept in extended precision; the first compare
+        // (0x4AD112) uses the register, the later ones the float copy stored at [esp+0x18]
+        const auto& fwd = ped->GetForward();
+        const x87d  dotExt = (x87d)fwd.y * direction.y + (x87d)fwd.z * direction.z + (x87d)fwd.x * direction.x;
+        const float dotProduct = (float)dotExt;
+        if (!(dotExt > (x87d)-0.422f)) { // 0x4AD11A: test ah,0x41 / je => false only when greater (NaN passes)
+            // 0x4AD12C / 0x4AD161: both the building collision (6) and the potential-walk-into-building (0x3C) event of the same building suppress a mild hit (> -0.5)
+            for (const auto type : { EVENT_BUILDING_COLLISION, EVENT_POTENTIAL_WALK_INTO_BUILDING }) {
+                if (ped->GetEventHandler().GetCurrentEventType() == type) {
+                    auto buildingColEvent = static_cast<CEventBuildingCollision*>(ped->GetEventHandlerHistory().GetCurrentEvent());
+                    if (buildingColEvent->m_building == m_building && dotProduct > -0.5f)
+                        return false;
+                }
             }
-            // CEventPotentialWalkIntoBuilding doesn't even exist on PC
-            assert (ped->GetEventHandler().GetCurrentEventType() != EVENT_POTENTIAL_WALK_INTO_BUILDING);
-            if (dotProduct <= -0.5f && !ped->GetTaskManager().Find<TASK_COMPLEX_CLIMB>())
+            // 0x4AD19F: the exe has no `dot <= -0.5` test here (the port had one, so a hit with -0.5 < dot <= -0.422 never counted)
+            if (!ped->GetTaskManager().Find<TASK_COMPLEX_CLIMB>())
                 return ped->GetEventHandler().GetCurrentEventType() != EVENT_GUN_AIMED_AT;
         }
     }

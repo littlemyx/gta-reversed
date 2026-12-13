@@ -2091,7 +2091,7 @@ bool CAEVehicleAudioEntity::GetHornState(tVehicleParams& vp) const noexcept {
     }
     vp.Vehicle->m_HornCounter = std::min<size_t>(HORN_PATTERN_SIZE, vp.Vehicle->m_HornCounter);
     if (vp.Vehicle->m_HornCounter == HORN_PATTERN_SIZE) {
-        vp.Vehicle->m_HornPattern = (int8)(CGeneral::GetRandomNumberInRange<size_t>(0u, HORN_NUM_PATTERNS));
+        vp.Vehicle->m_HornPattern = (int8)(CAEAudioUtility::GetRandomNumberInRange<int32>(0, (int32)HORN_NUM_PATTERNS - 1));
     }
     return HornPattern[vp.Vehicle->m_HornPattern][HORN_PATTERN_SIZE - vp.Vehicle->m_HornCounter];
 }

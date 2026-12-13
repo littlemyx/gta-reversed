@@ -2481,7 +2481,7 @@ eWeaponSkill CPed::GetWeaponSkill(eWeaponType weaponType)
         const auto statValue = CStats::GetStatValue((eStats)CWeaponInfo::GetSkillStatIndex(weaponType));
         if (statValue >= GetReqStatLevelWith(eWeaponSkill::PRO)) {
             return eWeaponSkill::PRO;
-        } else if (statValue < GetReqStatLevelWith(eWeaponSkill::POOR)) { // 0x5E3BCB..0x5E3BDE: POOR only when the stat is strictly below the POOR requirement (stat == req is STD)
+        } else if (statValue < GetReqStatLevelWith(eWeaponSkill::STD)) { // 0x5E3BBB..0x5E3BDE: `push 1; GetWeaponInfo(type, 1)` = the STD row's requirement; POOR only when the stat is strictly below it (stat == req is STD). The port compared against the POOR row's requirement (0), so a stat of 0 was STD instead of POOR
             return eWeaponSkill::POOR;
         } else {
             return eWeaponSkill::STD; // Somewhere in-between poor and pro stat levels

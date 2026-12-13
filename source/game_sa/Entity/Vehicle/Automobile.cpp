@@ -3131,7 +3131,7 @@ void CAutomobile::VehicleDamage(float damageIntensity, eVehicleCollisionComponen
 
                 // 0x6A7D42: the bonnet part (and its random weapon branch, rand() & 3) only runs when the front bumper is not ok
                 if (m_damageManager.GetPanelStatus(ePanels::FRONT_BUMPER) != DAMSTATE_OK) {
-                    if (m_fMass * 0.2f < calcDmgIntensity
+                    if (m_fMass * 0.3f < calcDmgIntensity // 0x6A7D50: fld [0x8D3150] = 0.3f (the windscreen test below uses [0x8D3154] = 0.2f)
                         || weapon < WEAPON_LAST_WEAPON && (CGeneral::GetRandomNumber() & 3) == 0
                     ) {
                         mask |= 1;

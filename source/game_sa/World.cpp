@@ -2288,6 +2288,7 @@ void CWorld::Process() {
     notsa::rr::BootLog165Tree("W:entry"); const notsa::rr::Fl165TreeEnd fl165end; // BOOTLOG165 (log only)
     notsa::rr::BootLog177Pools("W:entry"); // BOOTLOG177 (log only)
     notsa::rr::BootLog182Frame(); // BOOTLOG182 (log only)
+    const notsa::rr::Po185Frame po185; // BOOTLOG185 (log only): pool counts at entry and exit
 #endif
 
     constexpr float WORLD_PLAYER_SHIFT_DAMPING = 0.707f; // 0x8CDEEC (the float 0.707, not sqrt(2) / 2)

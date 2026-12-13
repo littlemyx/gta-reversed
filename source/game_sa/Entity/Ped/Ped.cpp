@@ -402,6 +402,9 @@ void* CPed::operator new(size_t size) {
 #ifdef NOTSA_PORTABLE
     GetPedPool()->NotsaCheckAllocSize(size, "ped");
 #endif
+#ifdef NOTSA_STATEHASH
+    { void* const p185 = GetPedPool()->New(); notsa::rr::BootLog185New('P', p185); return p185; } // BOOTLOG185 (log only)
+#endif
     return GetPedPool()->New();
 }
 
@@ -411,6 +414,9 @@ void* CPed::operator new(size_t size) {
 void* CPed::operator new(size_t size, int32 poolRef) {
 #ifdef NOTSA_PORTABLE
     GetPedPool()->NotsaCheckAllocSize(size, "ped");
+#endif
+#ifdef NOTSA_STATEHASH
+    { void* const p185 = GetPedPool()->NewAt(poolRef); notsa::rr::BootLog185New('P', p185); return p185; } // BOOTLOG185 (log only)
 #endif
     return GetPedPool()->NewAt(poolRef);
 }
@@ -422,6 +428,7 @@ void CPed::operator delete(void* data) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogPoolDel('P', data);
     notsa::rr::BootLog99Pop("delete", data); // BOOTLOG99 (log only)
+    notsa::rr::BootLog185Del('P', data); // BOOTLOG185 (log only)
 #endif
     GetPedPool()->Delete((CPed*)data);
 }
@@ -431,6 +438,7 @@ void CPed::operator delete(void* data, int poolRef) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogPoolDel('P', data);
     notsa::rr::BootLog99Pop("delete", data); // BOOTLOG99 (log only)
+    notsa::rr::BootLog185Del('P', data); // BOOTLOG185 (log only)
 #endif
     GetPedPool()->Delete((CPed*)data);
 }

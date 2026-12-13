@@ -476,12 +476,16 @@ void* CVehicle::operator new(size_t size) {
 #ifdef NOTSA_PORTABLE
     GetVehiclePool()->NotsaCheckAllocSize(size, "vehicle");
 #endif
+#ifdef NOTSA_STATEHASH
+    { void* const p185 = GetVehiclePool()->New(); notsa::rr::BootLog185New('V', p185); return p185; } // BOOTLOG185 (log only)
+#endif
     return GetVehiclePool()->New();
 }
 
 void CVehicle::operator delete(void* data) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogPoolDel('V', data);
+    notsa::rr::BootLog185Del('V', data); // BOOTLOG185 (log only)
 #endif
     GetVehiclePool()->Delete(static_cast<CVehicle*>(data));
 }
@@ -490,12 +494,16 @@ void* CVehicle::operator new(size_t size, int32 poolRef) {
 #ifdef NOTSA_PORTABLE
     GetVehiclePool()->NotsaCheckAllocSize(size, "vehicle");
 #endif
+#ifdef NOTSA_STATEHASH
+    { void* const p185 = GetVehiclePool()->NewAt(poolRef); notsa::rr::BootLog185New('V', p185); return p185; } // BOOTLOG185 (log only)
+#endif
     return GetVehiclePool()->NewAt(poolRef);
 }
 
 void CVehicle::operator delete(void* data, int32 poolRef) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogPoolDel('V', data);
+    notsa::rr::BootLog185Del('V', data); // BOOTLOG185 (log only)
 #endif
     GetVehiclePool()->Delete(static_cast<CVehicle*>(data));
 }
@@ -3398,7 +3406,7 @@ bool CVehicle::GetVehicleLightsStatus() {
         && m_pDriver->m_nRandomSeed % 2
         && CPopCycle::m_bCurrentZoneIsGangArea
     ) {
-        return false; // Real OG' don't use lights! Vo�l�!
+        return false; // Real OG' don't use lights! Voï¿½lï¿½!
     }
 
     // The rest pretty much follows the original code

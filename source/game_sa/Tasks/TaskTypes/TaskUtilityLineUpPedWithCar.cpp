@@ -28,7 +28,7 @@ void CTaskUtilityLineUpPedWithCar::InjectHooks() {
 CTaskUtilityLineUpPedWithCar::CTaskUtilityLineUpPedWithCar(const CVector& offset, int32 time, int32 doorOpenPosType, int32 doorIdx) {
     m_Offset = offset;
     m_fDoorOpenPosZ = -999.99f;
-    m_fTime = time;
+    m_fTime = (int32)(CTimer::GetTimeInMS() + (uint32)time); // 0x64FBD4..0x64FBE0: [this+0x10] = CTimer::m_snTimeInMilliseconds + time (an absolute end time; ProcessPed compares it with the clock)
     m_nDoorOpenPosType = doorOpenPosType;
     m_nDoorIdx = doorIdx;
 }

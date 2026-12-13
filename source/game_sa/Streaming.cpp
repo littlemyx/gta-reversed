@@ -1379,6 +1379,7 @@ void CStreaming::LoadScene(const CVector& point) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogLsPool("entry");
     notsa::rr::BootLog10LoadScene(true, point.x, point.y, point.z);
+    notsa::rr::BootLog181List("LoadScene:entry"); // BOOTLOG181 (log only)
 #endif
     ms_bLoadingScene = true;
 
@@ -1441,6 +1442,7 @@ void CStreaming::LoadScene(const CVector& point) {
     }
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog10Phase("LoadAllRequestedModels2");
+    notsa::rr::BootLog181List("LoadScene:before LoadAllRequestedModels2"); // BOOTLOG181 (log only)
 #endif
     LoadAllRequestedModels(false);
     InstanceLoadedModels(point);

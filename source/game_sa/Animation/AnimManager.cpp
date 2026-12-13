@@ -396,6 +396,9 @@ void CAnimManager::RemoveAnimBlock(int32 index) {
     }
 
     ab->IsLoaded = false;
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog181Ref("RemoveAnimBlock(RefCnt=0)", index, (int)ab->RefCnt, 0); // BOOTLOG181 (log only)
+#endif
     ab->RefCnt  = 0;
 }
 
@@ -409,6 +412,7 @@ void CAnimManager::AddAnimBlockRef(int32 index) {
 #line 374
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog12Anim("add", index, GetAnimBlocks()[index].RefCnt, GetAnimBlocks()[index].RefCnt + 1);
+    notsa::rr::BootLog181Ref("AddAnimBlockRef", index, (int)GetAnimBlocks()[index].RefCnt, (int)GetAnimBlocks()[index].RefCnt + 1); // BOOTLOG181 (log only)
 #endif
     GetAnimBlocks()[index].RefCnt++;
 }
@@ -423,6 +427,7 @@ void CAnimManager::RemoveAnimBlockRef(int32 index) {
 #line 379
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog12Anim("remove", index, GetAnimBlocks()[index].RefCnt, GetAnimBlocks()[index].RefCnt - 1);
+    notsa::rr::BootLog181Ref("RemoveAnimBlockRef", index, (int)GetAnimBlocks()[index].RefCnt, (int)GetAnimBlocks()[index].RefCnt - 1); // BOOTLOG181 (log only)
     notsa::rr::BootLog176Row("anim.RemoveAnimBlockRef", 2, " index=%d refCnt=%d->%d", (int)index, (int)GetAnimBlocks()[index].RefCnt, (int)GetAnimBlocks()[index].RefCnt - 1); // BOOTLOG176 (log only)
 #endif
     GetAnimBlocks()[index].RefCnt--;
@@ -441,6 +446,7 @@ void CAnimManager::RemoveAnimBlockRefWithoutDelete(int32 index) {
 #line 389
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog12Anim("removeWithoutDelete", index, ms_aAnimBlocks[index].RefCnt, ms_aAnimBlocks[index].RefCnt - 1);
+    notsa::rr::BootLog181Ref("RemoveAnimBlockRefWithoutDelete", index, (int)ms_aAnimBlocks[index].RefCnt, (int)ms_aAnimBlocks[index].RefCnt - 1); // BOOTLOG181 (log only)
     notsa::rr::BootLog176Row("anim.RemoveAnimBlockRefWithoutDelete", 2, " index=%d refCnt=%d->%d", (int)index, (int)ms_aAnimBlocks[index].RefCnt, (int)ms_aAnimBlocks[index].RefCnt - 1); // BOOTLOG176 (log only)
 #endif
     ms_aAnimBlocks[index].RefCnt--;

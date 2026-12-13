@@ -7882,6 +7882,41 @@ void BootLog180Final(bool hit, float minT, float maxT, const CColPoint& cpOS, co
     Boot30V(h, "cpOS.pt", cpOS.m_vecPoint); Boot30V(h, "cpWS.pt", cpWS.m_vecPoint); Boot30V(h, "cpOS.n", cpOS.m_vecNormal); Boot30V(h, "cpWS.n", cpWS.m_vecNormal);
     std::fprintf(h, "\n"); std::fflush(h);
 }
+// BOOTLOG181 ANIMREF (log only, off by default, pure reads). NOTSA_BOOTLOG_ANIMREF=<file>, _REC (default 0-16375), _BLOCK (default 81), _LISTREC (default 16375-16375), _DFF (default 1267). See statehash.h.
+static FILE* Ar181File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ANIMREF", f, init); }
+static int Ar181Block() { static const int b = [] { const char* e = std::getenv("NOTSA_BOOTLOG_ANIMREF_BLOCK"); return e && *e ? std::atoi(e) : 81; }(); return b; }
+static bool Ar181In(const char* env, const char* def) {
+    if (!g_recording || !Ar181File()) return false;
+    const auto ranges = Boot30Ranges(env, def);
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int s_ar181Seq = 0, s_ar181SeqFr = -1;
+static FILE* Ar181Head(const char* tag) {
+    FILE* h = Ar181File(); const int r = LoadLogRecFrame(); if (r != s_ar181SeqFr) { s_ar181SeqFr = r; s_ar181SeqFr = r; s_ar181Seq = 0; }
+    std::fprintf(h, "ar.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_ar181Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+void BootLog181Ref(const char* fn, int index, int before, int after) {
+    if (index != Ar181Block() || !Ar181In("NOTSA_BOOTLOG_ANIMREF_REC", "0-16375")) return;
+    FILE* h = Ar181Head("ref"); std::fprintf(h, " fn=%s block=%d refCnt=%d->%d", fn, index, before, after); Fl165Callers(h, 2, 5); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog181List(const char* where) {
+    if (!Ar181In("NOTSA_BOOTLOG_ANIMREF_LISTREC", "16375-16375")) return;
+    static const int dff = [] { const char* e = std::getenv("NOTSA_BOOTLOG_ANIMREF_DFF"); return e && *e ? std::atoi(e) : 1267; }();
+    const int ifp = RESOURCE_ID_IFP + Ar181Block();
+    FILE* h = Ar181Head("list"); std::fprintf(h, " where=%s ifpId=%d dffId=%d blockRef=%d", where, ifp, dff, (int)CAnimManager::GetNumRefsToAnimBlock(Ar181Block()));
+    int n = 0, posIfp = -1, posDff = -1;
+    for (auto* si = CStreaming::ms_pEndLoadedList->GetPrev(); si && si != CStreaming::ms_startLoadedList && n < 100000; si = si->GetPrev(), n++) {
+        const int id = (int)(si - ::CStreamingInfo::ms_pArrayBase);
+        if (id == ifp) posIfp = n; else if (id == dff) posDff = n;
+    }
+    std::fprintf(h, " listLen=%d posIfpFromRemovalEnd=%d posDffFromRemovalEnd=%d\n", n, posIfp, posDff);
+    for (int id : { ifp, dff }) {
+        const auto& si = CStreaming::GetInfo(id);
+        std::fprintf(h, "ar.item rec=%d id=%d type=%s refs=%d loadState=%d flags=%02x cdSize=%d prev=%d next=%d\n", LoadLogRecFrame(), id, Sr176TypeName(id), Sr176Refs(id), (int)si.m_LoadState, (unsigned)si.GetFlags(), (int)si.GetCdSize(), (int)si.m_PrevIndex, (int)si.m_NextIndex);
+    }
+    std::fflush(h);
+}
 // BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {

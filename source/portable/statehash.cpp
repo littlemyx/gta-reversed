@@ -5602,7 +5602,7 @@ void RandHook(uint32_t stateBefore) {
     auto& r = RL();
     if (std::this_thread::get_id() != ::notsa::msvc_crt::MainThreadId()) return; // worker threads have their own LCG state and are not part of the game stream
     const uint64_t idx = g_randCount.fetch_add(1, std::memory_order_relaxed);
-    BootLogMovRand(idx, RandVal(stateBefore), false); BootLogRrRand(idx, RandVal(stateBefore), false); BootLog163Last(idx, RandVal(stateBefore), stateBefore); // BOOTLOG158 / BOOTLOG162 (log only)
+    BootLog177Draw(idx, RandVal(stateBefore)); BootLogMovRand(idx, RandVal(stateBefore), false); BootLogRrRand(idx, RandVal(stateBefore), false); BootLog163Last(idx, RandVal(stateBefore), stateBefore); // BOOTLOG158 / BOOTLOG162 (log only)
     if (!r.f) return;
     static const uintptr_t base = (uintptr_t)&StableId;
     uintptr_t ra[5] = {};
@@ -7669,6 +7669,61 @@ Sr176Scope::Sr176Scope(const char* t, long long a_, long long b_, int victim) : 
 Sr176Scope::~Sr176Scope() {
     if (!on) return;
     FILE* h = Sr176Head(tag); std::fprintf(h, " out memBefore=%u memAfter=%u delta=%lld\n", (unsigned)mem0, (unsigned)CStreaming::ms_memoryUsedBytes, (long long)CStreaming::ms_memoryUsedBytes - (long long)mem0); std::fflush(h);
+}// BOOTLOG177 ENEXSEED (log only, off by default, pure reads). NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). See statehash.h.
+static FILE* Ex177File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ENEX", f, init); }
+bool BootLog177On() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_ENEX") != nullptr;
+    if (!any || !g_recording || !Ex177File()) return false;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_ENEX_REC", "27300-27309");
+    return Boot30In(ranges, LoadLogRecFrame());
+}
+static int s_ex177Seq = 0, s_ex177SeqFr = -1;
+static std::vector<int> s_ex177Pending; static int s_ex177PendFr = -1;
+static void Ex177FlushPending() { // model of the buildings created earlier in this window (the model index is set after operator new)
+    if (s_ex177Pending.empty()) return;
+    FILE* h = Ex177File(); auto* bp = GetBuildingPool();
+    for (int s : s_ex177Pending) { const CBuilding* b = bp->GetAt(s); std::fprintf(h, "ex.bld.model rec=%d slot=%d model=%d\n", s_ex177PendFr, s, b ? (int)b->m_nModelIndex : -1); }
+    s_ex177Pending.clear(); std::fflush(h);
+}
+static FILE* Ex177Head(const char* tag) {
+    FILE* h = Ex177File(); const int r = LoadLogRecFrame(); if (r != s_ex177SeqFr) { Ex177FlushPending(); s_ex177SeqFr = r; s_ex177Seq = 0; }
+    std::fprintf(h, "ex.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_ex177Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+static bool s_ex177FirstPending = false; static unsigned s_ex177Seed = 0;
+void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours) {
+    if (!BootLog177On()) return;
+    auto* bp = GetBuildingPool(); auto* dp = GetDummyPool(); auto* op = GetObjectPool();
+    const int bs = bp->IsPtrFromPool(static_cast<const CBuilding*>(e)) ? (int)bp->GetIndex(static_cast<const CBuilding*>(e)) : -1;
+    const int ds = dp->IsPtrFromPool(static_cast<const CDummy*>(e)) ? (int)dp->GetIndex(static_cast<const CDummy*>(e)) : -1;
+    const int os = op->IsPtrFromPool(static_cast<const CObject*>(e)) ? (int)op->GetIndex(static_cast<const CObject*>(e)) : -1;
+    FILE* h = Ex177Head("srand");
+    std::fprintf(h, " seed=%u ptrId=%u type=%d model=%d pool=%s slot=%d bldSlot=%d dummySlot=%d objSlot=%d days=%d hours=%d", (unsigned)seed, (unsigned)NOTSA_PTR_ID32(e), (int)e->GetType(), (int)e->m_nModelIndex, bs >= 0 ? "building" : ds >= 0 ? "dummy" : os >= 0 ? "object" : "none", bs >= 0 ? bs : ds >= 0 ? ds : os, bs, ds, os, days, hours);
+    std::fprintf(h, "\n"); std::fflush(h);
+    s_ex177FirstPending = true; s_ex177Seed = seed;
+}
+void BootLog177Draw(uint64_t idx, uint32_t val) { // first rand output after the timed-enex srand
+    if (!s_ex177FirstPending) return;
+    s_ex177FirstPending = false;
+    if (!BootLog177On()) return;
+    FILE* h = Ex177Head("first"); std::fprintf(h, " seed=%u idx=%llu value=%u\n", s_ex177Seed, (unsigned long long)idx, val); std::fflush(h);
+}
+void BootLog177Pools(const char* tag) { // once per rec: pool counts and first free slots
+    if (!BootLog177On()) return;
+    static int lastRec = -1; const int r = LoadLogRecFrame(); if (r == lastRec) return; lastRec = r;
+    auto* bp = GetBuildingPool(); auto* dp = GetDummyPool();
+    auto firstFree = [](auto* p) { for (int i = 0; i < (int)p->GetSize(); i++) if (p->IsFreeSlotAtIndex(i)) return i; return -1; };
+    FILE* h = Ex177Head("pools");
+    std::fprintf(h, " at=%s bldUsed=%d bldFirstFree=%d bldSize=%d dummyUsed=%d dummyFirstFree=%d dummySize=%d\n", tag, (int)bp->GetNoOfUsedSpaces(), firstFree(bp), (int)bp->GetSize(), (int)dp->GetNoOfUsedSpaces(), firstFree(dp), (int)dp->GetSize());
+    std::fflush(h);
+}
+void BootLog177Bld(bool create, int slot, int model) {
+    if (!BootLog177On()) return;
+    FILE* h = Ex177Head(create ? "bld.create" : "bld.delete");
+    std::fprintf(h, " slot=%d model=%d", slot, model);
+    Fl165Callers(h, 2, 5);
+    std::fprintf(h, "\n"); std::fflush(h);
+    if (create) { s_ex177Pending.push_back(slot); s_ex177PendFr = LoadLogRecFrame(); }
 }// BOOTLOG173 MOVLIST2 (log only, off by default, pure reads). See statehash.h.
 static FILE* Ml173File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_MOVLIST2", f, init); }
 static bool Ml173Win() {

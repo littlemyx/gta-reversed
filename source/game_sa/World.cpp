@@ -2280,6 +2280,7 @@ void CWorld::Process() {
     notsa::rr::BootLog173Snap("W:entry"); struct Ml173End { ~Ml173End() { notsa::rr::BootLog173Snap("W:exit"); } } ml173end; // BOOTLOG173 (log only)
     const notsa::rr::Mov158SnapEnd mov158end{ "W:exit" };
     notsa::rr::BootLog165Tree("W:entry"); const notsa::rr::Fl165TreeEnd fl165end; // BOOTLOG165 (log only)
+    notsa::rr::BootLog177Pools("W:entry"); // BOOTLOG177 (log only)
 #endif
 
     constexpr float WORLD_PLAYER_SHIFT_DAMPING = 0.707f; // 0x8CDEEC (the float 0.707, not sqrt(2) / 2)

@@ -537,6 +537,12 @@ void BootLog166Pts(const CEntity* a, const CEntity* b, const CColPoint* cps, int
 //! BOOTLOG171 CARCOL (log only, off by default, pure reads): NOTSA_BOOTLOG_CARCOL=<file>, _SLOT (vehicle pool slot, default 11), _REC (default 8275-8275). Same Y/P rows as PEDCOL for the car (plus pass=<CWorld::Process pass>, WATCH.right), S rows = car state after a World::Process stage.
 void BootLog171Pass(const char* name);
 void BootLog171Stage(const CEntity* e, const char* tag);
+//! BOOTLOG177 ENEXSEED (log only, off by default, pure reads): NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). ex.srand = timed-enex srand in CEntity::CreateEffects (seed, entity pool + slot, model, days/hours), ex.first = first rand output after it, ex.pools = building / dummy pool counts + first free slot once per rec, ex.bld.create / ex.bld.delete = CBuilding operator new / delete (slot, model, callers), ex.bld.model = model of a created slot.
+bool BootLog177On();
+void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours);
+void BootLog177Draw(uint64_t idx, uint32_t val);
+void BootLog177Pools(const char* tag);
+void BootLog177Bld(bool create, int slot, int model);
 //! BOOTLOG176 STREMOVE (log only, off by default, pure reads): NOTSA_BOOTLOG_STREMOVE=<file>, _REC (default 16375-16375). sr.list = first 40 entries of the loaded list from the removal end (at CStreaming::Update entry), sr.<fn> in/out = RemoveLeastUsedModel / MakeSpaceFor / RemoveModel (victim id, type, refs, state, flags) / RemoveAllUnusedModels / RemoveUnusedModelsInLoadedList / DeleteLeastUsedEntityRwObject / RemoveLoadedVehicle / RemoveLoadedZoneModel with mem before/after and callers, sr.anim.* = CAnimManager RemoveAnimBlock / RemoveAnimBlockRef / RemoveAnimBlockRefWithoutDelete / RemoveLastAnimFile.
 bool BootLog176On();
 void BootLog176Row(const char* tag, int skip, const char* fmt, ...);

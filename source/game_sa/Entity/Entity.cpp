@@ -1183,6 +1183,7 @@ void CEntity::CreateEffects() {
                 }
 #ifdef NOTSA_STATEHASH
                 notsa::rr::BootLogEnex(this, NOTSA_PTR_ID32(this) + ucDays);
+                notsa::rr::BootLog177Enex(this, NOTSA_PTR_ID32(this) + ucDays, (int)CClock::GetGameClockDays(), (int)CClock::ms_nGameClockHours); // BOOTLOG177 (log only)
 #endif
                 srand(NOTSA_PTR_ID32(this) + ucDays);
             }

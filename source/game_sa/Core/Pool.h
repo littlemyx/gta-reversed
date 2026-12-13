@@ -321,6 +321,7 @@ public:
     //! BOOTLOG154 (log only, pure reads): raw slot flag byte (bit7 = free, low 7 bits = ref counter) and raw slot address, valid for free slots too
     uint8 DbgSlotByte(size_t idx) const { return m_SlotState[idx].ToInt(); }
     T*    DbgRawAt(size_t idx) { return (T*)&m_Storage[idx]; }
+    int32 DbgLastFree() const { return m_LastFreeSlot; } //!< BOOTLOG192 (log only): the exe's "first free" index
 
     /*!
     * @brief Returns SCM handle (ref) for object (0x424160)

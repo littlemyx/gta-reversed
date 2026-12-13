@@ -22,8 +22,10 @@ void* CTask::operator new(size_t size) {
     GetTaskPool()->NotsaCheckAllocSize(size, "task");
 #endif
 #ifdef NOTSA_STATEHASH
+    const int ff192 = notsa::rr::BootLog192FF(); // BOOTLOG192 (log only)
     void* const task97 = GetTaskPool()->New();
     notsa::rr::BootLog97New(task97, size); // BOOTLOG97 (log only)
+    notsa::rr::BootLog192New(task97, size, ff192); // BOOTLOG192 (log only)
     return task97;
 #else
     return GetTaskPool()->New();
@@ -34,6 +36,7 @@ void* CTask::operator new(size_t size) {
 void CTask::operator delete(void* object) {
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLog97Del(object); // BOOTLOG97 (log only)
+    notsa::rr::BootLog192Del(object); // BOOTLOG192 (log only)
 #endif
     GetTaskPool()->Delete(static_cast<CTask*>(object));
 }

@@ -8566,5 +8566,89 @@ Ak190Scope::Ak190Scope(const CEntity* ped, const char* name) : p(Ak190Gate(ped) 
 Ak190Scope::~Ak190Scope() {
     if (p) { char b[64]; std::snprintf(b, sizeof b, "%s.out", tag); BootLog190Row(p, b, ""); }
 }
+// BOOTLOG192 TASKPOOL (log only, off by default, pure reads). NOTSA_BOOTLOG_TASKPOOL=<file>, _REC (default 10155-10159), _MODEL (default 291), _SLOT (ped pool slot, default 6, -1 any). See statehash.h.
+static FILE* Tk192File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TASKPOOL", f, init); }
+static bool Tk192Win() {
+    if (!g_recording || !Tk192File()) return false;
+    static const auto recR = Boot30Ranges("NOTSA_BOOTLOG_TASKPOOL_REC", "10155-10159");
+    return Boot30In(recR, LoadLogRecFrame());
+}
+static bool Tk192PedGate(const CPed* ped) {
+    static const int model = [] { const char* s = std::getenv("NOTSA_BOOTLOG_TASKPOOL_MODEL"); return s && *s ? std::atoi(s) : 291; }();
+    static const int slot = [] { const char* s = std::getenv("NOTSA_BOOTLOG_TASKPOOL_SLOT"); return s && *s ? std::atoi(s) : 6; }();
+    if (!ped || (int)ped->m_nModelIndex != model) return false;
+    return slot < 0 || Ch69Slot(ped) == slot;
+}
+static int s_tk192InAlloc = 0;
+static std::vector<int> s_tk192Type; // last readable GetTaskType per pool slot (a freed task's vptr is the CTask base, so the type of a delete row comes from here)
+static void Tk192Pure() { throw 192; }
+static int Tk192TypeOf(CTask* t) { // -1 = not readable (null vptr: between operator new and the ctor; pure virtual: ctor/dtor of a derived class in progress)
+    if (!t || !*reinterpret_cast<void* const*>(t)) return -1;
+    const auto prev = _set_purecall_handler(&Tk192Pure);
+    int r = -1;
+    try { r = (int)t->GetTaskType(); } catch (int) { r = -1; }
+    _set_purecall_handler(prev);
+    return r;
+}
+static void Tk192Sweep(int skip) {
+    auto pool = GetTaskPool(); const int n = (int)pool->GetSize();
+    if ((int)s_tk192Type.size() != n) s_tk192Type.assign(n, -1);
+    for (int i = 0; i < n; i++) {
+        CTask* t = pool->GetAt(i);
+        if (!t) { s_tk192Type[i] = -1; continue; }
+        if (i == skip) continue;
+        if (const int ty = Tk192TypeOf(t); ty >= 0) s_tk192Type[i] = ty;
+    }
+}
+static void Tk192Head(FILE* h, const char* tag) { std::fprintf(h, "%s rec=%d fc=%u inAlloc=%d", tag, LoadLogRecFrame(), (unsigned)CTimer::GetFrameCounter(), s_tk192InAlloc); }
+int BootLog192FF() { return (int)GetTaskPool()->DbgLastFree(); }
+void BootLog192New(const void* task, size_t size, int ffBefore) {
+    if (!task || !Tk192Win()) return;
+    FILE* h = Tk192File(); const int idx = Tp97Slot(task);
+    Tk192Sweep(idx); if (idx >= 0 && idx < (int)s_tk192Type.size()) s_tk192Type[idx] = -1;
+    Tk192Head(h, "tp.new"); std::fprintf(h, " idx=%d ptr=%p size=%zu type=?(ctor not run) firstFree=%d->%d", idx, task, size, ffBefore, BootLog192FF()); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog192Del(const void* task) {
+    if (!task || !Tk192Win()) return;
+    FILE* h = Tk192File(); const int idx = Tp97Slot(task);
+    Tk192Sweep(idx);
+    const int ty = idx >= 0 && idx < (int)s_tk192Type.size() ? s_tk192Type[idx] : -1;
+    const int ff = BootLog192FF();
+    Tk192Head(h, "tp.del"); std::fprintf(h, " idx=%d ptr=%p type=%d firstFree=%d->%d", idx, task, ty, ff, idx >= 0 ? std::min(ff, idx) : ff); Fl165Callers(h, 2, 8); std::fprintf(h, "\n"); std::fflush(h);
+    if (idx >= 0 && idx < (int)s_tk192Type.size()) s_tk192Type[idx] = -1;
+}
+static void Tk192Ptr(FILE* h, const char* nm, const CTask* t) {
+    const int idx = Tp97Slot(t);
+    const int alloc = idx >= 0 ? (GetTaskPool()->IsFreeSlotAtIndex(idx) ? 0 : 1) : -1;
+    const int ty = alloc == 1 ? Tk192TypeOf(const_cast<CTask*>(t)) : -1;
+    const int shadow = idx >= 0 && idx < (int)s_tk192Type.size() ? s_tk192Type[idx] : -1;
+    std::fprintf(h, " %s=%p %s.idx=%d %s.alloc=%d %s.type=%d %s.lastSeenType=%d", nm, (const void*)t, nm, idx, nm, alloc, nm, ty, nm, shadow);
+}
+void BootLog192Mon(const CPed* ped, const void* self, int groupId, const void* groupMainV, const void* storedV, int storedId) {
+    if (!Tk192Win() || !Tk192PedGate(ped)) return;
+    const CTask* const groupMain = static_cast<const CTask*>(groupMainV); const CTask* const stored = static_cast<const CTask*>(storedV);
+    FILE* h = Tk192File(); Tk192Sweep(-1);
+    Tk192Head(h, "tp.mon"); std::fprintf(h, " ped=%d:%d self.idx=%d group=%d", Ch69Slot(ped), (int)ped->m_nModelIndex, Tp97Slot(self), groupId);
+    Tk192Ptr(h, "groupMainTask", groupMain); Tk192Ptr(h, "m_MainTask", stored);
+    const int gmType = groupMain ? (int)groupMain->GetTaskType() : -1;
+    std::fprintf(h, " groupMainType=%d m_nMainTaskId=%d ptrDiffer=%d typeDiffer=%d compareDiffer=%d firstFree=%d\n", gmType, storedId, (int)(groupMain != stored), (int)(gmType != storedId), (int)(groupMain && (groupMain != stored || gmType != storedId)), BootLog192FF());
+    std::fflush(h);
+}
+bool BootLog192Abort(const CPed* ped, const void* self, bool result) {
+    if (Tk192Win() && Tk192PedGate(ped)) { FILE* h = Tk192File(); Tk192Head(h, "tp.mon.abort"); std::fprintf(h, " self.idx=%d m_pSubTask->MakeAbortable=%d firstFree=%d\n", Tp97Slot(self), (int)result, BootLog192FF()); std::fflush(h); }
+    return result;
+}
+Tk192Scope::Tk192Scope(const char* what) : on(Tk192Win()) {
+    if (!on) return;
+    s_tk192InAlloc++; FILE* h = Tk192File(); Tk192Head(h, "tp.alloc.enter"); std::fprintf(h, " what=%s firstFree=%d\n", what, BootLog192FF()); std::fflush(h);
+}
+void Tk192Scope::Step(const char* what) {
+    if (!on) return;
+    FILE* h = Tk192File(); Tk192Head(h, "tp.alloc.step"); std::fprintf(h, " after=%s firstFree=%d\n", what, BootLog192FF()); std::fflush(h);
+}
+Tk192Scope::~Tk192Scope() {
+    if (!on) return;
+    FILE* h = Tk192File(); Tk192Head(h, "tp.alloc.end"); std::fprintf(h, " firstFree=%d\n", BootLog192FF()); std::fflush(h); s_tk192InAlloc--;
+}
 } // namespace notsa::rr
 #endif // NOTSA_STATEHASH

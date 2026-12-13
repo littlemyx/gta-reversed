@@ -5,6 +5,14 @@
 #include <TaskComplexKillPedGroupOnFoot.h>
 #include <TaskComplexSequence.h>
 #include <TaskSimpleLookAbout.h>
+#ifdef NOTSA_STATEHASH
+#include "portable/statehash.h"
+#define TK192_SCOPE notsa::rr::Tk192Scope tk192{ "CTaskAllocatorKillThreatsBasic::AllocateTasks" }; // BOOTLOG192 (log only)
+#define TK192(w) tk192.Step(w)
+#else
+#define TK192_SCOPE
+#define TK192(w) ((void)0)
+#endif
 
 // 0x69C710
 CTaskAllocatorKillThreatsBasic::CTaskAllocatorKillThreatsBasic(CPed* threat) :
@@ -14,8 +22,11 @@ CTaskAllocatorKillThreatsBasic::CTaskAllocatorKillThreatsBasic(CPed* threat) :
 
 // 0x69D170
 void CTaskAllocatorKillThreatsBasic::AllocateTasks(CPedGroupIntelligence* intel) {
+    TK192_SCOPE
     intel->FlushTasks(intel->GetPedTaskPairs(), nullptr);
+    TK192("FlushTasks(primary)");
     intel->FlushTasks(intel->GetSecondaryPedTaskPairs(), nullptr);
+    TK192("FlushTasks(secondary)");
 
     if (!m_Threat) {
         return;
@@ -37,6 +48,7 @@ void CTaskAllocatorKillThreatsBasic::AllocateTasks(CPedGroupIntelligence* intel)
                     mem,
                     CTaskComplexKillPedGroupOnFoot{ CPedGroups::GetGroupId(threatsGroup), closest[i] }
                 );
+                TK192("SetEventResponseTask(group fight)");
             }
             g_InterestingEvents.Add(CInterestingEvents::GANG_FIGHT, group->GetMembership().GetLeader()); // 0x69D436
         }
@@ -52,6 +64,7 @@ void CTaskAllocatorKillThreatsBasic::AllocateTasks(CPedGroupIntelligence* intel)
                     new CTaskSimpleLookAbout{ CGeneral::GetRandomNumberInRange(1'000u, 2'000u) },
                 }
             );
+            TK192("SetEventResponseTask(kill ped sequence)");
         }
         g_InterestingEvents.Add(CInterestingEvents::GANG_ATTACKING_PED, group->GetMembership().GetLeader()); // 0x69D436
     }

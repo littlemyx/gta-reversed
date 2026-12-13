@@ -46,18 +46,22 @@ CTask* CTaskComplexBeInGroup::MonitorMainGroupTask(CPed* ped) {
             const int gmType = gm ? (int)gm->GetTaskType() : -1;
             notsa::rr::BootLog97Mon(ped, this, (int)m_nGroupId, gm, gmType, m_MainTask, (int)m_nMainTaskId, gm ? ((gm != m_MainTask || gmType != (int)m_nMainTaskId) ? 1 : 0) : -1);
         }
+        notsa::rr::BootLog192Mon(ped, this, (int)m_nGroupId, gm, m_MainTask, (int)m_nMainTaskId); // BOOTLOG192 (log only)
     }
+#define MA192(p) notsa::rr::BootLog192Abort(p, this, m_pSubTask->MakeAbortable(p))
+#else
+#define MA192(p) m_pSubTask->MakeAbortable(p)
 #endif
     if (const auto groupMainTask = CPedGroups::GetGroup(m_nGroupId).GetIntelligence().GetTaskMain(ped)) {
         if (groupMainTask != m_MainTask || groupMainTask->GetTaskType() != m_nMainTaskId) {
-            if (m_pSubTask->MakeAbortable(ped)) {
+            if (MA192(ped)) {
                 m_MainTask = groupMainTask;
                 m_nMainTaskId = groupMainTask->GetTaskType();
                 BG71("N", "task=%p clone of %p type=%d", (const void*)this, (const void*)groupMainTask, (int)m_nMainTaskId);
                 return groupMainTask->Clone();
             }
         }
-    } else if (m_pSubTask->MakeAbortable(ped)) {
+    } else if (MA192(ped)) {
         m_MainTask = nullptr;
         m_nMainTaskId = TASK_NONE;
         return nullptr;

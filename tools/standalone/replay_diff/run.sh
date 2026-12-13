@@ -19,7 +19,7 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 SCN=intro; REPS=3; PIN=31; FRAMES=3000; EXE="$(cd "$HERE/../../.." && pwd)/build/StandaloneRelease/bin/gta_reversed.exe"; OUT=C:/gta-scratch/rdp94/out-run; SO=45; SP=45; LEGS=o,p; BP=0; RLOG=0
 while [ $# -gt 0 ]; do case "$1" in
   --reps) REPS="$2"; shift;; --pin) PIN="$2"; shift;; --frames) FRAMES="$2"; shift;; --port-exe) EXE="$2"; shift;; --out) OUT="$2"; shift;;
-  --secs-orig) SO="$2"; shift;; --secs-port) SP="$2"; shift;; --legs) LEGS="$2"; shift;; --input) export RD_INPUT="$(hp "$2")" NOTSA_LOCKSTEP_INPUT="$(hp "$2")"; shift;; --rlog) RLOG="$2"; shift;; --build-proxy) BP=1;;
+  --secs-orig) SO="$2"; shift;; --secs-port) SP="$2"; shift;; --legs) LEGS="$2"; shift;; --input) export RD_INPUT="$(hp "$2")" NOTSA_LOCKSTEP_INPUT="$(hp "$2")"; if [ -f "$2.cmd" ]; then export RD_CMD="$(hp "$2.cmd")" NOTSA_LOCKSTEP_CMD="$(hp "$2.cmd")"; fi; shift;;   # rdin98 RD-MISSION: <file.rdin>.cmd (stand commands, mission:N) is picked up automatically --rlog) RLOG="$2"; shift;; --build-proxy) BP=1;;
   intro) SCN=intro;; *) echo "unknown argument $1"; sed -n 2,4p "$0"; exit 2;; esac; shift; done
 OUT="$(hp "$OUT")"; EXE="$(hp "$EXE")"; mkdir -p "$OUT"
 RDX="$(hp "${RD_PX:-C:/gta-scratch/rdp94/px}")"

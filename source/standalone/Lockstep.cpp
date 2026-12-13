@@ -137,6 +137,7 @@ void Tick() {
     }
     nf++;
     InputApply(c.f, nf - 1); // RD-INPUT: frame-indexed pad replay (inert without NOTSA_LOCKSTEP_INPUT), LockstepInput.cpp
+    CmdApply(c.f, nf - 1);   // RD-MISSION (rdin98): frame-indexed stand commands (mission:N; inert without NOTSA_LOCKSTEP_CMD), LockstepInput.cpp
     float pos[3]{}; uint32_t hp = 0, np = 0, nv = 0;
     if (auto* ped = CWorld::Players[0].m_pPed) {
         const auto p = ped->GetPosition();

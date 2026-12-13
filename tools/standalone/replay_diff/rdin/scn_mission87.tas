@@ -1,0 +1,21 @@
+# RD-MISSION scenario m87 (rdin98). Frame = lockstep tick index, frame 0 = arm frame (16 ms step, pin 1023). Pad + the stand command mission:87 (casino7 "Fish in a Barrel"), fed identically to both replay-diff legs.
+# Phase 1 (0-340): the round-1 intro prefix: walk, turn right, Cross skips the New Game intro cutscene (f150), control returns ~f330 (CJ at Jefferson 2239,-1262)
+10-49: pad LeftStickY=-64
+50-89: pad LeftStickX=128 LeftStickY=-64
+150: press Cross 1
+# Phase 2: start mission 87 (the intro mission is failed first, the mission starts at f342, its cutscene is LOADED at ~f345), the cutscene is skipped by pad at f420
+340: cmd:mission:87
+420: press Cross 1
+# Phase 3 (the first stage by pad): CJ is placed in Las Venturas when the cutscene ends (~f430): walk, turn right, sprint, turn left, sprint, walk back, circle
+500-599: pad LeftStickY=-64
+600-699: pad LeftStickX=128 LeftStickY=-64
+700-999: pad LeftStickY=-128 ButtonCross=255
+1000-1099: pad LeftStickX=-128 LeftStickY=-64
+1100-1399: pad LeftStickY=-128 ButtonCross=255
+1400-1499: pad LeftStickX=-128 LeftStickY=-64
+1500-1799: pad LeftStickY=-128 ButtonCross=255
+1800-1899: pad LeftStickX=128 LeftStickY=-64
+1900-2199: pad LeftStickY=-128 ButtonCross=255
+2200-2299: pad LeftStickX=128 LeftStickY=-64
+2300-2599: pad LeftStickY=-128 ButtonCross=255
+2600-2699: pad LeftStickY=64

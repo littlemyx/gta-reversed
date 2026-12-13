@@ -1575,6 +1575,7 @@ void CStreaming::RequestModel(int32 modelId, int32 streamingFlags) {
     notsa::rr::BootLogMod('Q', modelId, streamingFlags);
     notsa::rr::BootLogStmemModel("RequestModel", modelId, streamingFlags, 0); // BOOTLOG160
     const notsa::rr::So186Scope so186{ "RequestModel", modelId, streamingFlags }; // BOOTLOG186 (log only)
+    const notsa::rr::So187Scope so187{ modelId, streamingFlags }; // BOOTLOG187 (log only)
     if (notsa::rr::Mr79Want(modelId)) notsa::rr::BootLog79(modelId, "Q", "flags=%d state=%d", streamingFlags, (int)GetInfo(modelId).m_LoadState); // BOOTLOG79
 #endif
     CStreamingInfo& info = GetInfo(modelId);
@@ -4082,6 +4083,7 @@ void CStreaming::Update() {
     notsa::rr::BootLogStmemPoll("update_begin"); // BOOTLOG160
     notsa::rr::BootLog121LlDump();
     notsa::rr::BootLog176List(); // BOOTLOG176 (log only)
+    notsa::rr::BootLog187Pos(); // BOOTLOG187 (log only)
     const notsa::rr::So186Frame so186f{}; // BOOTLOG186 (log only): frame-end row
 #endif
     ZoneScoped;

@@ -7707,7 +7707,56 @@ So186Frame::So186Frame() {}
 So186Frame::~So186Frame() {
     if (!BootLog186On()) return;
     FILE* h = So186Head("frameEnd"); std::fprintf(h, " memUsed=%u numModelsRequested=%d\n", (unsigned)CStreaming::ms_memoryUsedBytes, (int)CStreaming::ms_numModelsRequested); std::fflush(h);
-}// BOOTLOG177 ENEXSEED (log only, off by default, pure reads). NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). See statehash.h.
+}
+// BOOTLOG187 LOADTOUCH (log only, off by default, pure reads). NOTSA_BOOTLOG_LOADTOUCH=<file>, _FC (default 28134-28135,28461-28463; frame counter), _IDS (default 1220,1221,1230,1227,1522), _POSFC (default 28463-28464). See statehash.h.
+static FILE* Lt187File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_LOADTOUCH", f, init); }
+static bool Lt187Fc(unsigned fc) {
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_LOADTOUCH_FC", "28134-28135,28461-28463");
+    return Boot30In(ranges, (int)fc);
+}
+static bool Lt187Id(int id) {
+    static const std::vector<int> ids = [] { std::vector<int> v; const char* e = std::getenv("NOTSA_BOOTLOG_LOADTOUCH_IDS"); std::string s = e && *e ? e : "1220,1221,1230,1227,1522"; size_t p = 0; while (p < s.size()) { size_t q = s.find(',', p); if (q == std::string::npos) q = s.size(); v.push_back(std::atoi(s.substr(p, q - p).c_str())); p = q + 1; } return v; }();
+    for (int v : ids) if (v == id) return true;
+    return false;
+}
+static int Lt187Pos(int id) { // position in the loaded list counted from the removal end (0 = next to be removed), -1 = not in the list
+    int i = 0;
+    for (auto* si = CStreaming::ms_pEndLoadedList->GetPrev(); si != CStreaming::ms_startLoadedList && i < 100000; si = si->GetPrev(), i++)
+        if ((int)(si - ::CStreamingInfo::ms_pArrayBase) == id) return i;
+    return -1;
+}
+static struct { const CEntity* e = nullptr; int sx = 0, sy = 0; const char* list = ""; int idx = -1; } g_lt187;
+void BootLog187Ctx(const void* e, int sx, int sy, const char* list, int idx) { g_lt187.e = static_cast<const CEntity*>(e); g_lt187.sx = sx; g_lt187.sy = sy; g_lt187.list = list ? list : ""; g_lt187.idx = idx; }
+static bool Lt187On() { static const bool any = std::getenv("NOTSA_BOOTLOG_LOADTOUCH") != nullptr; return any && g_recording && Lt187File(); }
+So187Scope::So187Scope(int id_, int flags_) : id(id_), flags(flags_) {
+    if (!Lt187On() || id_ < 0 || id_ >= RESOURCE_ID_LOADED_LIST_START || !Lt187Id(id_) || !Lt187Fc((unsigned)CTimer::GetFrameCounter())) return;
+    if (CStreaming::GetInfo(id_).m_LoadState != eStreamingLoadState::LOADSTATE_LOADED) return;
+    on = true; pos0 = Lt187Pos(id_);
+}
+So187Scope::~So187Scope() {
+    if (!on) return;
+    FILE* h = Lt187File(); const int pos1 = Lt187Pos(id);
+    std::fprintf(h, "lt.touch fc=%u rec=%d id=%d reqflags=%02x loadState=%d flags=%02x pos %d->%d %s", (unsigned)CTimer::GetFrameCounter(), LoadLogRecFrame(), id, (unsigned)flags, (int)CStreaming::GetInfo(id).m_LoadState, (unsigned)CStreaming::GetInfo(id).GetFlags(), pos0, pos1, pos0 == pos1 ? "NOT-MOVED" : "MOVED");
+    if (const CEntity* e = g_lt187.e) {
+        auto* bp = GetBuildingPool(); auto* dp = GetDummyPool(); auto* op = GetObjectPool();
+        const int bs = bp->IsPtrFromPool(static_cast<const CBuilding*>(e)) ? (int)bp->GetIndex(static_cast<const CBuilding*>(e)) : -1;
+        const int ds = dp->IsPtrFromPool(static_cast<const CDummy*>(e)) ? (int)dp->GetIndex(static_cast<const CDummy*>(e)) : -1;
+        const int os = op->IsPtrFromPool(static_cast<const CObject*>(e)) ? (int)op->GetIndex(static_cast<const CObject*>(e)) : -1;
+        std::fprintf(h, " ent: type=%d model=%d pool=%s slot=%d pos=(%.3f,%.3f,%.3f) sector=%d,%d list=%s idx=%d", (int)e->GetType(), (int)e->m_nModelIndex, bs >= 0 ? "building" : ds >= 0 ? "dummy" : os >= 0 ? "object" : "none", bs >= 0 ? bs : ds >= 0 ? ds : os, e->GetPosition().x, e->GetPosition().y, e->GetPosition().z, g_lt187.sx, g_lt187.sy, g_lt187.list, g_lt187.idx);
+    } else std::fprintf(h, " ent: none");
+    Fl165Callers(h, 3, 8); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog187Pos() { // CStreaming::Update entry
+    if (!Lt187On()) return;
+    static const auto ranges = Boot30Ranges("NOTSA_BOOTLOG_LOADTOUCH_POSFC", "28463-28464");
+    const unsigned fc = (unsigned)CTimer::GetFrameCounter();
+    if (!Boot30In(ranges, (int)fc)) return;
+    static int lastFc = -1; if ((int)fc == lastFc) return; lastFc = (int)fc;
+    FILE* h = Lt187File(); std::fprintf(h, "lt.pos fc=%u rec=%d", fc, LoadLogRecFrame());
+    for (int id : { 1220, 1221, 1230, 1227, 1522 }) std::fprintf(h, " %d@%d(state=%d)", id, Lt187Pos(id), (int)CStreaming::GetInfo(id).m_LoadState);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+// BOOTLOG177 ENEXSEED (log only, off by default, pure reads). NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). See statehash.h.
 static FILE* Ex177File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_ENEX", f, init); }
 bool BootLog177On() {
     static const bool any = std::getenv("NOTSA_BOOTLOG_ENEX") != nullptr;

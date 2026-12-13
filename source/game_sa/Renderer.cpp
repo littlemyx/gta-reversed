@@ -1179,7 +1179,14 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
     // objects), AddEntityToRenderList then uses the distance of the previous entity (0x5549CD)
     float fDistance = 0.0f;
     reinterpret_cast<tScanLists*>(&PC_Scratch)->VisitLists([&]<typename PtrListType>(PtrListType& list) {
+#ifdef NOTSA_STATEHASH
+        int lt187Idx = 0; // BOOTLOG187 (log only)
+        const char* const lt187Kind = std::is_same_v<PtrListType, CPtrListSingleLink<CBuilding*>> ? "buildings" : std::is_same_v<PtrListType, CPtrListDoubleLink<CObject*>> ? "objects(overlap)" : std::is_same_v<PtrListType, CPtrListDoubleLink<CVehicle*>> ? "vehicles" : std::is_same_v<PtrListType, CPtrListDoubleLink<CPed*>> ? "peds" : "dummies";
+#endif
         for (auto* const entity : list) {
+#ifdef NOTSA_STATEHASH
+            notsa::rr::BootLog187Ctx(entity, sectorX, sectorY, lt187Kind, lt187Idx++);
+#endif
             if (entity->IsScanCodeCurrent())
                 continue;
 
@@ -1280,6 +1287,9 @@ void CRenderer::ScanSectorList(int32 sectorX, int32 sectorY) {
             }
         }
     });
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog187Ctx(nullptr, 0, 0, nullptr, -1); // BOOTLOG187 (log only)
+#endif
 }
 
 // 0x554B10

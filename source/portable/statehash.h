@@ -591,6 +591,10 @@ struct Sr176Scope { const char* tag; bool on = false; unsigned mem0 = 0; Sr176Sc
 bool BootLog186On();
 struct So186Scope { const char* tag; int id; bool on = false; unsigned mem0 = 0; int ls0 = 0; So186Scope(const char* tag, int id, int flags); ~So186Scope(); };
 struct So186Frame { So186Frame(); ~So186Frame(); };
+//! BOOTLOG187 LOADTOUCH (log only, off by default, pure reads): NOTSA_BOOTLOG_LOADTOUCH=<file>, _FC (28134-28135,28461-28463), _IDS (1220,1221,1230,1227,1522), _POSFC (28463-28464). lt.touch = RequestModel of a loaded model with those ids (loaded-list position before/after, entity, sector/list/index, 8 callers), lt.pos = positions at CStreaming::Update entry.
+struct So187Scope { int id; int flags; bool on = false; int pos0 = -1; So187Scope(int id, int flags); ~So187Scope(); };
+void BootLog187Ctx(const void* entity, int sectorX, int sectorY, const char* list, int idx);
+void BootLog187Pos();
 //! BOOTLOG175 PEDEVENTS (log only, off by default, pure reads): NOTSA_BOOTLOG_PEDEVENTS=<file>, _REC (default 13538-13539), _PED (ped handle, default 7685). pe.add / pe.remove / pe.removeInvalid / pe.flush = CEventGroup ops on the ped, pe.he.enter / he.exit = HandleEvents queue + tree, pe.he.winner / he.computed = chosen event and ComputeEventResponseTask result, pe.setResponse = SetEventResponseTask.
 bool BootLog175On(const CPed* p);
 void BootLog175Row(const char* tag, const CPed* ped, const CEvent* ev, bool callers, const char* fmt, ...);

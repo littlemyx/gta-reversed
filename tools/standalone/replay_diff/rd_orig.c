@@ -107,6 +107,43 @@ static u32 __cdecl my_pstimer(void){
   if((g_pin & 4) && fc) return 1000 + fc * g_step;
   { LARGE_INTEGER q, f; QueryPerformanceCounter(&q); QueryPerformanceFrequency(&f); return (u32)(q.QuadPart * 1000 / f.QuadPart); }
 }
+/* RDP94: private user-files dir + file-API guard (rd_userdir.h). RD_USERDIR=<dir> is REQUIRED: without it the process is killed before the exe starts. Guard log: <RD_OUT>.guard ("U api path" = access inside the
+ * private dir, "B api path" = BLOCKED access to Documents / any "GTA San Andreas User Files" outside the private dir). */
+#include "rd_userdir.h"
+static FILE* g_gl; static u32 g_gnb, g_gnu;
+static void glog(const char* tag, const char* api, const char* path){ if(!g_gl) return; fprintf(g_gl, "%s %s %s\n", tag, api, path ? path : "(null)"); fflush(g_gl); }
+static int gchk(const char* api, const char* p){ if(rd_blocked(p)){ g_gnb++; glog("B", api, p); SetLastError(ERROR_ACCESS_DENIED); return 1; } { char l[1024]; rd_ud_norm(l, sizeof l, p ? p : ""); if(g_ud_privl[0] && strstr(l, g_ud_privl) == l && g_gnu++ < 400) glog("U", api, p); } return 0; }
+static int gchkw(const char* api, const wchar_t* w){ char a[1024]; if(!w) return 0; if(!WideCharToMultiByte(CP_ACP, 0, w, -1, a, sizeof a, 0, 0)) a[0] = 0; return gchk(api, a); }
+static HANDLE WINAPI g_CreateFileA(LPCSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD f, HANDLE t){ if(gchk("CreateFileA", p)) return INVALID_HANDLE_VALUE; return CreateFileA(p, a, s, sa, c, f, t); }
+static HANDLE WINAPI g_CreateFileW(LPCWSTR p, DWORD a, DWORD s, LPSECURITY_ATTRIBUTES sa, DWORD c, DWORD f, HANDLE t){ if(gchkw("CreateFileW", p)) return INVALID_HANDLE_VALUE; return CreateFileW(p, a, s, sa, c, f, t); }
+static BOOL WINAPI g_CreateDirectoryA(LPCSTR p, LPSECURITY_ATTRIBUTES sa){ if(gchk("CreateDirectoryA", p)) return FALSE; return CreateDirectoryA(p, sa); }
+static BOOL WINAPI g_CreateDirectoryW(LPCWSTR p, LPSECURITY_ATTRIBUTES sa){ if(gchkw("CreateDirectoryW", p)) return FALSE; return CreateDirectoryW(p, sa); }
+static BOOL WINAPI g_SetCurrentDirectoryA(LPCSTR p){ if(gchk("SetCurrentDirectoryA", p)) return FALSE; return SetCurrentDirectoryA(p); }
+static BOOL WINAPI g_SetCurrentDirectoryW(LPCWSTR p){ if(gchkw("SetCurrentDirectoryW", p)) return FALSE; return SetCurrentDirectoryW(p); }
+static BOOL WINAPI g_DeleteFileA(LPCSTR p){ if(gchk("DeleteFileA", p)) return FALSE; return DeleteFileA(p); }
+static BOOL WINAPI g_DeleteFileW(LPCWSTR p){ if(gchkw("DeleteFileW", p)) return FALSE; return DeleteFileW(p); }
+static HANDLE WINAPI g_FindFirstFileA(LPCSTR p, LPWIN32_FIND_DATAA d){ if(gchk("FindFirstFileA", p)) return INVALID_HANDLE_VALUE; return FindFirstFileA(p, d); }
+static DWORD WINAPI g_GetFileAttributesA(LPCSTR p){ if(gchk("GetFileAttributesA", p)) return INVALID_FILE_ATTRIBUTES; return GetFileAttributesA(p); }
+static BOOL WINAPI g_CopyFileA(LPCSTR a, LPCSTR b, BOOL f){ if(gchk("CopyFileA", a) || gchk("CopyFileA", b)) return FALSE; return CopyFileA(a, b, f); }
+static BOOL WINAPI g_MoveFileA(LPCSTR a, LPCSTR b){ if(gchk("MoveFileA", a) || gchk("MoveFileA", b)) return FALSE; return MoveFileA(a, b); }
+static int iat_patch(const char* fn, void* repl){   /* patch the exe image's import slot of kernel32!fn; 1 = patched */
+  unsigned char* b = (unsigned char*)0x400000; IMAGE_DOS_HEADER* dh = (IMAGE_DOS_HEADER*)b; IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(b + dh->e_lfanew);
+  IMAGE_DATA_DIRECTORY dd = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT]; IMAGE_IMPORT_DESCRIPTOR* d = (IMAGE_IMPORT_DESCRIPTOR*)(b + dd.VirtualAddress); int done = 0;
+  for(; dd.VirtualAddress && d->Name; d++){
+    if(_stricmp((const char*)(b + d->Name), "KERNEL32.dll")) continue;
+    { IMAGE_THUNK_DATA* nm = (IMAGE_THUNK_DATA*)(b + (d->OriginalFirstThunk ? d->OriginalFirstThunk : d->FirstThunk)); IMAGE_THUNK_DATA* ft = (IMAGE_THUNK_DATA*)(b + d->FirstThunk);
+      for(; nm->u1.AddressOfData; nm++, ft++){ if(nm->u1.Ordinal & 0x80000000u) continue; if(!strcmp((const char*)((IMAGE_IMPORT_BY_NAME*)(b + nm->u1.AddressOfData))->Name, fn)){ DWORD o; VirtualProtect(&ft->u1.Function, 4, PAGE_READWRITE, &o); ft->u1.Function = (DWORD)(size_t)repl; VirtualProtect(&ft->u1.Function, 4, o, &o); done = 1; } } }
+  }
+  return done;
+}
+static void rd_guard_install(void){
+  static const struct { const char* n; void* f; } t[] = { {"CreateFileA", g_CreateFileA}, {"CreateFileW", g_CreateFileW}, {"CreateDirectoryA", g_CreateDirectoryA}, {"CreateDirectoryW", g_CreateDirectoryW}, {"SetCurrentDirectoryA", g_SetCurrentDirectoryA},
+    {"SetCurrentDirectoryW", g_SetCurrentDirectoryW}, {"DeleteFileA", g_DeleteFileA}, {"DeleteFileW", g_DeleteFileW}, {"FindFirstFileA", g_FindFirstFileA}, {"GetFileAttributesA", g_GetFileAttributesA}, {"CopyFileA", g_CopyFileA}, {"MoveFileA", g_MoveFileA} };
+  int i, ok = 0; char list[512]; list[0] = 0;
+  for(i = 0; i < (int)(sizeof t / sizeof t[0]); i++){ int r = iat_patch(t[i].n, t[i].f); ok += r; if(r) { strcat(list, t[i].n); strcat(list, " "); } }
+  if(g_gl) fprintf(g_gl, "I guard installed %d/%d: %s userdir=%s docs=%s\n", ok, (int)(sizeof t / sizeof t[0]), list, g_ud_private, g_ud_docs);
+  if(!iat_patch("CreateFileA", g_CreateFileA)){ if(g_gl) fprintf(g_gl, "FATAL CreateFileA import not found\n"); TerminateProcess(GetCurrentProcess(), 4); }
+}
 /* forwarding stubs: the 7 vorbisFile imports of the exe go to vorbisFile_real.dll (a .def forwarder does not link under x86 here) */
 static FARPROC g_fw[7];
 static const char* const g_fwn[7] = {"ov_open_callbacks","ov_clear","ov_time_total","ov_time_tell","ov_read","ov_info","ov_time_seek"};
@@ -231,6 +268,25 @@ BOOL WINAPI DllMain(HINSTANCE h, DWORD why, LPVOID r){
     if((e = getenv("RD_RFROM"))) g_rfrom = atoi(e);
     if((e = getenv("RD_OUT"))) g_f = fopen(e, "w");
     if(GetModuleHandleA(0) != (HMODULE)0x400000) return TRUE; /* not the original image */
+    { const char* ud = getenv("RD_USERDIR"); char gp[600]; /* RDP94: no RD_USERDIR = no original exe (it would read/write Documents\GTA San Andreas User Files) */
+      if(!ud || !*ud || !strchr(ud, ':') || !_strnicmp(ud, "C:\\Users\\littl\\Documents", 24) || strstr(ud, "San Andreas User Files")){ if(g_f){ fprintf(g_f, "FATAL RD_USERDIR missing or unsafe\n"); fflush(g_f); } TerminateProcess(GetCurrentProcess(), 3); return TRUE; }
+      rd_ud_init(ud, getenv("USERPROFILE")); if((e = getenv("RD_OUT"))){ _snprintf(gp, sizeof gp, "%s.guard", e); gp[599] = 0; g_gl = fopen(gp, "w"); }
+      rd_guard_install(); patch(0x744FB0, rd_userdirs);
+      if(getenv("RD_SELFTEST")){ /* RDP94 proof run: the exe image is mapped, hooks installed, NO game code has run (DllMain of a static import precedes the entry point): call the exe's own import slot and the patched
+        * function exactly as the game would, log the result, kill the process before the entry point. Needs RD_OUT (the .guard file). */
+        typedef HANDLE (WINAPI *CFA)(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE); typedef char* (__cdecl *UD)(void);
+        unsigned char* p = (unsigned char*)0x744FB0; CFA slot = 0; char dp[600]; HANDLE hh; char* r; u32 k;
+        { unsigned char* b = (unsigned char*)0x400000; IMAGE_NT_HEADERS* nt = (IMAGE_NT_HEADERS*)(b + ((IMAGE_DOS_HEADER*)b)->e_lfanew); IMAGE_IMPORT_DESCRIPTOR* d = (IMAGE_IMPORT_DESCRIPTOR*)(b + nt->OptionalHeader.DataDirectory[1].VirtualAddress);
+          for(; d->Name; d++){ if(_stricmp((const char*)(b + d->Name), "KERNEL32.dll")) continue; { IMAGE_THUNK_DATA* nm = (IMAGE_THUNK_DATA*)(b + d->OriginalFirstThunk), *ft = (IMAGE_THUNK_DATA*)(b + d->FirstThunk);
+            for(; nm->u1.AddressOfData; nm++, ft++) if(!(nm->u1.Ordinal & 0x80000000u) && !strcmp((const char*)((IMAGE_IMPORT_BY_NAME*)(b + nm->u1.AddressOfData))->Name, "CreateFileA")) slot = (CFA)(size_t)ft->u1.Function; } } }
+        fprintf(g_gl, "S hook 744FB0 bytes %02x %02x%02x%02x%02x (expect e9 ...) -> target %08x (rd_userdirs %08x)\n", p[0], p[1], p[2], p[3], p[4], (u32)(size_t)(p + 5 + *(int*)(p + 1)), (u32)(size_t)rd_userdirs);
+        fprintf(g_gl, "S exe CreateFileA import slot -> %08x (guard %08x, kernel32 %08x)\n", (u32)(size_t)slot, (u32)(size_t)g_CreateFileA, (u32)(size_t)GetProcAddress(GetModuleHandleA("kernel32.dll"), "CreateFileA"));
+        r = ((UD)(size_t)0x744FB0)(); fprintf(g_gl, "S 0x744FB0() = %s ; gallery=%s ; tracks=%s\n", r, (char*)0xC92268, (char*)0xC92168);
+        { const char* up = getenv("USERPROFILE"); _snprintf(dp, sizeof dp, "%s\\Documents\\GTA San Andreas User Files\\gta_sa.set", up ? up : "C:\\Users\\x"); dp[599] = 0; }
+        hh = slot ? slot(dp, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, 0, 0) : INVALID_HANDLE_VALUE;   /* read-only open of the user's real gta_sa.set through the exe's slot: must be refused */
+        fprintf(g_gl, "S open Documents gta_sa.set via exe slot: %s (blocked count %u)\n", hh == INVALID_HANDLE_VALUE ? "REFUSED" : "OPENED!!", g_gnb); if(hh != INVALID_HANDLE_VALUE) CloseHandle(hh);
+        for(k = 0; k < 1; k++) fflush(g_gl); fclose(g_gl); TerminateProcess(GetCurrentProcess(), 0); }
+    }
     if((e = getenv("RD_BP"))){ DWORD o; g_bpa = strtoul(e, 0, 16); if((e = getenv("RD_BPFC"))) g_bpfc = atoi(e); if((e = getenv("RD_BPN"))) g_bpn = atoi(e); g_bpbyte = *(unsigned char*)(size_t)g_bpa; VirtualProtect((void*)(size_t)g_bpa, 1, PAGE_EXECUTE_READWRITE, &o); AddVectoredExceptionHandler(1, bp_veh); *(unsigned char*)(size_t)g_bpa = 0xCC; }
     if((e = getenv("RD_BPS"))){ char* q = _strdup(e); char* tok = strtok(q, ","); DWORD o; if((e = getenv("RD_PSFC"))) g_psfc = atoi(e); if((e = getenv("RD_PSN"))) g_psn = atoi(e); if((e = getenv("RD_PSSLOT"))) g_pslot = atoi(e);
       AddVectoredExceptionHandler(1, ps_veh); while(tok && g_psc < 8){ g_psa[g_psc] = strtoul(tok, 0, 16); g_psr[g_psc] = strchr(tok, 58) ? strchr(tok, 58)[1] : 'c'; g_psb[g_psc] = *(unsigned char*)(size_t)g_psa[g_psc]; VirtualProtect((void*)(size_t)g_psa[g_psc], 1, PAGE_EXECUTE_READWRITE, &o); *(unsigned char*)(size_t)g_psa[g_psc] = 0xCC; g_psc++; tok = strtok(0, ","); } }

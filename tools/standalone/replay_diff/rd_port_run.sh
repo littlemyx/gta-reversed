@@ -6,7 +6,7 @@ set -u
 . "$(dirname "$0")/../hostenv.sh"
 TAG="$1"; PIN="$2"; OUT="$(hp "$3")"; EXE="$(hp "$4")"; SECS="${5:-150}"
 HERE="$(cd "$(dirname "$0")" && pwd)"; GRD="$(hp "$HERE/../gameplay_regress")"
-DATA="$(hp "${RD_PORT_DIR:-C:/gta-scratch/rdd/port}")"; GAME_SRC="$(hp "${GAME_SRC:-$DEF_GAME_SRC}")"
+DATA="$(hp "${RD_PORT_DIR:-C:/gta-scratch/rdp94/port}")"; GAME_SRC="$(hp "${GAME_SRC:-$DEF_GAME_SRC}")"
 mkdir -p "$OUT" "$DATA"
 [ -f "$EXE" ] || { echo "rd_port_run: missing $EXE"; exit 2; }
 for e in "$GAME_SRC"/*; do   # Steam assets by links, no original exe

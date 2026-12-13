@@ -16,13 +16,13 @@
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
 . "$HERE/../hostenv.sh"
-SCN=intro; REPS=3; PIN=31; FRAMES=3000; EXE="$(cd "$HERE/../../.." && pwd)/build/StandaloneRelease/bin/gta_reversed.exe"; OUT=C:/gta-scratch/rdd/out-run; SO=45; SP=45; LEGS=o,p; BP=0; RLOG=0
+SCN=intro; REPS=3; PIN=31; FRAMES=3000; EXE="$(cd "$HERE/../../.." && pwd)/build/StandaloneRelease/bin/gta_reversed.exe"; OUT=C:/gta-scratch/rdp94/out-run; SO=45; SP=45; LEGS=o,p; BP=0; RLOG=0
 while [ $# -gt 0 ]; do case "$1" in
   --reps) REPS="$2"; shift;; --pin) PIN="$2"; shift;; --frames) FRAMES="$2"; shift;; --port-exe) EXE="$2"; shift;; --out) OUT="$2"; shift;;
   --secs-orig) SO="$2"; shift;; --secs-port) SP="$2"; shift;; --legs) LEGS="$2"; shift;; --rlog) RLOG="$2"; shift;; --build-proxy) BP=1;;
   intro) SCN=intro;; *) echo "unknown argument $1"; sed -n 2,4p "$0"; exit 2;; esac; shift; done
 OUT="$(hp "$OUT")"; EXE="$(hp "$EXE")"; mkdir -p "$OUT"
-RDX="$(hp "${RD_PX:-C:/gta-scratch/rdd/px}")"
+RDX="$(hp "${RD_PX:-C:/gta-scratch/rdp94/px}")"
 if [ "$BP" = 1 ] || [ ! -f "$RDX/vorbisFile.dll" ]; then   # the original-exe tracer proxy
   ( . "$HERE/../windows/msvcenv.sh" >/dev/null 2>&1; bash "$HERE/build_orig.sh" "$RDX" >/dev/null 2>&1 )
   [ -f "$RDX/vorbisFile.dll" ] || { echo "run.sh: cannot build the tracer proxy"; exit 2; }
@@ -52,7 +52,7 @@ FAIL=0
 for r in $(seq 1 "$REPS"); do
   case ",$LEGS," in *,o,*)
     run_leg o "$r" || { echo "WARNING: o$r < $FRAMES frames"; FAIL=2; }
-    S="$(docs_sig)"; [ "$S" = "$SIG0" ] || { echo "ERROR: Documents user files differ after o$r (signature $S) - restore them from $OUT/o$r.userfiles_backup"; exit 2; };;
+    S="$(docs_sig)"; [ "$S" = "$SIG0" ] || { echo "ERROR: Documents user files differ after o$r (signature $S) - the original leg must not touch it (RDP94 redirect broken?), STOP"; exit 2; };;
   esac
   case ",$LEGS," in *,p,*) run_leg p "$r" || { echo "WARNING: p$r < $FRAMES frames"; FAIL=2; };; esac
 done

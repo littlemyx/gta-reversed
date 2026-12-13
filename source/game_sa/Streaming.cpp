@@ -3612,7 +3612,7 @@ void CStreaming::StreamZoneModels(const CVector& unused) {
             }
         }
 
-        timeBeforeNextLoad = 300;
+        timeBeforeNextLoad = 300 - 1; // 0x40A655: the exe enters the shared decrement (0x40A65A) with 300, i.e. stores 299
     }
 
     NOTSA_GLOBAL_LOCAL(timeBeforeNextGangLoad, 0x9654D0, (int32), {}); // 0

@@ -234,7 +234,8 @@ CTask* CTaskComplexGangFollower::ControlSubTask(CPed* ped) {
 
     const auto walkAssoc = RpAnimBlendClumpGetAssociation(ped->GetRpClump(), ANIM_ID_WALK);
 
-    const auto moveState = ped->GetIntelligence()->GetMoveStateFromGoToTask();
+    // exe 0x662A9E: `mov ecx,[ebp+0x10]` (m_Leader) then `mov ecx,[ecx+0x47C]` (its CPedIntelligence) before the call 0x601D70: the move state is the LEADER's go-to task state, not this ped's
+    const auto moveState = m_Leader->GetIntelligence()->GetMoveStateFromGoToTask();
     const bool bIsMoving = moveState == PEDMOVE_WALK || moveState == PEDMOVE_RUN || moveState == PEDMOVE_SPRINT;
 
     m_Offset = CalculateOffsetPosition();

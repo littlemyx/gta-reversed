@@ -119,6 +119,7 @@ void* operator new[](std::size_t n) { return ::operator new(n); }
 #include "Tasks/TaskTypes/TaskComplexGoToPointAndStandStill.h"
 #include "GameLogic.h"
 #include "Entity/Vehicle/Bike.h"
+#include "Entity/Vehicle/Trailer.h"
 extern void (*g_nc68Hook)(const void* camera, float nearClip); // BOOTLOG68: standalone/rw/camera.cpp
 extern void (*g_fc21Hook)(const void* camera, float farClip);  // BOOTLOG21 C rows: standalone/rw/camera.cpp
 namespace notsa::rr {
@@ -8023,5 +8024,180 @@ void BootLog173Snap(const char* tag) {
     }
     n = k;
     FILE* h = Ml173Head("snap"); std::fprintf(h, " when=%s n=%d player@%d slot9@%d(model %d) car609@%d\n", tag, n, iPl, i9, m9, i609); std::fflush(h);
-}} // namespace notsa::rr
+}
+// BOOTLOG183 TRAILERFORCE (log only, off by default, pure reads). NOTSA_BOOTLOG_TRAILERFORCE=<file>, _REC (default 7765-7765), _MODEL (default 584). See statehash.h.
+static FILE* Tf183File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_TRAILERFORCE", f, init); }
+static const CEntity* s_tf183Veh = nullptr; static const char* s_tf183Tag = "-"; static int s_tf183Idx = -1;
+static int s_tf183Seq = 0, s_tf183SeqFr = -1;
+static bool Tf183Gate(const CEntity* veh) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_TRAILERFORCE") != nullptr;
+    if (!any || !veh || !g_recording || !Tf183File() || !veh->GetIsTypeVehicle()) return false;
+    static const int model = [] { const char* e = std::getenv("NOTSA_BOOTLOG_TRAILERFORCE_MODEL"); return e && *e ? std::atoi(e) : 584; }();
+    if ((int)veh->m_nModelIndex != model) return false;
+    static const auto rec = Boot30Ranges("NOTSA_BOOTLOG_TRAILERFORCE_REC", "7765-7765");
+    return Boot30In(rec, LoadLogRecFrame());
+}
+static FILE* Tf183Head(const char* kind, const char* tag, int idx) {
+    FILE* h = Tf183File(); const int r = LoadLogRecFrame(); if (r != s_tf183SeqFr) { s_tf183SeqFr = r; s_tf183Seq = 0; }
+    std::fprintf(h, "tf.%s rec=%d fc=%u seq=%d tag=%s idx=%d veh=%s", kind, r, (unsigned)CTimer::GetFrameCounter(), s_tf183Seq++, tag, idx, Pcm74Ent(s_tf183Veh));
+    return h;
+}
+static void Tf183Mvtv(FILE* h, const char* pre, const CEntity* e) {
+    const auto* p = static_cast<const CPhysical*>(e);
+    char n[16]; std::snprintf(n, sizeof n, "%smv", pre); Boot30V(h, n, p->m_vecMoveSpeed);
+    std::snprintf(n, sizeof n, "%stv", pre); Boot30V(h, n, p->m_vecTurnSpeed);
+}
+void BootLog183Entry(const CEntity* trailer) {
+    if (s_tf183Veh != trailer) return;
+    const auto* t = static_cast<const CTrailer*>(trailer);
+    FILE* h = Tf183Head("entry", "trailer.ctl.entry", -1);
+    for (size_t i = 0; i < t->m_supportRatios.size(); i++) { char n[16]; std::snprintf(n, sizeof n, "supRatio%d", (int)i); Boot30F(h, n, t->m_supportRatios[i]); }
+    Boot30F(h, "towedRatio2", t->m_fTrailerTowedRatio2); Boot30F(h, "towedRatio", t->m_fTrailerTowedRatio);
+    std::fprintf(h, " status=%d towing=%s", (int)t->GetStatus(), Pcm74Ent(t->m_pTowingVehicle));
+    Tf183Mvtv(h, "", trailer); std::fprintf(h, "\n"); std::fflush(h);
+}
+void BootLog183Mark(const CEntity* self, const char* tag, int idx) {
+    if (!s_tf183Veh || s_tf183Veh != self) return;
+    FILE* h = Tf183Head("mark", tag, idx);
+    const auto* t = static_cast<const CAutomobile*>(self);
+    for (int i = 0; i < 4; i++) { char n[8]; std::snprintf(n, sizeof n, "comp%d", i); Boot30F(h, n, t->m_fWheelsSuspensionCompression[i]); }
+    Tf183Mvtv(h, "", self); std::fprintf(h, "\n"); std::fflush(h);
+}
+Tf183Scope::Tf183Scope(const char* t, const CEntity* e) : on(Tf183Gate(e)), prev(s_tf183Veh), tag(t) {
+    if (!on) return;
+    s_tf183Veh = e; FILE* h = Tf183Head("ctx.in", t, -1); Tf183Mvtv(h, "", e); std::fprintf(h, "\n"); std::fflush(h);
+}
+Tf183Scope::~Tf183Scope() {
+    if (!on) return;
+    FILE* h = Tf183Head("ctx.out", tag, -1); Tf183Mvtv(h, "", s_tf183Veh); std::fprintf(h, "\n"); std::fflush(h);
+    s_tf183Veh = prev;
+}
+Tf183Call::Tf183Call(const CEntity* v, const char* t, int i) : on(s_tf183Veh && s_tf183Veh == v), tag(t), idx(i), e(v), prevTag(s_tf183Tag), prevIdx(s_tf183Idx) {
+    if (!on) return;
+    s_tf183Tag = t; s_tf183Idx = i;
+    FILE* h = Tf183Head("call.in", t, i); Tf183Mvtv(h, "", v); std::fprintf(h, "\n"); std::fflush(h);
+}
+Tf183Call::~Tf183Call() {
+    if (!on) return;
+    FILE* h = Tf183Head("call.out", tag, idx); Tf183Mvtv(h, "", e); std::fprintf(h, "\n"); std::fflush(h);
+    s_tf183Tag = prevTag; s_tf183Idx = prevIdx;
+}
+Tf183Op::Tf183Op(const CEntity* tg, const char* k, const CVector& force, const CVector* point) : on(s_tf183Veh != nullptr), target(tg), kind(k) {
+    if (!on) return;
+    f[0] = force.x; f[1] = force.y; f[2] = force.z;
+    if (point) { p[0] = point->x; p[1] = point->y; p[2] = point->z; }
+}
+Tf183Op::~Tf183Op() {
+    if (!on || !s_tf183Veh) return;
+    FILE* h = Tf183Head("op", s_tf183Tag, s_tf183Idx);
+    std::fprintf(h, " kind=%s target=%s", kind, Pcm74Ent(target));
+    Boot30V(h, "force", CVector{ f[0], f[1], f[2] }); Boot30V(h, "point", CVector{ p[0], p[1], p[2] });
+    Tf183Mvtv(h, "tgt.", target);
+    if (target != s_tf183Veh) Tf183Mvtv(h, "trl.", s_tf183Veh);
+    std::fprintf(h, "\n"); std::fflush(h);
+}
+// BOOTLOG184 GUNBONE (log only, off by default, pure reads). NOTSA_BOOTLOG_GUNBONE=<file>, _FC (default 9241; fc in [FC-3, FC]), _PED (default 291, ped pool slot). See statehash.h.
+static FILE* Gb184File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_GUNBONE", f, init); }
+bool BootLog184On(const CEntity* ped) {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_GUNBONE") != nullptr;
+    if (!any || !ped || !g_recording || !Gb184File() || !ped->GetIsTypePed()) return false;
+    static const int fc = [] { const char* e = std::getenv("NOTSA_BOOTLOG_GUNBONE_FC"); return e && *e ? std::atoi(e) : 9241; }();
+    static const int slot = [] { const char* e = std::getenv("NOTSA_BOOTLOG_GUNBONE_PED"); return e && *e ? std::atoi(e) : 291; }();
+    const int cur = (int)CTimer::GetFrameCounter();
+    if (cur < fc - 3 || cur > fc) return false;
+    return (int)ped->m_nModelIndex == slot; // "ped 291" in the TS notes is the model index (pool slot 6), see bl.entry firedBy=ped:6:291
+}
+static int s_gb184Seq = 0, s_gb184SeqFc = -1;
+static FILE* Gb184Head(const char* tag, const CEntity* ped) {
+    FILE* h = Gb184File(); const unsigned fc = (unsigned)CTimer::GetFrameCounter(); if ((int)fc != s_gb184SeqFc) { s_gb184SeqFc = (int)fc; s_gb184Seq = 0; }
+    std::fprintf(h, "gb.%s rec=%d fc=%u seq=%d rand=%llu ped=%s", tag, LoadLogRecFrame(), fc, s_gb184Seq++, (unsigned long long)RandCountNow(), Pcm74Ent(ped));
+    return h;
+}
+void BootLog184Anim(const CEntity* ped, const void* task, const char* tag) {
+    if (!BootLog184On(ped)) return;
+    auto* p = static_cast<CPed*>(const_cast<CEntity*>(ped)); const auto* t = static_cast<const CTaskSimpleUseGun*>(task);
+    FILE* h = Gb184Head("anim", ped); std::fprintf(h, " where=%s taskAnim=%p", tag, (const void*)t->m_Anim);
+    std::fprintf(h, " pedIK.yaw/pitch/roll/slopeP/slopeR:"); Boot30F(h, "yaw", p->m_pedIK.m_TorsoOrient.m_fYaw); Boot30F(h, "pitch", p->m_pedIK.m_TorsoOrient.m_fPitch); Boot30F(h, "roll", p->m_pedIK.m_fBodyRoll);
+    std::fprintf(h, " ikFlags=%x gunReached=%d torso=%d useArm=%d everything=%d armIK=%d lookIK=%d cmd=%d last=%d\n", (unsigned)p->m_pedIK.m_nFlags, (int)p->m_pedIK.bGunReachedTarget, (int)p->m_pedIK.bTorsoUsed, (int)p->m_pedIK.bUseArm, (int)p->m_pedIK.bEverythingUsed, (int)t->m_IsArmIKInUse, (int)t->m_IsLookIKInUse, (int)t->m_NextCmd, (int)t->m_LastCmd);
+    if (p->GetRwObject()) {
+        int k = 0;
+        for (auto* a = RpAnimBlendClumpGetFirstAssociation(p->GetRpClump()); a; a = RpAnimBlendGetNextAssociation(a), k++) {
+            FILE* g = Gb184Head("anim.assoc", ped);
+            std::fprintf(g, " where=%s k=%d assoc=%p isTaskAnim=%d id=%d flags=%x", tag, k, (const void*)a, (int)(a == t->m_Anim), (int)a->GetAnimId(), (unsigned)a->m_Flags);
+            Boot30F(g, "blend", a->m_BlendAmount); Boot30F(g, "delta", a->m_BlendDelta); Boot30F(g, "time", a->m_CurrentTime); Boot30F(g, "speed", a->m_Speed); Boot30F(g, "timeStep", a->m_TimeStep);
+            std::fprintf(g, "\n");
+        }
+    }
+    std::fflush(h);
+}
+void BootLog184Fire(const CEntity* ped, const void* task, bool isLeftHand, const CVector& origin, const CVector& barrelPos, int facingL, int facingR, bool preRender) {
+    if (!BootLog184On(ped)) return;
+    const auto* p = static_cast<const CPed*>(ped);
+    FILE* h = Gb184Head("firegun", ped);
+    const int boneTag = isLeftHand ? (int)BONE_L_HAND : (int)BONE_R_HAND;
+    int idx = -1; RwMatrix* m = nullptr;
+    if (auto* hier = GetAnimHierarchyFromClump(p->GetRpClump())) { idx = (int)RpHAnimIDGetIndex(hier, boneTag); if (idx >= 0) m = &RpHAnimHierarchyGetMatrixArray(hier)[idx]; }
+    std::fprintf(h, " left=%d preRender=%d boneTag=%d boneIdx=%d bCalledPreRender=%d", (int)isLeftHand, (int)preRender, boneTag, idx, (int)p->bCalledPreRender);
+    if (m) { Boot30V(h, "b.right", CVector{ m->right.x, m->right.y, m->right.z }); Boot30V(h, "b.up", CVector{ m->up.x, m->up.y, m->up.z }); Boot30V(h, "b.at", CVector{ m->at.x, m->at.y, m->at.z }); Boot30V(h, "b.pos", CVector{ m->pos.x, m->pos.y, m->pos.z }); }
+    Boot30V(h, "rayStart", origin); Boot30V(h, "barrel", barrelPos);
+    if (p->m_matrix) { Boot30V(h, "ped.pos", p->m_matrix->GetPosition()); Boot30V(h, "ped.fwd", p->m_matrix->GetForward()); }
+    std::fprintf(h, " facingL=%d facingR=%d\n", facingL, facingR);
+    std::fflush(h);
+    BootLog184Anim(ped, task, "firegun");
+}
+// BOOTLOG185 POPOPS (log only, off by default, pure reads). NOTSA_BOOTLOG_POPOPS=<file>, _REC (default 29120-29127). See statehash.h.
+static FILE* Po185File() { static FILE* f = nullptr; static bool init = false; return Boot8File("NOTSA_BOOTLOG_POPOPS", f, init); }
+static bool Po185On() {
+    static const bool any = std::getenv("NOTSA_BOOTLOG_POPOPS") != nullptr;
+    if (!any || !g_recording || !Po185File()) return false;
+    static const auto rec = Boot30Ranges("NOTSA_BOOTLOG_POPOPS_REC", "29120-29127");
+    return Boot30In(rec, LoadLogRecFrame());
+}
+static int s_po185Seq = 0, s_po185SeqFr = -1;
+static std::vector<std::pair<char, const void*>> s_po185Pend;
+static FILE* Po185Head(const char* tag) {
+    FILE* h = Po185File(); const int r = LoadLogRecFrame(); if (r != s_po185SeqFr) { s_po185SeqFr = r; s_po185Seq = 0; }
+    std::fprintf(h, "po.%s rec=%d fc=%u seq=%d rand=%llu", tag, r, (unsigned)CTimer::GetFrameCounter(), s_po185Seq++, (unsigned long long)RandCountNow());
+    return h;
+}
+static int Po185Slot(char kind, const void* p) { return kind == 'P' ? (int)GetPedPool()->GetIndex(static_cast<CPed*>(const_cast<void*>(p))) : (int)GetVehiclePool()->GetIndex(static_cast<CVehicle*>(const_cast<void*>(p))); }
+static void Po185Obj(FILE* h, char kind, const void* p) {
+    const auto* e = static_cast<const CEntity*>(p);
+    const CVector pos = e->GetPosition(); // non-virtual read, valid in a destroyed object
+    int cb = -1; if (kind == 'P') cb = (int)static_cast<const CPed*>(p)->GetCreatedBy(); else cb = (int)static_cast<const CVehicle*>(p)->GetCreatedBy();
+    std::fprintf(h, " model=%d createdBy=%d", (int)e->m_nModelIndex, cb); Boot30V(h, "pos", pos);
+}
+static void Po185Flush() {
+    if (s_po185Pend.empty()) return;
+    auto pend = std::move(s_po185Pend); s_po185Pend.clear();
+    for (const auto& [k, p] : pend) {
+        const int slot = Po185Slot(k, p);
+        const bool live = k == 'P' ? !GetPedPool()->IsFreeSlotAtIndex(slot) : !GetVehiclePool()->IsFreeSlotAtIndex(slot);
+        FILE* h = Po185Head("new.info"); std::fprintf(h, " kind=%c slot=%d live=%d", k, slot, (int)live);
+        if (live) Po185Obj(h, k, p);
+        std::fprintf(h, "\n"); std::fflush(h);
+    }
+}
+void BootLog185New(char kind, const void* p) {
+    if (!p || !Po185On()) return;
+    Po185Flush();
+    FILE* h = Po185Head("new"); std::fprintf(h, " kind=%c slot=%d", kind, Po185Slot(kind, p)); Fl165Callers(h, 2, 3); std::fprintf(h, "\n"); std::fflush(h);
+    s_po185Pend.emplace_back(kind, p);
+}
+void BootLog185Del(char kind, const void* p) {
+    if (!p || !Po185On()) return;
+    Po185Flush();
+    FILE* h = Po185Head("del"); std::fprintf(h, " kind=%c slot=%d", kind, Po185Slot(kind, p)); Po185Obj(h, kind, p); Fl165Callers(h, 2, 3); std::fprintf(h, "\n"); std::fflush(h);
+}
+static void Po185Frame1(const char* at) {
+    if (!Po185On()) return;
+    Po185Flush();
+    auto firstFree = [](auto* pl) { for (int i = 0; i < (int)pl->GetSize(); i++) if (pl->IsFreeSlotAtIndex(i)) return i; return -1; };
+    auto* pp = GetPedPool(); auto* vp = GetVehiclePool();
+    FILE* h = Po185Head("frame"); std::fprintf(h, " at=%s pedUsed=%d pedFirstFree=%d pedSize=%d vehUsed=%d vehFirstFree=%d vehSize=%d\n", at, (int)pp->GetNoOfUsedSpaces(), firstFree(pp), (int)pp->GetSize(), (int)vp->GetNoOfUsedSpaces(), firstFree(vp), (int)vp->GetSize());
+    std::fflush(h);
+}
+Po185Frame::Po185Frame() { Po185Frame1("entry"); }
+Po185Frame::~Po185Frame() { Po185Frame1("exit"); }
+} // namespace notsa::rr
 #endif // NOTSA_STATEHASH

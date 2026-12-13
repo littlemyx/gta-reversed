@@ -1082,13 +1082,38 @@ void CAutomobile::ProcessControl()
             bool updateTractorLink = false; // TODO: rename this variable later
             if (m_pTowingVehicle->m_vecMoveSpeed != 0.0f || m_vecMoveSpeed.SquaredMagnitude() > std::bit_cast<float>(0x3C23D70Bu)) { // 0x6B324D: float at 0x86CD7C, one ulp above 0.01f
                 updateTractorLink = true;
+#ifdef NOTSA_STATEHASH
+                { const notsa::rr::Tf183Call c183(this, "UpdateTractorLink(0,0)", 0); // BOOTLOG183 (log only)
+#endif
                 m_pTowingVehicle->UpdateTractorLink(false, false);
+#ifdef NOTSA_STATEHASH
+                }
+#endif
             }
+#ifdef NOTSA_STATEHASH
+            { const notsa::rr::Tf183Call c183(this, "UpdateTrailerLink(0,0)", 1); // BOOTLOG183 (log only)
+#endif
             CVehicle::UpdateTrailerLink(false, false);
+#ifdef NOTSA_STATEHASH
+            }
+#endif
             if (m_pTowingVehicle && GetStatus() == STATUS_IS_TOWED) {
-                if (updateTractorLink)
+                if (updateTractorLink) {
+#ifdef NOTSA_STATEHASH
+                    { const notsa::rr::Tf183Call c183(this, "UpdateTractorLink(0,1)", 2); // BOOTLOG183 (log only)
+#endif
                     m_pTowingVehicle->UpdateTractorLink(false, true);
+#ifdef NOTSA_STATEHASH
+                    }
+#endif
+                }
+#ifdef NOTSA_STATEHASH
+                { const notsa::rr::Tf183Call c183(this, "UpdateTrailerLink(0,1)", 3); // BOOTLOG183 (log only)
+#endif
                 UpdateTrailerLink(false, true);
+#ifdef NOTSA_STATEHASH
+                }
+#endif
             }
         }
         else {
@@ -1646,6 +1671,9 @@ void CAutomobile::ProcessSuspension() {
                 fSuspensionForceLevel *= std::fabs(AsPlane()->m_fAccelerationBreakStatus) * 0.25f + 1.0f;
             }
 
+#ifdef NOTSA_STATEHASH
+            const notsa::rr::Tf183Call c183(this, "wheel.spring", i); // BOOTLOG183 (log only)
+#endif
             if (CCheat::IsActive(CHEAT_CARS_ON_WATER) || ModelIndices::IsVortex(m_nModelIndex))
                 ApplySpringCollision(
                     fSuspensionForceLevel,
@@ -1678,11 +1706,17 @@ void CAutomobile::ProcessSuspension() {
             }
         }
 
+#ifdef NOTSA_STATEHASH
+        notsa::rr::BootLog183Mark(this, "auto.beforeDamp", wheelLoopIndex); // BOOTLOG183 (log only)
+#endif
         for (int32 i = 0; i < 4; ++i) {
             float dampingForce = m_pHandlingData->m_fSuspensionDampingLevel;
             if (handlingFlags.bHydraulicInst && dampingForce > 0.1f && fabs(forwardSpeed) < 0.15f)
                 dampingForce = 0.1f;
 
+#ifdef NOTSA_STATEHASH
+            const notsa::rr::Tf183Call c183(this, "wheel.damp", i); // BOOTLOG183 (log only)
+#endif
             if (springLength[i] < 0.99999f /* 0x871258 */ && !autoFlags.bIsMonsterTruck)
                 ApplySpringDampening(
                     dampingForce,
@@ -1733,6 +1767,10 @@ void CAutomobile::ProcessSuspension() {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog183Mark(this, "auto.beforeStillBlock", -1); // BOOTLOG183 (log only)
+    const notsa::rr::Tf183Call c183still(this, "auto.stillBlock", -1); // BOOTLOG183 (log only)
+#endif
     float speedThreshold = 0.02f;
     float rollOnToWheelsForce = ROLL_ONTO_WHEELS_FORCE;
     if (GetStatus() != STATUS_PLAYER && GetStatus() != STATUS_REMOTE_CONTROLLED) {

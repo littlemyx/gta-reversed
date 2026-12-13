@@ -875,6 +875,9 @@ void CPhysical::ApplyMoveForce(float x, float y, float z)
 // 0x5429F0
 void CPhysical::ApplyMoveForce(CVector force)
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Tf183Op op183(this, "moveForce", force, nullptr); // BOOTLOG183 (log only)
+#endif
     PHY31A("p.mf", "f", force.x, force.y, force.z);
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogMovRow("applyMoveForce", this, "fx,fy,fz,mass,infMass,disMove", { force.x, force.y, force.z, m_fMass, (int)physicalFlags.bInfiniteMass, (int)physicalFlags.bDisableMoveForce }, true); // BOOTLOG158 (log only)
@@ -888,6 +891,9 @@ void CPhysical::ApplyMoveForce(CVector force)
 
 // 0x542A50
 void CPhysical::ApplyTurnForce(CVector force, CVector point) {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Tf183Op op183(this, "turnForce", force, &point); // BOOTLOG183 (log only)
+#endif
     PHY31A("p.tf", "f,p", force.x, force.y, force.z, point.x, point.y, point.z);
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogMovRow("applyTurnForce", this, "fx,fy,fz,px,py,pz,turnMass", { force.x, force.y, force.z, point.x, point.y, point.z, m_fTurnMass }, true); // BOOTLOG158 (log only)
@@ -914,6 +920,9 @@ void CPhysical::ApplyTurnForce(CVector force, CVector point) {
 // 0x542B50
 void CPhysical::ApplyForce(CVector vecForce, CVector point, bool bUpdateTurnSpeed)
 {
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Tf183Op op183(this, "force", vecForce, &point); // BOOTLOG183 (log only)
+#endif
     PHY31A("p.force", "f,p,upd", vecForce.x, vecForce.y, vecForce.z, point.x, point.y, point.z, bUpdateTurnSpeed ? 1.f : 0.f);
 #ifdef NOTSA_STATEHASH
     notsa::rr::BootLogMovRow("applyForce", this, "fx,fy,fz,px,py,pz,upd", { vecForce.x, vecForce.y, vecForce.z, point.x, point.y, point.z, (int)bUpdateTurnSpeed }, true); // BOOTLOG158 (log only)

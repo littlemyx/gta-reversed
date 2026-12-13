@@ -263,7 +263,14 @@ void CTrailer::ResetSuspension() {
 // 0x6CF6A0
 void CTrailer::ProcessSuspension() {
     PHY31("t.susp");
+#ifdef NOTSA_STATEHASH
+    const notsa::rr::Tf183Scope tf183("trailer.susp", this); // BOOTLOG183 (log only)
+    notsa::rr::BootLog183Mark(this, "trailer.susp.entry", -1);
+#endif
     CAutomobile::ProcessSuspension();
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog183Mark(this, "trailer.susp.afterAutoSusp", -1);
+#endif
     if (m_fTrailerTowedRatio == BAGGAGE_TRAILER_TOWED_RATIO) {
         return;
     }
@@ -286,7 +293,9 @@ void CTrailer::ProcessSuspension() {
             contactPoints[i] = m_supportCPs[i].m_vecPoint - GetPosition();
 
             const float compression = m_supportRatios[i] / m_fTrailerTowedRatio2;
-
+#ifdef NOTSA_STATEHASH
+            const notsa::rr::Tf183Call c183(this, "support.spring", i); // BOOTLOG183 (log only)
+#endif
             CPhysical::ApplySpringCollisionAlt(m_fTrailerSuspensionForce, forceDir, contactPoints[i], compression, 1.0f, m_supportCPs[i].m_vecNormal, impulseMagnitudes[i]);
         }
     }
@@ -297,8 +306,14 @@ void CTrailer::ProcessSuspension() {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog183Mark(this, "trailer.beforeDamp", -1); // BOOTLOG183 (log only)
+#endif
     for (int32 i = 0; i < NUM_TRAILER_SUPPORTS; ++i) {
         if (IsSupportActive(i)) {
+#ifdef NOTSA_STATEHASH
+            const notsa::rr::Tf183Call c183(this, "support.damp", i); // BOOTLOG183 (log only)
+#endif
             CVector dampeningDir = m_supportCPs[i].m_vecNormal.z > 0.35f
                 ? -m_supportCPs[i].m_vecNormal
                 : m_matrix->GetDown();
@@ -307,6 +322,9 @@ void CTrailer::ProcessSuspension() {
         }
     }
 
+#ifdef NOTSA_STATEHASH
+    notsa::rr::BootLog183Mark(this, "trailer.afterDamp", -1); // BOOTLOG183 (log only)
+#endif
     const auto status = GetStatus();
     if (status != STATUS_IS_TOWED && status != STATUS_IS_SIMPLE_TOWED) {
         eCarWheelStatus originalWheelStatus[NUM_TRAILER_SUPPORTS];
@@ -457,6 +475,8 @@ int32 CTrailer::ProcessEntityCollision(CEntity* entity, CColPoint* outColPoints)
 void CTrailer::ProcessControl() {
 #ifdef NOTSA_STATEHASH
     const notsa::rr::Tp179Scope tp179("trailer.ctl", this); // BOOTLOG179 (log only): entry + end rows
+    const notsa::rr::Tf183Scope tf183("trailer.ctl", this); // BOOTLOG183 (log only): force/mv/tv rows for this trailer
+    notsa::rr::BootLog183Entry(this); // BOOTLOG183 (log only)
 #endif
     PHY31("t.ctl");
     CAutomobile::ProcessControl();

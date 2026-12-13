@@ -562,6 +562,20 @@ void BootLog181List(const char* where);
 //! BOOTLOG182 IPLPOOL (log only, off by default, pure reads): NOTSA_BOOTLOG_IPLPOOL=<file>, _REC (default 0-27309), _IPLLO/_IPLHI (default 25255-25510 streaming ids), _LOADEDREC (default 27300-27300). ip.ipl = after each CIplStore::LoadIpl / RemoveIpl in the id range (building + dummy pool used, first free slot, m_LastFreeSlot); ip.loaded = loaded flag of every IplDef in the range, once in the _LOADEDREC rec.
 void BootLog182Ipl(const char* what, int slot);
 void BootLog182Frame();
+//! BOOTLOG183 TRAILERFORCE (log only, off by default, pure reads): NOTSA_BOOTLOG_TRAILERFORCE=<file>, _REC (default 7765-7765), _MODEL (default 584). tf.ctx.in/out = CTrailer::ProcessControl scope, tf.entry = supportRatios / towed ratios, tf.mark = trailer mv/tv at a named point, tf.op = every CPhysical::ApplyForce / ApplyMoveForce / ApplyTurnForce while the trailer's scope is open (target, force, point, current tag/idx, mv/tv of target and of the trailer after the call), tf.call.in/out = RAII named call (wheel spring i, support spring i, damping, link calls).
+void BootLog183Entry(const CEntity* trailer);
+void BootLog183Mark(const CEntity* self, const char* tag, int idx);
+struct Tf183Scope { bool on = false; const CEntity* prev = nullptr; const char* tag = nullptr; Tf183Scope(const char* tag, const CEntity* e); ~Tf183Scope(); };
+struct Tf183Call { bool on = false; const char* tag = nullptr; int idx = 0; const CEntity* e = nullptr; const char* prevTag = nullptr; int prevIdx = 0; Tf183Call(const CEntity* e, const char* tag, int idx); ~Tf183Call(); };
+struct Tf183Op { bool on = false; const CEntity* target = nullptr; const char* kind = nullptr; float f[3] = {}, p[3] = {}; Tf183Op(const CEntity* target, const char* kind, const CVector& force, const CVector* point); ~Tf183Op(); };
+//! BOOTLOG184 GUNBONE (log only, off by default, pure reads): NOTSA_BOOTLOG_GUNBONE=<file>, _FC (default 9241; rows for fc in [FC-3, FC]), _PED (default 291, ped pool slot). gb.firegun = CTaskSimpleUseGun::FireGun entry (bone index, RwMatrix of the hand bone, computed ray start origin + barrel pos, IK pitch/yaw/flags, task state), gb.anim = every animation association of the ped with blend amount / time / anim id.
+bool BootLog184On(const CEntity* ped);
+void BootLog184Anim(const CEntity* ped, const void* task, const char* tag);
+void BootLog184Fire(const CEntity* ped, const void* task, bool isLeftHand, const CVector& origin, const CVector& barrelPos, int facingL, int facingR, bool preRender);
+//! BOOTLOG185 POPOPS (log only, off by default, pure reads): NOTSA_BOOTLOG_POPOPS=<file>, _REC (default 29120-29127). po.frame = ped / vehicle pool used count + first free slot at CWorld::Process entry (at=entry) and exit (at=exit); po.new = CPed / CVehicle operator new (slot, 3 callers); po.new.info = model / createdBy / pos of that object at the next event; po.del = operator delete (slot, model, createdBy, pos, 3 callers). kind P = ped, V = vehicle.
+void BootLog185New(char kind, const void* p);
+void BootLog185Del(char kind, const void* p);
+struct Po185Frame { Po185Frame(); ~Po185Frame(); };
 //! BOOTLOG177 ENEXSEED (log only, off by default, pure reads): NOTSA_BOOTLOG_ENEX=<file>, _REC (default 27300-27309). ex.srand = timed-enex srand in CEntity::CreateEffects (seed, entity pool + slot, model, days/hours), ex.first = first rand output after it, ex.pools = building / dummy pool counts + first free slot once per rec, ex.bld.create / ex.bld.delete = CBuilding operator new / delete (slot, model, callers), ex.bld.model = model of a created slot.
 bool BootLog177On();
 void BootLog177Enex(const CEntity* e, uint32_t seed, int days, int hours);

@@ -279,13 +279,18 @@ bool CTaskComplexWander::ValidNodes() const {
 
 // 0x674560
 void CTaskComplexWander::ScanForBlockedNodes(CPed* ped) {
-    if (m_pSubTask->GetTaskType() == TASK_SIMPLE_GO_TO_POINT && m_NextNode.IsValid()) {
+    // 0x674560: gate is only the AREA of m_NextNode (`cmp word [esi+0x1c], 0xffff`, 0x674579), not IsValid()
+    if (m_pSubTask->GetTaskType() == TASK_SIMPLE_GO_TO_POINT && m_NextNode.IsAreaValid()) {
         if (ScanForBlockedNode(ped, m_NextNode)) {
             m_pSubTask->MakeAbortable(ped, ABORT_PRIORITY_LEISURE, nullptr);
 
-            uint8 outDir = 0;
-            UpdatePathNodes(ped, m_nDir, m_LastNode, m_NextNode, outDir);
-            if (ScanForBlockedNode(ped, m_NextNode) || &m_NextNode == &m_LastNode) {
+            // exe 0x6745A5-0x6745D6: UpdatePathNodes works on stack COPIES of m_NextNode / m_LastNode / m_nDir, the members are not touched
+            // (the port advanced the real nodes here, a second route step in the same frame); 0x6745E1-0x6745F8: blocked if the copy of the
+            // new next node is blocked or equals (CNodeAddress::operator== 0x420920, by value) the member m_LastNode.
+            CNodeAddress nextCopy = m_NextNode, lastCopy = m_LastNode;
+            uint8 dirCopy = m_nDir;
+            UpdatePathNodes(ped, m_nDir, lastCopy, nextCopy, dirCopy);
+            if (ScanForBlockedNode(ped, nextCopy) || nextCopy == m_LastNode) {
                 m_bAllNodesBlocked = true;
             }
         }
